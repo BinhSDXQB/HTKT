@@ -1,5 +1,5 @@
 -- ============================================================================
--- BẢN NHÁP v1 — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
+-- BẢN NHÁP v2 (sau phản biện Codex) — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
 -- app/prisma/migrations_manual cho đến khi được duyệt.
 --
 -- Migration 057 — Bảng nền đồng bộ tablet: thiet_bi, dong_bo_thao_tac (bước E9)
@@ -19,8 +19,16 @@
 --   - không đổi chủ thiết bị;
 --   - không xoá thiết bị đã có thao tác (khoá ngoại RESTRICT).
 --   dong_bo_thao_tac
---   - khoá chính là mã thao tác từ tablet: gửi lại cùng mã thì INSERT lỗi trùng khoá,
---     máy chủ đọc dòng cũ để trả kết quả cũ;
+--   - (thiet_bi_id, ma_thao_tac) duy nhất: tablet gửi lại cùng mã thì INSERT lỗi trùng,
+--     máy chủ đọc dòng cũ; hai tablet sinh trùng mã không đụng nhau. Trước khi trả kết
+--     quả cũ, máy chủ phải so bảng / bản ghi / loại / dữ liệu của lần gửi lại với dòng
+--     cũ: khác thì là lỗi của tablet, không phải gửi lại (việc của tầng ứng dụng);
+--   - thao tác CHO chỉ được CHAP_NHAN hoặc XUNG_DOT khi thiết bị VẪN đang hoạt động và
+--     đúng chủ tại lúc xử lý; thiết bị đã thu hồi thì chỉ còn kết thúc bằng LOI;
+--   - XUNG_DOT phải trỏ dòng đối soát loại XUNG_DOT_PHIEN_BAN sinh cho chính thao tác
+--     đó; trạng thái khác không được mang doi_soat_id;
+--   - khoá ngoại chỉ về NULL khi bản ghi được trỏ tới thực sự bị xoá, không NULL hoá
+--     bằng UPDATE tay được;
 --   - chỉ nhận thao tác từ thiết bị đang HOAT_DONG và đúng chủ thiết bị;
 --   - chỉ 3 bảng của đợt đầu; TAO không có version gốc, SUA / XOA_MEM phải có;
 --   - dòng mới luôn CHO; kết thúc ở CHAP_NHAN (phải có version mới), XUNG_DOT (phải
@@ -36,7 +44,12 @@
 --   - quyền của người dùng trên bản ghi tại thời điểm đẩy;
 --   - ban_ghi_id có tồn tại không (bảng đa hình, không khoá ngoại cứng);
 --   - du_lieu không được chứa CCCD, lương (dữ liệu nhân sự không xuống tablet);
---   - thiết bị có user_id NULL (tài khoản bị xoá cứng) phải bị từ chối như đã thu hồi.
+--   - thiết bị có user_id NULL (tài khoản bị xoá cứng) phải bị từ chối như đã thu hồi;
+--   - hạn dùng ngoại tuyến: bảng CHƯA có cột hạn / phiên do máy chủ cấp (câu hỏi mở số
+--     2 của thiết kế); lan_cuoi_dong_bo KHÔNG phải căn cứ gia hạn quyền;
+--   - kéo thay đổi theo mốc updated_at có thể sót (ghi bằng SQL thô không đổi "updatedAt";
+--     giao dịch COMMIT muộn hơn lượt kéo). Phải chốt cách đánh mốc trước khi viết API
+--     kéo, xem DATA_SYNC_DESIGN.md.
 --
 -- Chỉ thêm đối tượng mới; không đụng bảng hiện có. Chưa có mã ứng dụng nào dùng.
 -- Migration MỘT LẦN: bảng đã tồn tại thì từ chối.
@@ -91,8 +104,9 @@ CREATE INDEX idx_thiet_bi_user_id        ON public.thiet_bi (user_id);
 CREATE INDEX idx_thiet_bi_thu_hoi_boi_id ON public.thiet_bi (thu_hoi_boi_id);
 
 CREATE TABLE public.dong_bo_thao_tac (
-  id            TEXT PRIMARY KEY CHECK (btrim(id) <> '' AND length(id) <= 100),   -- mã thao tác do tablet sinh
+  id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,                 -- do máy chủ cấp
   thiet_bi_id   TEXT NOT NULL REFERENCES public.thiet_bi(id) ON DELETE RESTRICT,
+  ma_thao_tac   TEXT NOT NULL CHECK (btrim(ma_thao_tac) <> '' AND length(ma_thao_tac) <= 100),   -- do tablet sinh một lần
   user_id       TEXT REFERENCES public.users(id) ON DELETE SET NULL,
   bang          TEXT NOT NULL CHECK (bang IN ('htkt_doi_tuong', 'nghiep_vu_ban_ghi', 'cong_viec')),
   ban_ghi_id    TEXT NOT NULL CHECK (btrim(ban_ghi_id) <> ''),
@@ -105,12 +119,14 @@ CREATE TABLE public.dong_bo_thao_tac (
   loi           TEXT,
   nhan_luc      TIMESTAMPTZ NOT NULL DEFAULT now(),
   xu_ly_luc     TIMESTAMPTZ,
+  -- Chống ghi lặp theo TỪNG thiết bị: hai tablet sinh trùng mã không đụng nhau.
+  CONSTRAINT dong_bo_ma_thao_tac_duy_nhat UNIQUE (thiet_bi_id, ma_thao_tac),
+  CONSTRAINT dong_bo_doi_soat_chi_khi_xung_dot CHECK (doi_soat_id IS NULL OR trang_thai = 'XUNG_DOT'),
   CONSTRAINT dong_bo_version_goc_theo_loai CHECK ((loai = 'TAO') = (version_goc IS NULL)),
   CONSTRAINT dong_bo_xu_ly_nhat_quan CHECK ((trang_thai = 'CHO') = (xu_ly_luc IS NULL)),
   CONSTRAINT dong_bo_chap_nhan_co_version CHECK ((trang_thai = 'CHAP_NHAN') = (version_moi IS NOT NULL)),
   CONSTRAINT dong_bo_loi_co_thong_bao CHECK ((trang_thai = 'LOI') = (loi IS NOT NULL AND btrim(loi) <> ''))
 );
-CREATE INDEX idx_dong_bo_thiet_bi   ON public.dong_bo_thao_tac (thiet_bi_id, nhan_luc);
 CREATE INDEX idx_dong_bo_ban_ghi    ON public.dong_bo_thao_tac (bang, ban_ghi_id);
 CREATE INDEX idx_dong_bo_trang_thai ON public.dong_bo_thao_tac (trang_thai, nhan_luc);
 CREATE INDEX idx_dong_bo_user_id    ON public.dong_bo_thao_tac (user_id);
@@ -129,9 +145,12 @@ BEGIN
   -- UPDATE
   IF OLD.trang_thai = 'THU_HOI' THEN
     -- Đã thu hồi: chỉ cho 2 khoá ngoại tự về NULL (ON DELETE SET NULL).
+    -- Chỉ nhận NULL khi tài khoản đó thực sự không còn (không cho xoá dấu vết bằng UPDATE tay).
     IF (to_jsonb(NEW) - 'user_id' - 'thu_hoi_boi_id') IS DISTINCT FROM (to_jsonb(OLD) - 'user_id' - 'thu_hoi_boi_id')
-       OR (NEW.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id)
-       OR (NEW.thu_hoi_boi_id IS NOT NULL AND NEW.thu_hoi_boi_id IS DISTINCT FROM OLD.thu_hoi_boi_id) THEN
+       OR (NEW.user_id IS DISTINCT FROM OLD.user_id
+           AND NOT (NEW.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.user_id)))
+       OR (NEW.thu_hoi_boi_id IS DISTINCT FROM OLD.thu_hoi_boi_id
+           AND NOT (NEW.thu_hoi_boi_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.thu_hoi_boi_id))) THEN
       RAISE EXCEPTION 'thiet_bi: thiết bị % đã thu hồi, không sửa và không bật lại được; đăng ký thiết bị mới', OLD.id
         USING ERRCODE = '23514';
     END IF;
@@ -139,7 +158,8 @@ BEGIN
   END IF;
 
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.dang_ky_luc IS DISTINCT FROM OLD.dang_ky_luc
-     OR (NEW.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
+     OR (NEW.user_id IS DISTINCT FROM OLD.user_id
+         AND NOT (NEW.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.user_id))) THEN
     RAISE EXCEPTION 'thiet_bi: không đổi được mã, chủ hay thời điểm đăng ký của thiết bị %', OLD.id USING ERRCODE = '23514';
   END IF;
   NEW.updated_at := now();
@@ -191,16 +211,21 @@ BEGIN
   -- UPDATE
   IF OLD.trang_thai <> 'CHO' THEN
     -- Đã xử lý: chỉ cho 2 khoá ngoại tự về NULL (ON DELETE SET NULL).
+    -- Chỉ nhận NULL khi bản ghi được trỏ tới thực sự không còn.
     IF (to_jsonb(NEW) - 'user_id' - 'doi_soat_id') IS DISTINCT FROM (to_jsonb(OLD) - 'user_id' - 'doi_soat_id')
-       OR (NEW.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id)
-       OR (NEW.doi_soat_id IS NOT NULL AND NEW.doi_soat_id IS DISTINCT FROM OLD.doi_soat_id) THEN
+       OR (NEW.user_id IS DISTINCT FROM OLD.user_id
+           AND NOT (NEW.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.user_id)))
+       OR (NEW.doi_soat_id IS DISTINCT FROM OLD.doi_soat_id
+           AND NOT (NEW.doi_soat_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.doi_soat_hang_doi q WHERE q.id = OLD.doi_soat_id))) THEN
       RAISE EXCEPTION 'dong_bo_thao_tac: thao tác % đã xử lý (%), không sửa được', OLD.id, OLD.trang_thai USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
   END IF;
 
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.thiet_bi_id IS DISTINCT FROM OLD.thiet_bi_id
-     OR (NEW.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id)
+     OR NEW.ma_thao_tac IS DISTINCT FROM OLD.ma_thao_tac
+     OR (NEW.user_id IS DISTINCT FROM OLD.user_id
+         AND NOT (NEW.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.user_id)))
      OR NEW.bang IS DISTINCT FROM OLD.bang OR NEW.ban_ghi_id IS DISTINCT FROM OLD.ban_ghi_id
      OR NEW.loai IS DISTINCT FROM OLD.loai OR NEW.version_goc IS DISTINCT FROM OLD.version_goc
      OR NEW.du_lieu IS DISTINCT FROM OLD.du_lieu OR NEW.nhan_luc IS DISTINCT FROM OLD.nhan_luc THEN
@@ -208,11 +233,26 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   IF NEW.trang_thai <> 'CHO' THEN
-    IF NEW.trang_thai = 'XUNG_DOT' AND NEW.doi_soat_id IS NULL THEN
-      RAISE EXCEPTION 'dong_bo_thao_tac: thao tác % xung đột phải trỏ tới dòng đối soát (doi_soat_id)', OLD.id USING ERRCODE = '23514';
+    -- Thao tác có thể nằm ở CHO qua nhiều giao dịch. Trước khi cho nó tác động tới dữ liệu
+    -- (CHAP_NHAN, hoặc XUNG_DOT sinh việc cho người duyệt) phải kiểm LẠI thiết bị: đã thu
+    -- hồi hoặc mất tài khoản thì chỉ còn kết thúc bằng LOI.
+    IF NEW.trang_thai IN ('CHAP_NHAN', 'XUNG_DOT') THEN
+      SELECT t.trang_thai, t.user_id INTO tb FROM public.thiet_bi t WHERE t.id = OLD.thiet_bi_id FOR SHARE;
+      IF NOT FOUND OR tb.trang_thai <> 'HOAT_DONG' OR tb.user_id IS NULL OR NEW.user_id IS DISTINCT FROM tb.user_id THEN
+        RAISE EXCEPTION 'dong_bo_thao_tac: thiết bị của thao tác % đã thu hồi hoặc không còn tài khoản; chỉ kết thúc được bằng LOI', OLD.id
+          USING ERRCODE = '23514';
+      END IF;
     END IF;
-    IF NEW.trang_thai <> 'XUNG_DOT' AND NEW.doi_soat_id IS NOT NULL THEN
-      RAISE EXCEPTION 'dong_bo_thao_tac: chỉ thao tác XUNG_DOT mới có doi_soat_id' USING ERRCODE = '23514';
+    IF NEW.trang_thai = 'XUNG_DOT' THEN
+      -- Dòng đối soát phải là xung đột phiên bản sinh ra cho CHÍNH thao tác này.
+      IF NEW.doi_soat_id IS NULL OR NOT EXISTS (
+           SELECT 1 FROM public.doi_soat_hang_doi q
+            WHERE q.id = NEW.doi_soat_id AND q.loai = 'XUNG_DOT_PHIEN_BAN'
+              AND q.bang_nguon = 'dong_bo_thao_tac' AND q.id_nguon = OLD.id
+              AND q.bang_dich = OLD.bang AND q.id_dich = OLD.ban_ghi_id) THEN
+        RAISE EXCEPTION 'dong_bo_thao_tac: thao tác % xung đột phải trỏ tới dòng đối soát XUNG_DOT_PHIEN_BAN của chính nó (bang_nguon = dong_bo_thao_tac, id_nguon = mã dòng này, đích = bản ghi bị sửa)', OLD.id
+          USING ERRCODE = '23514';
+      END IF;
     END IF;
     NEW.xu_ly_luc := now();
   END IF;

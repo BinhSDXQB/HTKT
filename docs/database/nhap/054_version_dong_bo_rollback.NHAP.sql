@@ -1,4 +1,4 @@
--- BẢN NHÁP v2 (sau phản biện Codex vòng 1). Hoàn nguyên migration 054: gỡ 3 trigger,
+-- BẢN NHÁP v3 (sau phản biện Codex vòng 2). Hoàn nguyên migration 054: gỡ 3 trigger,
 -- hàm fn_tang_version và 3 cột version.
 --
 -- MẤT DỮ LIỆU CÓ CHỦ Ý: số phiên bản của mọi dòng bị bỏ. Vì vậy:
@@ -43,29 +43,40 @@ BEGIN
      WHERE a.attrelid = rel AND a.attname = 'version' AND a.attnum > 0 AND NOT a.attisdropped
        AND a.atttypid = 'integer'::regtype;
     co_cot := FOUND;
+    -- Nhận diện theo ĐỊNH NGHĨA, không chỉ theo tên: trigger đúng là BEFORE UPDATE FOR EACH ROW
+    -- (tgtype 19), không điều kiện WHEN, không đối số, trỏ public.fn_tang_version; CHECK đúng
+    -- một cột version và đúng biểu thức của 054.
     co_trg := EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_namespace n ON n.oid = p.pronamespace
                        WHERE t.tgrelid = rel AND t.tgname = 'trg_' || b || '_tang_version'
-                         AND p.proname = 'fn_tang_version' AND n.nspname = 'public');
-    co_chk := EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid = rel AND c.conname = b || '_version_duong' AND c.contype = 'c');
+                         AND p.proname = 'fn_tang_version' AND n.nspname = 'public'
+                         AND t.tgtype = 19 AND t.tgqual IS NULL AND t.tgnargs = 0);
+    co_chk := EXISTS (SELECT 1 FROM pg_constraint c
+                       WHERE c.conrelid = rel AND c.conname = b || '_version_duong' AND c.contype = 'c'
+                         AND c.conkey = ARRAY[so_cot] AND pg_get_constraintdef(c.oid) = 'CHECK ((version >= 1))');
 
     IF co_cot AND co_trg AND co_chk THEN
       n_du := n_du + 1;
-      -- Không còn gì khác bám vào cột version.
-      SELECT string_agg(x.ten, ', ') INTO la FROM (
-        SELECT 'ràng buộc ' || c.conname AS ten FROM pg_constraint c
-         WHERE c.conrelid = rel AND so_cot = ANY (c.conkey) AND c.conname <> b || '_version_duong'
-        UNION ALL
-        SELECT 'index ' || i.indexrelid::regclass::text FROM pg_index i
-         WHERE i.indrelid = rel AND (so_cot = ANY (i.indkey::smallint[])
-               OR EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = i.indexrelid
-                           AND d.refclassid = 'pg_class'::regclass AND d.refobjid = rel AND d.refobjsubid = so_cot))
-        UNION ALL
-        SELECT DISTINCT 'view ' || r.ev_class::regclass::text FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid
-         WHERE d.classid = 'pg_rewrite'::regclass AND d.refclassid = 'pg_class'::regclass
-           AND d.refobjid = rel AND d.refobjsubid = so_cot
+      -- Không còn gì khác bám vào cột version. Quét MỌI loại phụ thuộc tới đúng cột này
+      -- (index, ràng buộc, view, statistics mở rộng, cột sinh, policy, publication, điều
+      -- kiện WHEN của trigger...), chỉ miễn CHECK của 054 và mặc định của chính cột.
+      SELECT string_agg(DISTINCT x.ten, ', ') INTO la FROM (
+        SELECT pg_describe_object(d.classid, d.objid, d.objsubid) AS ten
+          FROM pg_depend d
+         WHERE d.refclassid = 'pg_class'::regclass AND d.refobjid = rel AND d.refobjsubid = so_cot
+           AND NOT (d.classid = 'pg_constraint'::regclass
+                    AND d.objid = (SELECT c.oid FROM pg_constraint c WHERE c.conrelid = rel AND c.conname = b || '_version_duong'))
+           AND NOT (d.classid = 'pg_attrdef'::regclass
+                    AND d.objid = (SELECT ad.oid FROM pg_attrdef ad WHERE ad.adrelid = rel AND ad.adnum = so_cot))
         UNION ALL
         SELECT 'trigger ' || t.tgname FROM pg_trigger t
          WHERE t.tgrelid = rel AND NOT t.tgisinternal AND so_cot = ANY (t.tgattr::smallint[])
+        UNION ALL
+        -- Thân hàm trigger không để lại phụ thuộc trong danh mục. Dò chữ "version" trong mã
+        -- nguồn hàm của các trigger KHÁC trên bảng: có thì dừng để người rà (phép dò thô,
+        -- có thể báo thừa; không chứng minh được là không còn hàm nào khác đọc cột).
+        SELECT 'thân hàm của trigger ' || t.tgname FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+         WHERE t.tgrelid = rel AND NOT t.tgisinternal AND t.tgname <> 'trg_' || b || '_tang_version'
+           AND p.prosrc ILIKE '%version%'
       ) x;
       IF la IS NOT NULL THEN
         RAISE EXCEPTION 'Dừng hoàn tác 054: cột %.version đang được dùng bởi: %. Gỡ có chủ ý trước.', b, la;

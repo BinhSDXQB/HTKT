@@ -39,8 +39,11 @@ Không ghi CCCD, lương, họ tên cán bộ vào bất kỳ tệp nào trong r
 | E0 | Báo cáo đối soát theo từng bản ghi | 13/11/2026 | `DOI_SOAT_E0_2026-11-13.md` |
 | E4 | Mig 051 đồng bộ `phan_cong` theo `can_bo`: đã thử trên bản sao và ĐÃ ÁP vào CSDL thật (người dùng duyệt) | 13/11/2026 | `MIGRATION_TEST_REPORT.md` |
 | E1 | Mig 052 index cho 4 khoá ngoại: ĐÃ ÁP vào CSDL thật (người dùng duyệt). Tệp đã chuyển sang `app/prisma/migrations_manual/052_*.sql` | 13/11/2026 | `MIGRATION_TEST_REPORT.md` |
+| E3, E7, E8, E9 (chỉ phần nháp) | Nháp 054–057 đã thử trên bản sao và qua Codex; CHƯA áp vào CSDL thật | 16/11/2026 | `MIGRATION_TEST_REPORT.md`, `E3_VERSION_DUONG_GHI.md` |
 
 ## Việc tiếp theo (làm theo thứ tự; mỗi phiên làm được bao nhiêu thì làm)
+
+**HẾT VIỆC TỰ LÀM ĐƯỢC** (ghi 16/11/2026). Cả bảng dưới đã "xong" hoặc "chờ duyệt". Phiên tự chạy sau: không làm gì, chỉ báo một dòng. Muốn làm tiếp thì người dùng duyệt một việc trong mục "Chờ người dùng duyệt" hoặc thêm việc mới vào bảng và xoá dòng này.
 
 | # | Việc | Trạng thái |
 |---|---|---|
@@ -49,11 +52,11 @@ Không ghi CCCD, lương, họ tên cán bộ vào bất kỳ tệp nào trong r
 | 3 | E2: nháp migration bảng `doi_soat_hang_doi` + rollback; thử trên bản sao | xong 13/11/2026: `nhap/053_*.NHAP.sql`, thử đạt 24 tình huống |
 | 4 | Codex rà E1 + E2 (gộp một lượt), sửa theo phát hiện đã kiểm chứng, thử lại | xong 13/11/2026: 12 phát hiện, viết lại v2, thử đạt 37/37; chi tiết ở `MIGRATION_TEST_REPORT.md`. Áp vào CSDL thật: chờ duyệt |
 | 5 | E6 chuẩn bị | xong 13/11/2026: mã đã có sẵn `napTuBieuMau` nên KHÔNG viết script nạp mới; việc còn lại là làm sạch dữ liệu và bấm nạp theo xã, xem mục E6 trong `SCHEMA_EVOLUTION_PLAN.md`. Chờ người dùng |
-| 6 | E3: nháp cột `version` cho `htkt_doi_tuong`, `nghiep_vu_ban_ghi`, `cong_viec` + danh sách mọi đường ghi trong mã phải sửa (chỉ liệt kê, không sửa mã) | chưa |
-| 7 | E7 chuẩn bị: nháp đưa 36 dự án GPMB vào `projects` theo M4; thử trên bản sao | chưa |
-| 8 | E8: nháp bảng registry trường động + rollback; thử trên bản sao | chưa |
-| 9 | E9: nháp bảng `thiet_bi`, `dong_bo_thao_tac` + rollback; thử trên bản sao | chưa |
-| 10 | Cập nhật `MIGRATION_TEST_REPORT.md`, `docs/ai/TASKS.md`, `docs/ai/DECISIONS.md`; commit cục bộ | làm sau mỗi bước |
+| 6 | E3: nháp cột `version` cho `htkt_doi_tuong`, `nghiep_vu_ban_ghi`, `cong_viec` + danh sách mọi đường ghi trong mã phải sửa (chỉ liệt kê, không sửa mã) | xong 16/11/2026: `nhap/054_*.NHAP.sql` (v2, hoàn tác v3), Codex 2 vòng, thử đạt 43/43; 20 đường ghi liệt kê ở `E3_VERSION_DUONG_GHI.md`. Áp vào CSDL thật và sửa mã: chờ duyệt |
+| 7 | E7 chuẩn bị: nháp đưa 36 dự án GPMB vào `projects` theo M4; thử trên bản sao | xong 16/11/2026: `nhap/055_*.NHAP.sql` (v2), Codex 1 vòng, thử đạt 24/24. Chờ duyệt, kèm 2 điều kiện (quyết định nguồn chủ; sửa `import-duong-sat.mjs`) |
+| 8 | E8: nháp bảng registry trường động + rollback; thử trên bản sao | xong 16/11/2026: `nhap/056_*.NHAP.sql` (v2), Codex 1 vòng, thử đạt 47/47. Chờ duyệt |
+| 9 | E9: nháp bảng `thiet_bi`, `dong_bo_thao_tac` + rollback; thử trên bản sao | xong 16/11/2026: `nhap/057_*.NHAP.sql` (v2), Codex 1 vòng, thử đạt 68/68. Chờ duyệt; phụ thuộc 053 và 054 |
+| 10 | Cập nhật `MIGRATION_TEST_REPORT.md`, `docs/ai/TASKS.md`, `docs/ai/DECISIONS.md`; commit cục bộ | xong 16/11/2026 cho việc 6–9 |
 
 Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT VIỆC TỰ LÀM ĐƯỢC" ở đầu mục này và không làm gì thêm.
 
@@ -62,6 +65,16 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 | Việc | Mức | Ghi chú |
 |---|---|---|
 | Áp migration 053 (bảng `doi_soat_hang_doi`) vào CSDL thật | HIGH | nháp v2 đã thử trên bản sao; khi duyệt: sao lưu, chuyển tệp vào `migrations_manual` bỏ đuôi `.NHAP`, áp bằng `apply-migration.mjs`, ghi sổ. Chưa có mã nào dùng nên có thể chờ đến khi làm E7/E9 |
+| Sửa nháp 053 trước khi áp: ngoại lệ "khoá ngoại tự về NULL" trên dòng đã xử lý chỉ nhận khi bản ghi cha đã mất thật (như 056, 057) | MEDIUM | Codex 16/11/2026, đã kiểm đúng: hiện ai cũng xoá được dấu người xử lý bằng một lệnh UPDATE. Việc này phiên tự chạy làm được nếu người dùng thêm vào bảng "Việc tiếp theo" |
+| Áp migration 054 (cột `version` + trigger tự tăng) vào CSDL thật | HIGH | nháp v2 đã thử; khoá ACCESS EXCLUSIVE 3 bảng trong chốc lát, nên áp ngoài giờ. Mã hiện tại chạy tiếp được (Prisma không đọc cột lạ): INFERRED, chưa thử với ứng dụng thật |
+| Sau 054: sửa `schema.prisma` (3 model thêm `version`), `prisma generate`, sửa 9 đường ghi cần kiểm xung đột | HIGH | danh sách và cách sửa ở `E3_VERSION_DUONG_GHI.md`; chỉ cần khi bắt đầu làm tablet |
+| Quyết định cho E7 rồi áp 055: (1) `projects` là nguồn chủ dự án; (2) chấp nhận 3 giá trị gán `GIAO_THONG` / `KHAC` / `CHUAN_BI` cho 36 dự án GPMB (thống kê theo trạng thái sẽ đếm 36 dự án là "chuẩn bị"); (3) 36 dự án sẽ hiện ở trang Dự án và báo cáo xuất | HIGH | ghi dữ liệu thật; không chép tiền và địa bàn |
+| Sửa `app/prisma/import-duong-sat.mjs` để giữ `projectId` theo mã dự án (hoặc cấm chạy lại) TRƯỚC khi áp 055 | MEDIUM | script hiện xoá sạch rồi chèn lại không có `projectId`: chạy lại sau 055 là mất 36 liên kết |
+| Áp migration 056 (bảng `truong_dinh_nghia`) vào CSDL thật | HIGH | bảng mới, rỗng, chưa mã nào dùng; có thể chờ đến khi cần. Việc nạp định nghĩa từ `app/lib/nghiep-vu/schema.ts` vào bảng: chưa soạn |
+| Áp migration 057 (bảng `thiet_bi`, `dong_bo_thao_tac`) vào CSDL thật | HIGH | chỉ sau 053 và 054. Nên chờ chốt 4 câu hỏi mở của `DATA_SYNC_DESIGN.md` (xác thực thiết bị, hạn ngoại tuyến) vì sẽ phải thêm cột |
+| Quyết định thiết kế đồng bộ: cách đánh mốc kéo (mốc `updated_at` có thể sót bản ghi); bảng con của công việc đồng bộ thế nào | — | xem mục Rủi ro của `DATA_SYNC_DESIGN.md` |
+| Sửa 2 script nhập của Trung tâm Bảo trì (`import-tuyen-duong-bao-tri.cjs`, `import-trung-tam-tai-san.mjs`) sang cập nhật tại chỗ / xoá mềm trước khi bật đồng bộ | MEDIUM | hiện xoá cứng cả nhóm rồi chèn lại |
+| Thử ứng dụng thật trên bản sao sau 054 / 055 (Prisma ghi 3 bảng; trang Dự án) | HIGH | cần chạy ứng dụng trỏ vào bản sao |
 | E6: làm sạch dữ liệu báo cáo rồi bấm "Nạp từ biểu mẫu" theo xã | — | việc của cán bộ phụ trách xã; xem mục E6 trong `SCHEMA_EVOLUTION_PLAN.md` |
 | Thử `napTuBieuMau` trên bản sao | HIGH | cần chạy ứng dụng trỏ vào bản sao |
 | `git push --force-with-lease origin ai-content-m1` | CRITICAL | Remote đang ở commit cũ `8b4d391` còn họ tên cán bộ trong báo cáo E0; bản cục bộ đã gỡ |
@@ -76,8 +89,9 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 |---|---|---|---|
 | 13/11/2026 | phiên gốc | khảo sát, E0, E4, lập tệp này | — |
 | 13/11/2026 tối | phiên gốc | việc 1–5: sửa 3 tài liệu; nháp + thử 052, 053 (Codex 1 vòng, v2 đạt 37/37); E6 chuyển sang tái sử dụng `napTuBieuMau` | hết phần việc của lượt; việc 6–9 để phiên sau |
+| 16/11/2026 21:2x–22:xx | phiên tự chạy theo lịch | điều kiện dừng đều đạt (git sạch, bản sao còn, health 200, RAM trống 2,2 GB). Việc 6–10: soạn nháp 054, 055, 056, 057 kèm hoàn tác; thử trên bản sao; Codex 2 lượt (11 + 15 phát hiện, tự kiểm từng cái: 23 đúng, 3 sai); sửa và thử lại đạt 43/43, 24/24, 47/47, 68/68; lập `E3_VERSION_DUONG_GHI.md`; cập nhật báo cáo thử, thiết kế đồng bộ, `docs/ai`. Không ghi gì vào CSDL thật, không sửa mã trong `app/`, không push | hết việc tự làm được; phần còn lại chờ duyệt |
 
-Trạng thái bản sao `ql_htkt_thu051` sau phiên này: đã áp 052 v2 và 053 v2 (bảng `doi_soat_hang_doi` rỗng); CHƯA áp 051 (`phan_cong` 103 dòng). Phiên sau cần biết điều này khi so số liệu.
+Trạng thái bản sao `ql_htkt_thu051` sau phiên 16/11/2026: ĐÃ áp 052 v2, 053 v2, 054 v2, 056 v2, 057 v2 (các bảng mới đều rỗng; 3 bảng có cột `version`, mọi dòng bằng 1); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng, `ds_du_an_gpmb.projectId` trống). Phiên sau cần biết điều này khi so số liệu. Nếu sửa 053 thì phải hoàn tác 057 trước (057 có khoá ngoại sang `doi_soat_hang_doi`).
 
 ## Công cụ thử trên bản sao
 

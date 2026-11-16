@@ -1,5 +1,5 @@
 -- ============================================================================
--- BẢN NHÁP v1 — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
+-- BẢN NHÁP v2 (sau phản biện Codex) — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
 -- app/prisma/migrations_manual cho đến khi được duyệt.
 --
 -- Migration 055 — Đưa các dự án GPMB vào bảng projects và nối projectId (bước E7, quy tắc M4)
@@ -17,12 +17,21 @@
 --   - domain = GIAO_THONG  (cột bắt buộc; dự án phục vụ đường sắt tốc độ cao);
 --   - type   = KHAC        (GPMB không phải xây mới / cải tạo / bảo trì);
 --   - status = CHUAN_BI    (giá trị mặc định của bảng; trạng thái thật: CHƯA BIẾT).
+--     Hệ quả phải được chấp nhận khi duyệt: mọi thống kê theo trạng thái sẽ đếm 36
+--     dự án này là "chuẩn bị". Enum ProjectStatus không có giá trị "chưa xác định".
 -- Chép nguyên văn: projectCode = "maDuAn", name = "tenDuAn", investor = "chuDauTu".
 -- KHÔNG chép: tiền (tongNhuCau, keHoach2628... — chưa rõ đơn vị tính, số liệu tiền
 -- vẫn chỉ ở ds_du_an_gpmb), wardId (M4: không suy địa bàn từ tên dự án), ngày, quyết định.
 --
 -- Mã dòng projects = 'gpmb_' || "maDuAn": suy được từ mã dự án, không phụ thuộc id
 -- của ds_du_an_gpmb (script import-duong-sat.mjs TRUNCATE rồi sinh id mới mỗi lần chạy).
+--
+-- CẢNH BÁO: chạy lại import-duong-sat.mjs SAU migration này sẽ xoá cả 36 liên kết
+-- (script chèn lại không có "projectId"), projects vẫn còn, và 055 không chạy lại
+-- được. Trước khi áp 055 phải sửa script để giữ "projectId" theo mã dự án, hoặc
+-- cấm chạy lại script. Nối lại bằng tay khi cần:
+--   UPDATE ds_du_an_gpmb SET "projectId" = 'gpmb_' || "maDuAn" WHERE "projectId" IS NULL
+--     AND EXISTS (SELECT 1 FROM projects p WHERE p.id = 'gpmb_' || "maDuAn");
 --
 -- Tác động nhìn thấy trên ứng dụng: trang /dashboard/du-an và báo cáo xuất
 -- (api/export/bao-cao) sẽ hiện thêm các dự án này.
@@ -74,24 +83,26 @@ CREATE TABLE public.projects_mig055_log (
   ma_du_an   TEXT PRIMARY KEY,
   gpmb_id    TEXT NOT NULL UNIQUE,
   project_id TEXT NOT NULL UNIQUE,
-  tao_luc    TIMESTAMPTZ NOT NULL DEFAULT now()
+  ban_chup   JSONB NOT NULL,      -- nguyên dòng projects ngay sau khi tạo; hoàn tác so với ảnh này
+  tao_luc   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.projects_mig055_log IS
   'Nhật ký migration 055: dòng projects nào do migration tạo và nối với dự án GPMB nào. Dùng cho hoàn tác.';
 
-INSERT INTO public.projects_mig055_log (ma_du_an, gpmb_id, project_id)
-SELECT g."maDuAn", g.id, 'gpmb_' || g."maDuAn"
-  FROM public.ds_du_an_gpmb g
- WHERE g."projectId" IS NULL;
-
 INSERT INTO public.projects (id, "projectCode", name, domain, type, status, investor, notes, "createdAt", "updatedAt")
-SELECT l.project_id, g."maDuAn", g."tenDuAn",
+SELECT 'gpmb_' || g."maDuAn", g."maDuAn", g."tenDuAn",
        'GIAO_THONG'::"InfrastructureDomain", 'KHAC'::"ProjectType", 'CHUAN_BI'::"ProjectStatus",
        g."chuDauTu",
        'Tạo từ danh sách dự án GPMB (migration 055). Lĩnh vực, loại, trạng thái là giá trị gán mặc định, chưa được xác nhận.',
        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-  FROM public.projects_mig055_log l
-  JOIN public.ds_du_an_gpmb g ON g.id = l.gpmb_id;
+  FROM public.ds_du_an_gpmb g
+ WHERE g."projectId" IS NULL;
+
+INSERT INTO public.projects_mig055_log (ma_du_an, gpmb_id, project_id, ban_chup)
+SELECT g."maDuAn", g.id, p.id, to_jsonb(p)
+  FROM public.ds_du_an_gpmb g
+  JOIN public.projects p ON p.id = 'gpmb_' || g."maDuAn"
+ WHERE g."projectId" IS NULL;
 
 UPDATE public.ds_du_an_gpmb g
    SET "projectId" = l.project_id

@@ -73,7 +73,10 @@ sequenceDiagram
 | Rủi ro | Mức |
 |---|---|
 | Dữ liệu trên thiết bị mất không được mã hoá | HIGH |
-| Đường ghi cũ trên web không tăng `version`, làm sai kiểm tra xung đột | HIGH |
+| Đường ghi cũ trên web không tăng `version`, làm sai kiểm tra xung đột | HIGH; nháp 054 (16/11/2026) giải quyết bằng trigger `BEFORE UPDATE`, xem `E3_VERSION_DUONG_GHI.md` |
+| Kéo theo mốc `updated_at` (quy tắc 1) có thể SÓT bản ghi: SQL thô sửa `cong_viec` / `nghiep_vu_ban_ghi` không đổi `updatedAt`; giao dịch lấy giờ trước mốc nhưng COMMIT sau lượt kéo (Codex 16/11/2026, đã kiểm: đúng) | HIGH, CHƯA giải quyết. Hướng đề xuất: mốc kéo là một số thứ tự do CSDL cấp trong cùng trigger tăng `version` (không dùng đồng hồ), và lượt kéo lùi mốc một khoảng an toàn; phải chốt trước khi viết API kéo |
+| Hai script nhập của Trung tâm Bảo trì xoá cứng rồi chèn lại `nghiep_vu_ban_ghi`: tablet không nhận được tin đã xoá, dòng mới về `version` 1 | HIGH nếu chạy lại sau khi bật đồng bộ; phải sửa script hoặc cấm chạy lại |
+| Bảng con của công việc (bình luận, thành viên, checklist) ghi không chạm dòng `cong_viec`, nên `version` công việc không đổi | MEDIUM; phải quyết: đồng bộ bảng con như loại bản ghi riêng, hay chạm dòng cha |
 | Lưu lượng đồng bộ trên VPS 6 GB chạy chung production | MEDIUM |
 | Trigger `trg_htkt_truoc_ghi` trên `htkt_doi_tuong` sửa dữ liệu khi ghi (đã đọc 13/11/2026): cấp `ma_doi_tuong`, chuẩn hoá `ten` và `sh_chu_cai`, tính `chieu_dai_gis_m`, `dien_tich_gis_m2`, `tam_lat`, `tam_lng`, nối `lich_su`, đặt `updated_at` | MEDIUM: máy chủ phải trả lại bản ghi sau khi ghi để tablet thay bản cục bộ, không giả định dữ liệu gửi lên là dữ liệu được lưu |
 | Trigger từ chối bản ghi (hình học ngoài khung tỉnh, sai kiểu theo lĩnh vực, số hiệu ngoài dải của xã) | MEDIUM: thao tác bị từ chối phải về tablet kèm thông báo của trigger, trạng thái "lỗi", không vào hàng đợi đối soát |

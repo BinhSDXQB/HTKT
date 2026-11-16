@@ -110,4 +110,6 @@ Cấp L. 11 phát hiện; từng cái đã tự kiểm chứng.
 | 10 | `SELECT *` trực tiếp trên bảng có thể lỗi "cached plan must not change result type" sau khi thêm cột | MEDIUM | SAI với mã hiện có: grep không thấy `SELECT *` trực tiếp trên ba bảng, chỉ trên view (hình dạng kết quả không đổi) | không đổi |
 | 11 | Mã ứng dụng cần nhiều hơn "thêm WHERE": đường đọc `version`, trả `version` sau ghi, xử lý gửi lại | MEDIUM | ĐÚNG; đã có ở mục "Việc phải làm ở mã" | bổ sung: lấy `version` mới bằng `RETURNING`; gửi lại do mất phản hồi được xử lý bằng mã thao tác ở E9 (`dong_bo_thao_tac.id`) |
 
+Vòng 2 (cùng ngày, gộp với 055–057) nêu thêm 4 điểm cho 054, đều đúng: hoàn tác không thấy trigger khác đọc `NEW.version` trong thân hàm; bỏ sót statistics mở rộng và các loại phụ thuộc khác; nhận diện đối tượng chỉ theo tên; kéo theo mốc `updated_at` có thể sót bản ghi (vấn đề thiết kế, chưa giải quyết). Ba điểm đầu đã sửa trong tệp hoàn tác v3; chi tiết ở `MIGRATION_TEST_REPORT.md`. Thử lại: 43/43.
+
 Bài học: Codex đúng 8/11 (trong đó 3 lỗi thật của tệp hoàn tác mà bộ thử v1 không bắt được), sai 3/11 vì không đọc được runner, hàm trigger và mã ứng dụng.

@@ -114,6 +114,50 @@ Kết quả thử v2: 37/37 tình huống đạt. Gồm: áp, áp lần hai bị
 
 Chưa thử: hành vi khoá dưới tải thật; xoá cứng một `users` thật để kích hoạt ON DELETE SET NULL (đã thử bằng UPDATE tương đương); bản v2 chưa qua Codex vòng 2.
 
+## Kết quả thử 054–057 (nháp) — 16/11/2026
+
+Tệp trong `docs/database/nhap/`, mỗi migration kèm tệp `_rollback`. Chạy trên bản sao `ql_htkt_thu051` theo đúng cách của dự án (`client.query(nguyên tệp)`), mọi lệnh ghi qua hàm kiểm `current_database()`. **Chưa áp gì vào CSDL thật** (VERIFIED sau đợt thử, đọc `ql_htkt` trong giao dịch READ ONLY: không có cột `version`, không có `projects_mig055_log`, `truong_dinh_nghia`, `thiet_bi`, `dong_bo_thao_tac`; `projects` 0 dòng; health 200).
+
+| Nháp | Bước | Nội dung | Bản | Kết quả thử trên bản sao |
+|---|---|---|---|---|
+| 054 | E3 | cột `version` + trigger `BEFORE UPDATE` tự tăng trên `htkt_doi_tuong`, `nghiep_vu_ban_ghi`, `cong_viec` | v2, hoàn tác v3 | 43/43 |
+| 055 | E7 | tạo 36 dòng `projects` từ `ds_du_an_gpmb`, nối `projectId`, có bảng nhật ký kèm ảnh chụp | v2 | 24/24 |
+| 056 | E8 | bảng `truong_dinh_nghia` (registry trường động có phiên bản) | v2 | 47/47 |
+| 057 | E9 | bảng `thiet_bi`, `dong_bo_thao_tac` | v2 | 68/68 |
+
+Mỗi bộ thử gồm: áp; áp lần hai bị từ chối và không đổi gì; so số bảng / index / ràng buộc / trigger / hàm và mã băm dữ liệu trước–sau; hoàn tác trả đúng mốc; hoàn tác lần hai; áp lại sau hoàn tác; các tình huống hành vi; kiểm CSDL thật không bị chạm. Điểm đáng ghi:
+
+- 054: `UPDATE` không đổi giá trị vẫn tăng; gửi `version = 99` bị ghi đè; kiểm lạc quan với `version` cũ sửa 0 dòng; `INSERT` giữ `version` được gửi; hai trigger trên `htkt_doi_tuong` cùng chạy; view `v_htkt_doi_tuong` không đổi hình dạng. Hoàn tác từ chối khi: có index, ràng buộc khác hoặc view dùng cột; cột `version` không do 054 tạo; thiếu trigger 054 trên một bảng; đã có `dong_bo_thao_tac`.
+- 055: `ds_du_an_gpmb` chỉ đổi cột `projectId` (mã băm phần còn lại trùng, `updatedAt` giữ nguyên). Hoàn tác từ chối khi: dự án bị sửa kể cả sửa không đổi `updatedAt`; công việc đang gắn dự án; mã dự án GPMB đã đổi mà `projectId` còn. Hoàn tác vẫn chạy khi id của `ds_du_an_gpmb` đổi (nhập lại).
+- 056: một trường chỉ một bản đang dùng (kể cả `phan_nhom` NULL); `phien_ban` do trigger cấp; chỉ sửa tại chỗ được nhãn và thứ tự; bản đã ngừng không sửa, không bật lại; không xoá, không TRUNCATE; xoá cứng tài khoản thật thì `created_by_id` tự về NULL.
+- 057: trùng `(thiet_bi_id, ma_thao_tac)` bị chặn, thiết bị khác trùng mã thì được; thiết bị thu hồi không gửi được thao tác, thao tác đã nhận trước khi thu hồi chỉ còn kết thúc bằng `LOI`; `XUNG_DOT` phải trỏ đúng dòng đối soát của chính nó; thao tác đã xử lý không sửa, không xoá; xoá cứng tài khoản và xoá dòng đối soát thật thì khoá ngoại tự về NULL, còn NULL hoá bằng `UPDATE` tay bị chặn; 057 từ chối khi chưa có 054; hoàn tác 054 bị chặn khi đã có 057.
+
+Phản biện Codex (16/11/2026): vòng 1 cho 054 (11 phát hiện, bảng kiểm chứng ở `E3_VERSION_DUONG_GHI.md`); vòng 2 cho 054 gộp vòng 1 cho 055–057 (15 phát hiện):
+
+| # | Nháp | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|---|
+| 1 | 055 | Hoàn tác chỉ so `updatedAt` và mã: SQL sửa không đổi `updatedAt` lọt qua, dòng bị xoá | HIGH | ĐÚNG (tái hiện ở T8d) | nhật ký lưu ảnh chụp `to_jsonb` của dòng; hoàn tác so nguyên dòng |
+| 2 | 055 | Hoàn tác để lại `projectId` trỏ hỏng khi mã dự án GPMB đã đổi | HIGH | ĐÚNG (tái hiện ở T8f) | sau khi gỡ nối, còn dòng nào trỏ vào dự án sắp xoá thì từ chối |
+| 3 | 055 | Chạy lại `import-duong-sat.mjs` xoá 36 liên kết, 055 không chạy lại được | HIGH | ĐÚNG (đọc `import-duong-sat.mjs:220`) | KHÔNG sửa được bằng migration; ghi cảnh báo và câu lệnh nối lại vào tệp; sửa script là việc chờ duyệt |
+| 4 | 056 | Sửa được `lua_chon`, `bat_buoc`, `quy_tac_kiem_tra` mà không tăng phiên bản | HIGH | ĐÚNG | ba cột thành bất biến; cấm sửa nhãn trong cùng lệnh ngừng dùng |
+| 5 | 054 | Hoàn tác không thấy trigger khác đọc `NEW.version` trong thân hàm | HIGH | ĐÚNG về nguyên tắc; hiện không có hàm nào như vậy | dò chữ "version" trong mã nguồn hàm của trigger khác rồi dừng; ghi rõ là phép dò thô |
+| 6 | 057 | Thao tác đã lưu ở `CHO` vẫn được chấp nhận sau khi thu hồi thiết bị | HIGH | ĐÚNG | chuyển `CHAP_NHAN` / `XUNG_DOT` phải kiểm lại thiết bị đang hoạt động và đúng chủ |
+| 7 | 054 / thiết kế | Kéo theo mốc `updated_at` có thể sót: SQL thô không đổi `updatedAt`; giao dịch COMMIT muộn | HIGH | ĐÚNG; là vấn đề của thiết kế API kéo, không phải của migration | ghi vào `DATA_SYNC_DESIGN.md` và chú thích 057; CHƯA giải quyết |
+| 8 | 057 | Khoá chính là mã tablet: hai tablet trùng mã, máy chủ trả nhầm kết quả | MEDIUM | ĐÚNG | khoá chính do máy chủ cấp; duy nhất theo `(thiet_bi_id, ma_thao_tac)` |
+| 9 | 054 | Hoàn tác bỏ sót statistics mở rộng và các loại phụ thuộc khác | MEDIUM | ĐÚNG | quét `pg_depend` tới đúng cột trên mọi loại đối tượng |
+| 10 | 054 | Nhận diện đối tượng của 054 chỉ theo tên | MEDIUM | ĐÚNG | kiểm thêm loại trigger, không có WHEN, biểu thức CHECK đúng nguyên văn |
+| 11 | 056, 057 | Ngoại lệ "khoá ngoại về NULL" cho phép xoá dấu vết bằng `UPDATE` tay | MEDIUM | ĐÚNG; 053 cũng có | chỉ nhận NULL khi bản ghi cha đã mất thật. 053: ghi vào việc chờ duyệt |
+| 12 | 057 | `doi_soat_id` trỏ được sang vụ đối soát không liên quan; gán được khi còn `CHO` | MEDIUM | ĐÚNG | CHECK chỉ `XUNG_DOT` mới có; trigger kiểm loại, nguồn, đích của dòng đối soát |
+| 13 | 056, 057 | Hoàn tác gỡ cả bảng trùng tên không do migration tạo | MEDIUM | ĐÚNG | chỉ gỡ khi bảng mang trigger của đúng migration |
+| 14 | 057 | Chưa có căn cứ thực thi hạn dùng ngoại tuyến | MEDIUM | ĐÚNG; phụ thuộc câu hỏi mở số 2 của thiết kế | ghi thành giới hạn; chưa thêm cột |
+| 15 | 055 | `status = CHUAN_BI` biến "chưa biết" thành số liệu thống kê | MEDIUM | ĐÚNG; enum không có giá trị "chưa xác định" | giữ, ghi hệ quả vào tệp; là điều người dùng phải xác nhận khi duyệt |
+
+Sau khi sửa 15 mục: chạy lại cả bốn bộ thử, đạt như bảng trên. Bản sửa sau vòng này CHƯA qua Codex lần nữa (054 đã dùng đủ 2 vòng của cấp L; 057 còn 1 vòng).
+
+Chưa thử (NOT_RUN): hành vi khoá dưới tải thật; ứng dụng thật (Prisma) ghi vào 3 bảng sau khi có cột `version`; `pg_dump` / khôi phục sau khi có trigger; trang `/dashboard/du-an` và báo cáo xuất sau 055. Các việc này cần chạy ứng dụng trỏ vào bản sao, là việc chờ duyệt.
+
+Trạng thái bản sao sau đợt thử: ĐÃ áp 052, 053, 054, 056, 057 (các bảng mới đều rỗng); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng).
+
 ## Nhật ký kết quả
 
 | Migration | Ngày | Nơi chạy | Kết quả | Ghi chú |
@@ -121,6 +165,7 @@ Chưa thử: hành vi khoá dưới tải thật; xoá cứng một `users` th�
 | 051 (nháp v2, chạy bằng psql) | 13/11/2026 | bản sao `ql_htkt_thu051` | ĐẠT 13/13 tình huống | — |
 | 051 (bản cuối, bỏ lệnh `\set` của psql) | 13/11/2026 | bản sao, qua `client.query(nguyên tệp)` như `apply-migration.mjs` | ĐẠT: áp, áp lần hai bị từ chối, hoàn tác trùng mã băm ban đầu, hoàn tác lần hai bị từ chối | lý do sửa: công cụ của dự án không chạy qua psql |
 | 052, 053 (nháp v2) | 13/11/2026 | bản sao `ql_htkt_thu051` | ĐẠT 37/37 tình huống | 053 chưa áp vào CSDL thật, chờ duyệt |
+| 054 (v2), 055 (v2), 056 (v2), 057 (v2) | 16/11/2026 | bản sao `ql_htkt_thu051` | ĐẠT 43/43, 24/24, 47/47, 68/68 | sau Codex; chưa áp vào CSDL thật, chờ duyệt |
 | 052 | 13/11/2026 22:1x | **CSDL thật `ql_htkt`** | ĐÃ ÁP, thoát 0 | người dùng duyệt "Áp 052"; sao lưu trước: `C:\Backup_QLHTKT\premig052-20261113-221607.dump` (183 MB, 148 bảng). Sau áp: index `public` 553 → 557; 4 index đúng định nghĩa; 0 khoá ngoại `public` còn thiếu index; số dòng 3 bảng không đổi (0 / 0 / 174); 0 phiên treo; health 200; đã ghi sổ `applied_migrations.txt` |
 | 051 (bản cuối) | 13/11/2026 17:0x | **CSDL thật `ql_htkt`** | ĐÃ ÁP, thoát 0 | người dùng duyệt "Áp vào CSDL thật"; sao lưu trước: `C:\Backup_QLHTKT\premig051-20261113-165910.dump` (183 MB, 147 bảng) |
 

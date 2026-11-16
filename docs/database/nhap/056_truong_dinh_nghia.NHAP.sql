@@ -1,5 +1,5 @@
 -- ============================================================================
--- BẢN NHÁP v1 — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
+-- BẢN NHÁP v2 (sau phản biện Codex) — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
 -- app/prisma/migrations_manual cho đến khi được duyệt.
 --
 -- Migration 056 — Registry trường động truong_dinh_nghia (bước E8)
@@ -19,8 +19,10 @@
 --
 -- Quy tắc được CSDL bảo đảm:
 --   - mỗi trường chỉ có MỘT định nghĩa đang dùng; phien_ban do trigger cấp, tăng dần;
---   - không sửa được danh tính trường, kiểu, phiên bản: đổi kiểu = ngừng bản cũ,
---     thêm bản mới;
+--   - không sửa được danh tính trường, kiểu, bắt buộc, lựa chọn, quy tắc kiểm tra,
+--     phiên bản: đổi bất kỳ thứ nào ảnh hưởng cách hiểu hay cách kiểm dữ liệu = ngừng
+--     bản cũ, thêm bản mới. Chỉ sửa tại chỗ được nhãn, thứ tự hiển thị, ghi chú
+--     (updated_at đổi theo, để tablet biết tải lại nhãn);
 --   - bản đã ngừng dùng là lịch sử: không sửa, không dùng lại; không dòng nào bị
 --     xoá cứng hay TRUNCATE;
 --   - kiểu 'select' phải có danh sách lựa chọn; ngừng dùng phải có ngày hết hiệu lực.
@@ -128,8 +130,11 @@ BEGIN
   -- UPDATE
   IF OLD.trang_thai = 'NGUNG_DUNG' THEN
     -- Bản đã ngừng: chỉ cho created_by_id tự về NULL (ON DELETE SET NULL khi tài khoản bị xoá cứng).
+    -- Chỉ nhận NULL khi tài khoản đó thực sự không còn (không cho xoá dấu vết bằng UPDATE tay).
     IF (to_jsonb(NEW) - 'created_by_id') IS DISTINCT FROM (to_jsonb(OLD) - 'created_by_id')
-       OR (NEW.created_by_id IS NOT NULL AND NEW.created_by_id IS DISTINCT FROM OLD.created_by_id) THEN
+       OR (NEW.created_by_id IS NOT NULL AND NEW.created_by_id IS DISTINCT FROM OLD.created_by_id)
+       OR (NEW.created_by_id IS NULL AND OLD.created_by_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.created_by_id)) THEN
       RAISE EXCEPTION 'truong_dinh_nghia: bản % của trường %.% đã ngừng dùng, không sửa được; thêm phiên bản mới',
         OLD.phien_ban, OLD.bang, OLD.ma_truong USING ERRCODE = '23514';
     END IF;
@@ -139,9 +144,20 @@ BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.bang IS DISTINCT FROM OLD.bang OR NEW.cot IS DISTINCT FROM OLD.cot
      OR NEW.phan_nhom IS DISTINCT FROM OLD.phan_nhom OR NEW.ma_truong IS DISTINCT FROM OLD.ma_truong
      OR NEW.kieu IS DISTINCT FROM OLD.kieu OR NEW.phien_ban IS DISTINCT FROM OLD.phien_ban
-     OR NEW.hieu_luc_tu IS DISTINCT FROM OLD.hieu_luc_tu OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-    RAISE EXCEPTION 'truong_dinh_nghia: không đổi được bảng, cột, phân nhóm, mã trường, kiểu, phiên bản hay ngày bắt đầu của %.%; ngừng bản này và thêm bản mới',
+     OR NEW.hieu_luc_tu IS DISTINCT FROM OLD.hieu_luc_tu OR NEW.created_at IS DISTINCT FROM OLD.created_at
+     OR NEW.bat_buoc IS DISTINCT FROM OLD.bat_buoc OR NEW.lua_chon IS DISTINCT FROM OLD.lua_chon
+     OR NEW.quy_tac_kiem_tra IS DISTINCT FROM OLD.quy_tac_kiem_tra THEN
+    RAISE EXCEPTION 'truong_dinh_nghia: không đổi được bảng, cột, phân nhóm, mã trường, kiểu, bắt buộc, lựa chọn, quy tắc kiểm tra, phiên bản hay ngày bắt đầu của %.%; ngừng bản này và thêm bản mới',
       OLD.bang, OLD.ma_truong USING ERRCODE = '23514';
+  END IF;
+  -- Lúc ngừng dùng không được sửa kèm nhãn / thứ tự: bản lưu lại phải là bản đã dùng.
+  IF NEW.trang_thai = 'NGUNG_DUNG' AND (NEW.nhan IS DISTINCT FROM OLD.nhan OR NEW.thu_tu IS DISTINCT FROM OLD.thu_tu) THEN
+    RAISE EXCEPTION 'truong_dinh_nghia: không sửa nhãn hay thứ tự trong cùng lệnh ngừng dùng %.%', OLD.bang, OLD.ma_truong
+      USING ERRCODE = '23514';
+  END IF;
+  IF NEW.created_by_id IS DISTINCT FROM OLD.created_by_id
+     AND NOT (NEW.created_by_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.created_by_id)) THEN
+    RAISE EXCEPTION 'truong_dinh_nghia: không đổi được người tạo của %.%', OLD.bang, OLD.ma_truong USING ERRCODE = '23514';
   END IF;
   NEW.updated_at := now();
   RETURN NEW;
