@@ -65,7 +65,7 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 | Việc | Mức | Ghi chú |
 |---|---|---|
 | Áp migration 053 (bảng `doi_soat_hang_doi`) vào CSDL thật | HIGH | nháp v2 đã thử trên bản sao; khi duyệt: sao lưu, chuyển tệp vào `migrations_manual` bỏ đuôi `.NHAP`, áp bằng `apply-migration.mjs`, ghi sổ. Chưa có mã nào dùng nên có thể chờ đến khi làm E7/E9 |
-| Sửa nháp 053 trước khi áp: ngoại lệ "khoá ngoại tự về NULL" trên dòng đã xử lý chỉ nhận khi bản ghi cha đã mất thật (như 056, 057) | MEDIUM | Codex 16/11/2026, đã kiểm đúng: hiện ai cũng xoá được dấu người xử lý bằng một lệnh UPDATE. Việc này phiên tự chạy làm được nếu người dùng thêm vào bảng "Việc tiếp theo" |
+| Codex rà 053 v3 (1 vòng) trước khi áp vào CSDL thật | MEDIUM | 17/11/2026 đã sửa nháp thành v3 (ngoại lệ "khoá ngoại tự về NULL" trên dòng đã xử lý chỉ nhận khi bản ghi cha đã mất thật, cùng cách với 056, 057) và thử trên bản sao ĐẠT 37/37 (người dùng duyệt chạy). Phần sửa v3 chưa qua Codex |
 | Áp migration 054 (cột `version` + trigger tự tăng) vào CSDL thật | HIGH | nháp v2 đã thử; khoá ACCESS EXCLUSIVE 3 bảng trong chốc lát, nên áp ngoài giờ. Mã hiện tại chạy tiếp được (Prisma không đọc cột lạ): INFERRED, chưa thử với ứng dụng thật |
 | Sau 054: sửa `schema.prisma` (3 model thêm `version`), `prisma generate`, sửa 9 đường ghi cần kiểm xung đột | HIGH | danh sách và cách sửa ở `E3_VERSION_DUONG_GHI.md`; chỉ cần khi bắt đầu làm tablet |
 | Quyết định cho E7 rồi áp 055: (1) `projects` là nguồn chủ dự án; (2) chấp nhận 3 giá trị gán `GIAO_THONG` / `KHAC` / `CHUAN_BI` cho 36 dự án GPMB (thống kê theo trạng thái sẽ đếm 36 dự án là "chuẩn bị"); (3) 36 dự án sẽ hiện ở trang Dự án và báo cáo xuất | HIGH | ghi dữ liệu thật; không chép tiền và địa bàn |
@@ -90,8 +90,9 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 | 13/11/2026 | phiên gốc | khảo sát, E0, E4, lập tệp này | — |
 | 13/11/2026 tối | phiên gốc | việc 1–5: sửa 3 tài liệu; nháp + thử 052, 053 (Codex 1 vòng, v2 đạt 37/37); E6 chuyển sang tái sử dụng `napTuBieuMau` | hết phần việc của lượt; việc 6–9 để phiên sau |
 | 16/11/2026 21:2x–22:xx | phiên tự chạy theo lịch | điều kiện dừng đều đạt (git sạch, bản sao còn, health 200, RAM trống 2,2 GB). Việc 6–10: soạn nháp 054, 055, 056, 057 kèm hoàn tác; thử trên bản sao; Codex 2 lượt (11 + 15 phát hiện, tự kiểm từng cái: 23 đúng, 3 sai); sửa và thử lại đạt 43/43, 24/24, 47/47, 68/68; lập `E3_VERSION_DUONG_GHI.md`; cập nhật báo cáo thử, thiết kế đồng bộ, `docs/ai`. Không ghi gì vào CSDL thật, không sửa mã trong `app/`, không push | hết việc tự làm được; phần còn lại chờ duyệt |
+| 17/11/2026 | phiên có người dùng ("tiếp tục") | điều kiện dừng đều đạt (git sạch, health 200, RAM trống 2,3 GB). Sửa nháp 053 thành v3; người dùng duyệt chạy thử trên bản sao: hoàn tác 057 → hoàn tác 053 → áp 053 v3 → tình huống trong một giao dịch rồi ROLLBACK → áp lại 057; ĐẠT 37/37 (lần chạy đầu dừng giữa chừng do bộ thử nhân bản địa bàn đụng ràng buộc `ex_au_dai_dth`, lỗi của bộ thử, đã sửa và chạy lại). Không ghi gì vào CSDL thật | xong phần việc |
 
-Trạng thái bản sao `ql_htkt_thu051` sau phiên 16/11/2026: ĐÃ áp 052 v2, 053 v2, 054 v2, 056 v2, 057 v2 (các bảng mới đều rỗng; 3 bảng có cột `version`, mọi dòng bằng 1); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng, `ds_du_an_gpmb.projectId` trống). Phiên sau cần biết điều này khi so số liệu. Nếu sửa 053 thì phải hoàn tác 057 trước (057 có khoá ngoại sang `doi_soat_hang_doi`).
+Trạng thái bản sao `ql_htkt_thu051` sau phiên 17/11/2026 (như sau phiên 16/11/2026, riêng 053 nay là v3): ĐÃ áp 052 v2, 053 v2, 054 v2, 056 v2, 057 v2 (các bảng mới đều rỗng; 3 bảng có cột `version`, mọi dòng bằng 1); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng, `ds_du_an_gpmb.projectId` trống). Phiên sau cần biết điều này khi so số liệu. Nếu sửa 053 thì phải hoàn tác 057 trước (057 có khoá ngoại sang `doi_soat_hang_doi`).
 
 ## Công cụ thử trên bản sao
 

@@ -1,5 +1,5 @@
 -- ============================================================================
--- BẢN NHÁP v2 — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
+-- BẢN NHÁP v3 — CHƯA DUYỆT, CHƯA ÁP VÀO CSDL THẬT. Không đặt vào
 -- app/prisma/migrations_manual cho đến khi được duyệt.
 --
 -- Migration 053 — Hàng đợi đối soát dữ liệu (bước E2)
@@ -15,7 +15,8 @@
 --   - dòng mới luôn ở trạng thái CHO_XU_LY, chưa có người và thời điểm xử lý;
 --   - chuyển sang CHAP_NHAN / TU_CHOI / HUY phải có người xử lý; thời điểm tự đặt;
 --   - dòng đã xử lý là bằng chứng: không sửa, không xoá (chỉ cho khoá ngoại tự về
---     NULL khi bản ghi được tham chiếu bị xoá cứng);
+--     NULL khi bản ghi được tham chiếu bị xoá cứng; NULL hoá bằng UPDATE tay khi bản
+--     ghi đó còn tồn tại thì bị từ chối);
 --   - mỗi (nguồn, đích, quy tắc) chỉ có một dòng đang chờ;
 --   - khoa_chong_lap (nếu có) duy nhất trên toàn bảng, kể cả dòng đã đóng: dùng cho
 --     thao tác gửi lặp từ tablet.
@@ -129,12 +130,18 @@ BEGIN
   -- UPDATE
   IF OLD.trang_thai <> 'CHO_XU_LY' THEN
     -- Dòng đã xử lý: chỉ cho các khoá ngoại tự về NULL (ON DELETE SET NULL khi bản ghi tham chiếu bị xoá cứng).
+    -- Chỉ nhận NULL khi bản ghi được trỏ tới thực sự không còn: không cho xoá dấu người
+    -- xử lý, người tạo, đơn vị hay địa bàn bằng một lệnh UPDATE tay (v3, cùng cách với 056, 057).
     IF (to_jsonb(NEW) - 'nguoi_xu_ly_id' - 'created_by_id' - 'to_chuc_id' - 'ward_id')
          IS DISTINCT FROM (to_jsonb(OLD) - 'nguoi_xu_ly_id' - 'created_by_id' - 'to_chuc_id' - 'ward_id')
-       OR (NEW.nguoi_xu_ly_id IS NOT NULL AND NEW.nguoi_xu_ly_id IS DISTINCT FROM OLD.nguoi_xu_ly_id)
-       OR (NEW.created_by_id  IS NOT NULL AND NEW.created_by_id  IS DISTINCT FROM OLD.created_by_id)
-       OR (NEW.to_chuc_id     IS NOT NULL AND NEW.to_chuc_id     IS DISTINCT FROM OLD.to_chuc_id)
-       OR (NEW.ward_id        IS NOT NULL AND NEW.ward_id        IS DISTINCT FROM OLD.ward_id) THEN
+       OR (NEW.nguoi_xu_ly_id IS DISTINCT FROM OLD.nguoi_xu_ly_id
+           AND NOT (NEW.nguoi_xu_ly_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.nguoi_xu_ly_id)))
+       OR (NEW.created_by_id IS DISTINCT FROM OLD.created_by_id
+           AND NOT (NEW.created_by_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = OLD.created_by_id)))
+       OR (NEW.to_chuc_id IS DISTINCT FROM OLD.to_chuc_id
+           AND NOT (NEW.to_chuc_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.to_chuc t WHERE t.id = OLD.to_chuc_id)))
+       OR (NEW.ward_id IS DISTINCT FROM OLD.ward_id
+           AND NOT (NEW.ward_id IS NULL AND NOT EXISTS (SELECT 1 FROM public.administrative_units a WHERE a.id = OLD.ward_id))) THEN
       RAISE EXCEPTION 'doi_soat_hang_doi: dòng % đã xử lý (%), không sửa được; tạo dòng mới nếu cần xét lại', OLD.id, OLD.trang_thai
         USING ERRCODE = '23514';
     END IF;

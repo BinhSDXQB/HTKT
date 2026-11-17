@@ -29,7 +29,7 @@ Cập nhật: 2026-10-28. Mỗi việc: ID · mục tiêu · trạng thái · ti
   - MỐC HIỆU LỰC (đã ghi rõ trong ghi chú từng văn bản ở `hieu-luc-vbpl.json`; `sync-hieu-luc` KHÔNG tự đổi theo ngày, phải rà tay đúng mốc):
     | Mốc | Văn bản | Việc phải làm |
     |---|---|---|
-    | 15/11/2026 | TT 72/2026/TT-BXD (Điều 5 k1) | bắt đầu CÓ HIỆU LỰC → đổi `can_kiem_chung` sang `con_hieu_luc` |
+    | 15/11/2026 | TT 72/2026/TT-BXD (Điều 5 k1) | bắt đầu CÓ HIỆU LỰC → đổi `can_kiem_chung` sang `con_hieu_luc`. 17/11/2026: ĐÃ sửa `hieu-luc-vbpl.json` (chưa commit), `--dry` = 1 cập nhật, 172 giữ nguyên; CHỜ DUYỆT ghi CSDL. `--dry` còn báo 1 tài liệu mới trong kho chưa khai (chưa xem là tệp nào) |
     | 01/12/2026 | TT 73/2026/TT-BXD (Điều 10 k1) | bắt đầu CÓ HIỆU LỰC → đổi sang `con_hieu_luc` |
     | 01/01/2027 | NĐ 174/2025/NĐ-CP (Điều 2 k1), TT 64/2025/TT-BTC (Điều 4 k1) | HẾT HIỆU LỰC (hết ngày 31/12/2026) → đổi sang `het_hieu_luc` |
     | 01/03/2027 | NQ 66.10/2025/NQ-CP (Điều 9 k1) | HẾT HIỆU LỰC (hết ngày 28/02/2027, trừ ngoại lệ) → đổi sang `het_hieu_luc` |
