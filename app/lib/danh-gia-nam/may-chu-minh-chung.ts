@@ -333,8 +333,11 @@ export async function phanTichCaNhan(hs: HoSoDanhGia, cb: CanBoNgan, o: { kiemTr
   return { tep, kq, phanTichMoi: new Map(daPt.map((t) => [t.id, t.phanTich])) }
 }
 
-/** Hồ sơ phòng: phân tích tệp của phòng + số đếm tệp của các hồ sơ cá nhân trong phòng (không lộ nội dung). */
-export async function phanTichPhong(toChucId: string, nam: number): Promise<{
+/**
+ * Hồ sơ phòng: phân tích tệp của phòng + số đếm tệp của các hồ sơ cá nhân trong phòng (không lộ nội dung).
+ * kiemTrung: đối chiếu trùng tệp với hồ sơ khác — chỉ bật cho người soạn/duyệt (Phó phòng chỉ xem thì không).
+ */
+export async function phanTichPhong(toChucId: string, nam: number, o: { kiemTrung: boolean }): Promise<{
   tep: TepMinhChung[]; kq: KetQuaTongHop; phanTichMoi: Map<string, PhanTichTep>; congViec: { id: string; tieuDe: string }[]; caNhan: { soHoSo: number; coTep: number; tongTep: number; khongDoc: number }
 } | null> {
   if (!(await bangMinhChungSanSang())) return null
@@ -348,7 +351,7 @@ export async function phanTichPhong(toChucId: string, nam: number): Promise<{
   const kq = tongHopMinhChung({
     nam, doiTuong: 'PHONG', ten: tc?.ten ?? '', tep: daPt,
     congViec: cv.map((c) => ({ id: c.id, tieuDe: c.tieuDe, trangThai: c.trangThai === 'HOAN_THANH' && c.ngayHoanThanh && c.ngayHoanThanh.getTime() >= cuoi ? 'DANG_LAM' : c.trangThai, soTepCongViec: c.dinhKem.length })),
-    trungHoSoKhac: await demTrungHoSoKhac(tep, nam, { deptReviewId: h.id }),
+    trungHoSoKhac: o.kiemTrung ? await demTrungHoSoKhac(tep, nam, { deptReviewId: h.id }) : {},
   })
   const cn = await db.$queryRaw<{ soHoSo: number; coTep: number; tongTep: number; khongDoc: number }[]>`
     select count(distinct r.id)::int "soHoSo", count(distinct a."reviewId")::int "coTep", count(a.id)::int "tongTep",

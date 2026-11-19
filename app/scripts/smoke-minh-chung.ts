@@ -168,7 +168,15 @@ try {
   ok(tp.ok, 'Văn phòng đính kèm báo cáo của phòng', tp.ok ? '' : tp.loi)
   const tpLa = await taiLenPhong(chuA, phong.id, NAM, { file: tepTu(pdf, 'x.pdf'), loai: 'BIEN_BAN' })
   ok(!tpLa.ok, 'chuyên viên không đính kèm tài liệu của phòng')
-  const pp = await phanTichPhong(phong.id, NAM)
+  // Tài liệu phòng trùng tệp với hồ sơ cá nhân B: chỉ người soạn/duyệt (kiemTrung) thấy cảnh báo trùng
+  const tpTrung = await taiLenPhong(thuKy, phong.id, NAM, { file: tepTu(pdf, 'trung-ca-nhan.pdf'), loai: 'MINH_CHUNG' })
+  ok(tpTrung.ok, 'phòng đính kèm tệp trùng hồ sơ cá nhân', tpTrung.ok ? '' : tpTrung.loi)
+  const ppXem = await phanTichPhong(phong.id, NAM, { kiemTrung: false })
+  ok(!ppXem?.kq.vanDe.some((v) => v.ma === 'MINH_CHUNG_TRUNG_NGUOI'), 'người chỉ xem trang phòng: không thấy cảnh báo trùng tệp')
+  const ppQl = await phanTichPhong(phong.id, NAM, { kiemTrung: true })
+  ok(!!ppQl?.kq.vanDe.some((v) => v.ma === 'MINH_CHUNG_TRUNG_NGUOI'), 'người soạn/duyệt trang phòng: thấy cảnh báo trùng tệp')
+  if (tpTrung.ok) { const g = await xoaTep(thuKy, tpTrung.id, 'dọn ca thử trùng'); ok(g.ok, 'gỡ tệp trùng của phòng') }
+  const pp = await phanTichPhong(phong.id, NAM, { kiemTrung: true })
   ok(!!pp && pp.tep.length === 1 && pp.caNhan.soHoSo >= 2 && pp.caNhan.coTep >= 2, 'phân tích phòng + đếm tệp hồ sơ cá nhân', JSON.stringify(pp?.caNhan))
   ok(!!pp?.kq.nhiemVuXongChuaMinhChung.some((x) => x.id === cv.id), 'báo cáo tự viết của phòng không tính là minh chứng nhiệm vụ')
 } finally {

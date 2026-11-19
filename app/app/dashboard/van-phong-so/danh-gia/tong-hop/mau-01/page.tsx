@@ -50,7 +50,7 @@ export default async function Mau01Page({ searchParams }: { searchParams: Promis
   const bm = h.bieuMau
   const t = tongDiemTapThe(bm)
   const duThao = (await tongHopTheoPhong(phong, nam))?.duThao ?? []
-  const mc = await phanTichPhong(phong, nam)
+  const mc = await phanTichPhong(phong, nam, { kiemTrung: q.soan || q.duyet })
   const luu = (nhan = 'Lưu phần này') => sua ? <button className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-sm">{nhan}</button> : <p className="text-xs text-slate-400">Chỉ xem.</p>
   return (
     <div className="space-y-5 max-w-4xl">
