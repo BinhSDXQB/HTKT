@@ -1,4 +1,5 @@
 import 'server-only'
+import { docPdfTheoTrang } from './pdf-trang'
 
 export type ExtractResult = { text: string; soTrang?: number }
 
@@ -24,29 +25,12 @@ export async function extractText(
 }
 
 async function extractPdf(buf: Buffer): Promise<ExtractResult> {
-  // pdfjs-dist v6 là ESM; bản legacy chạy trong Node không cần worker thật.
-  const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const data = new Uint8Array(buf)
-  const doc = await pdfjs.getDocument({
-    data,
-    isEvalSupported: false,
-    useSystemFonts: true,
-  }).promise
-
-  const parts: string[] = []
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    const line = content.items.map((it: any) => (typeof it.str === 'string' ? it.str : '')).join(' ')
-    parts.push(`\n\n[Trang ${i}]\n${line}`)
-    page.cleanup()
-  }
-  await doc.cleanup()
-  const text = parts.join('').trim()
+  // Chỉ trang có chữ mới được gắn nhãn "[Trang i]" → PDF scan ra chuỗi rỗng và bị chặn ở đây.
+  const { text, soTrang } = await docPdfTheoTrang(buf)
   if (!text) {
     throw new Error('PDF không có lớp văn bản (có thể là bản scan ảnh). Cần OCR trước khi nạp.')
   }
-  return { text, soTrang: doc.numPages }
+  return { text, soTrang }
 }
 
 async function extractDocx(buf: Buffer): Promise<ExtractResult> {
