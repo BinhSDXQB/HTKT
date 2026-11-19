@@ -29,6 +29,15 @@ Cập nhật: 2026-11-17. Mỗi việc: ID · mục tiêu · trạng thái · ti
 | DG-06 | Nhận xét bằng AI ngoài | Chưa làm (bản hiện tại tự soạn từ dữ liệu, không gửi ra ngoài); gửi dữ liệu nhân sự sang AI ngoài cần người dùng duyệt riêng | Duyệt trước khi làm |
 | DG-07 | Tồn đọng sau Codex (vòng 1 logic: 24 phát hiện; vòng form biểu mẫu 17/11: 17 phát hiện, đã vá 9 HIGH + 5 MEDIUM, có ca kiểm trong `smoke-bieu-mau.ts`) | Còn mở: đua dữ liệu khi lưu Mẫu 04 (tổng điểm tính từ điểm chung đọc trước) và gộp phần A/Mẫu 03 từ bản đọc trước (cần cột phiên bản); Mẫu 05/06 chưa có nguồn lý do KHTNV (chỉ ghi tên); hồ sơ tập thể chưa có bảng nhật ký riêng (người trình lưu trong bieuMau.trinh); đào tạo gắn theo họ tên; chatbot còn trả tuổi Đảng; chưa xuất PDF | Rà vòng 2 |
 
+## Mẫu gốc VBPL + form nhập thông minh theo phòng (từ 19/11/2026, nhánh `ai-content-m1`, CHƯA commit)
+Kế hoạch đã duyệt: Đợt 0 (bộ máy dùng chung) → Đợt 1 thí điểm Phòng QLHĐ-XD → mỗi đợt sau 1–2 phòng cùng khuôn.
+| ID | Mục tiêu | Trạng thái | Nghiệm thu |
+|---|---|---|---|
+| MG-01 | Bộ máy form thông minh dùng chung: trường có điều kiện hiện/bắt buộc, kiểm số kiểu VN, ngày thật, mã số doanh nghiệp, quy tắc chéo kèm căn cứ; tính ngày làm việc | Xong 20/11: `lib/form-thong-minh/{kiem-tra,ngay-lam-viec}.ts` | `npm test` 247/247 |
+| MG-02 | Danh mục mẫu gốc: NĐ 217/2026 PL I (17), PL II (6), NĐ 212/2026 PL III (10, tên lấy từ câu dẫn chiếu) → hiện ở trang Mẫu biểu các phòng | Xong: `lib/mau-goc/danh-muc.ts`, `components/phong/mau-bieu-view.tsx` | Xem trình duyệt 19/11 (QLHĐ-XD, CLCT) |
+| MG-03 | QLHĐ-XD: hồ sơ thẩm định BCNCKT (Đ32–38, 73 NĐ 217): tự xác định thẩm quyền, kiểm thành phần hồ sơ Đ35, mốc thời hạn Đ34/36/37, xuất Mẫu 03/15/16 .docx từ hồ sơ đã lưu; lưu bảng `nghiep_vu_ban_ghi` (linhVuc `phong-qlhd-xd/ho-so-bcnckt`, KHÔNG migration), chặn ghi đè theo `updatedAt` trong giao dịch, xoá mềm, nhật ký | Mã xong, CHƯA commit/triển khai. 25 test riêng; 3 đột biến bị bắt; kiểm kiểu giới hạn + ESLint sạch; trình duyệt trên CSDL thử (`dev-thu`, cổng 3098): lưu, sửa, 2 tab xung đột, xuất 15 (200), 03 (422 đúng), người ngoài phòng 403/forbidden, 375px không cuộn ngang. Codex 1 vòng 20/11: 12 phát hiện (8 HIGH, 4 MEDIUM) — đã vá cả 12 (kể cả `deleteNghiepVu` module chung chỉ xoá lĩnh vực của mình) | Người dùng xem bố cục; mở thử .docx bằng Word |
+| MG-04 | Còn mở | (a) lịch nghỉ Tết âm lịch/nghỉ bù chưa khai → hạn có cảnh báo "tạm tính"; cần Văn phòng nhập lịch nghỉ chính thức từng năm; (b) Mẫu 03 thiếu ngày thông báo thì tiêu đề in ngày hôm nay (builder chung `buildHeading`); (c) chưa rà vòng 2 Codex cho phần vá; (d) chưa mở form cho Phòng CLCT (giao thông), HTKT (HTKT) — cùng Đ32–38 nhưng layout phòng chặn quyền; (e) NĐ 212 PL III chưa trích được phụ lục trong kho (chỉ có câu dẫn chiếu), `lib/cchn/van-ban.ts` ghi "PL III chỉ có Mẫu 01–03" mâu thuẫn với thân NĐ dẫn Mẫu 04–13 — cần đối chiếu bản gốc; (f) Mẫu 02, 04–14, 17 PL I và cả PL II (giấy phép xây dựng) chưa dựng | Đợt sau |
+
 ## Luân chuyển cán bộ tự đồng bộ tài khoản (17/11/2026, chưa commit)
 | ID | Mục tiêu | Trạng thái | Nghiệm thu |
 |---|---|---|---|

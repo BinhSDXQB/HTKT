@@ -173,9 +173,11 @@ export async function deleteNghiepVu(id: string): Promise<NvResult> {
   const user = await requireAuth()
   const cur = await db.nghiepVuBanGhi.findUnique({
     where: { id },
-    select: { toChucId: true, createdById: true },
+    select: { toChucId: true, createdById: true, linhVuc: true },
   })
-  if (!cur) return { ok: false, error: 'Không tìm thấy bản ghi.' }
+  // Chỉ xoá bản ghi của lĩnh vực module chung quản lý. Module riêng dùng chung bảng (vd hồ sơ thẩm định
+  // BCNCKT, linhVuc 'phong-qlhd-xd/ho-so-bcnckt') có cổng quyền và nhật ký riêng — không cho xoá vòng qua đây.
+  if (!cur || !getNghiepVuSchema(cur.linhVuc)) return { ok: false, error: 'Không tìm thấy bản ghi.' }
   const canDelete =
     user.role.name === 'admin' ||
     (cur.toChucId && cur.toChucId === user.toChucId) ||

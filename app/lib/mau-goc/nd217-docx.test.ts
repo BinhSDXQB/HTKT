@@ -1,0 +1,65 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import JSZip from 'jszip'
+import { xuatMauNd217 } from './nd217-docx'
+import type { DuLieuForm } from '../form-thong-minh/kiem-tra'
+
+async function chu(buf: Buffer): Promise<string> {
+  const z = await JSZip.loadAsync(buf)
+  const xml = await z.file('word/document.xml')!.async('string')
+  return xml.replace(/<[^>]+>/g, '')
+}
+
+const hs: DuLieuForm = {
+  tenDuAn: 'Trường THPT Lê Lợi', coQuanChuanBi: 'Ban QLDA ĐTXD tỉnh', soToTrinh: '12/TTr-BQLDA', ngayToTrinh: '2026-11-15',
+  nguoiQuyetDinhDauTu: 'UBND tỉnh Quảng Trị', loaiDuAn: 'dau_tu_cong', nhomDuAn: 'B', capCongTrinh: 'II', loaiCongTrinh: 'Công trình giáo dục',
+  phamViTrinh: 'toan_bo', quyMo: 'Nhà 3 tầng 24 phòng học', diaDiem: 'Phường Đông Hà', tongMucDauTu: 45000000000, nguonVon: 'dau_tu_cong',
+  nhaThauLapDuAn: 'Công ty TV X', mstNhaThauLapDuAn: '3200123456', thuocDienThamTra: 'khong', hs_chuTruong: true, hs_bcnckt: true,
+  ngayYeuCauBoSung: '2026-11-24', noiDungBoSung: 'Bổ sung hồ sơ khảo sát địa chất\nBổ sung văn bản thỏa thuận đấu nối cấp điện',
+  ngayTamDung: '2026-12-02', noiDungTamDung: 'Số liệu tải trọng sàn không thống nhất giữa thuyết minh và bản vẽ',
+  ketLuan: 'du_sau_hoan_thien', yeuCauHoanThien: 'Hoàn thiện giải pháp thoát nạn', kq_tuanThuPhapLuat: 'Đáp ứng', kq_chiPhi: 'Phù hợp',
+  soThongBao: '345/SXD-QLHĐXD', ngayThongBao: '2026-12-20', chucDanhKy: 'KT. GIÁM ĐỐC\nPHÓ GIÁM ĐỐC',
+}
+
+test('Mẫu 15: câu chữ mẫu gốc + nội dung đánh số + căn cứ khoản 5 Điều 36', async () => {
+  const t = await chu(await xuatMauNd217('15', hs))
+  assert.match(t, /PHIẾU THÔNG BÁO BỔ SUNG, HOÀN THIỆN HỒ SƠ/)
+  assert.match(t, /Kính gửi: Ban QLDA ĐTXD tỉnh\./)
+  assert.match(t, /Tờ trình số 12\/TTr-BQLDA ngày 15\/11\/2026/)
+  assert.match(t, /1\. Bổ sung hồ sơ khảo sát địa chất/)
+  assert.match(t, /2\. Bổ sung văn bản thỏa thuận/)
+  assert.match(t, /khoản 5 Điều 36 Nghị định số 217\/2026\/NĐ-CP/)
+  assert.match(t, /20 ngày làm việc/)
+  assert.match(t, /ngày 24 tháng 11 năm 2026/)
+})
+
+test('Mẫu 16: tạm dừng theo khoản 4 Điều 36', async () => {
+  const t = await chu(await xuatMauNd217('16', hs))
+  assert.match(t, /PHIẾU THÔNG BÁO TẠM DỪNG THẨM ĐỊNH/)
+  assert.match(t, /1\. Số liệu tải trọng sàn/)
+  assert.match(t, /khoản 4 Điều 36/)
+})
+
+test('Mẫu 03: đủ 6 phần, kết luận đúng 3 mức, mục V.5 chỉ cho đầu tư công/PPP', async () => {
+  const t = await chu(await xuatMauNd217('03', hs))
+  for (const m of ['I. THÔNG TIN CHUNG VỀ DỰ ÁN', 'II. HỒ SƠ TRÌNH THẨM ĐỊNH', 'III. NỘI DUNG', 'IV. PHẠM VI VÀ NGUYÊN TẮC', 'V. KẾT QUẢ THẨM ĐỊNH', 'VI. KẾT LUẬN']) assert.ok(t.includes(m), m)
+  assert.match(t, /chỉ đủ điều kiện sau khi hoàn thiện các nội dung yêu cầu để tổng hợp, trình phê duyệt/)
+  assert.match(t, /Số: 345\/SXD-QLHĐXD/)
+  assert.match(t, /45\.000\.000\.000 đồng/)
+  assert.match(t, /Vốn đầu tư công/)
+  assert.match(t, /quản lý chi phí đầu tư xây dựng/)
+  assert.doesNotMatch(t, /chấp thuận BCNCKT/i)
+  const kd = await chu(await xuatMauNd217('03', { ...hs, loaiDuAn: 'kd_phu_luc_iv' }))
+  assert.doesNotMatch(kd, /5\. Sự tuân thủ các quy định của pháp luật về quản lý chi phí/)
+  // thiếu dữ liệu → in chỗ trống để điền tay, không in "undefined"
+  const rong = await chu(await xuatMauNd217('03', {}))
+  assert.doesNotMatch(rong, /undefined|null/)
+  assert.match(rong, /…………/)
+})
+
+test('Codex #9: trường đang ẩn không lọt vào Mẫu 03; #7: in công trình trình thẩm định và chi phí hạng mục', async () => {
+  const t = await chu(await xuatMauNd217('03', { ...hs, coViPhamHanhChinh: false, hs_viPham: true, phamViTrinh: 'mot_so_cong_trinh', congTrinhTrinh: 'Nhà học A, cấp III, 50 năm', chiPhiHangMuc: 12000000000 }))
+  assert.doesNotMatch(t, /xử lý vi phạm hành chính/)
+  assert.match(t, /Nhà học A, cấp III, 50 năm/)
+  assert.match(t, /12\.000\.000\.000 đồng/)
+})

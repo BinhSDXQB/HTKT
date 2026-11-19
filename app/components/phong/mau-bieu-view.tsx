@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ChevronRight, FileText, Download } from 'lucide-react'
 import { getMauBieuByPhong, NHOM_MAU_CHUNG } from '@/lib/phong/mau-bieu'
+import { mauGocTheoPhong, NHAN_BEN_LAP } from '@/lib/mau-goc/danh-muc'
 
 const MAU: Record<string, { bg: string; link: string }> = {
   indigo: { bg: 'bg-indigo-600', link: 'hover:text-indigo-700' },
@@ -15,6 +16,7 @@ export function MauBieuView({ tenPhong, baseHref, color = 'indigo' }: {
   // hành chính chung + mẫu riêng của phòng; KHÔNG hiển thị mẫu chuyên môn của Phòng HTKT.
   const phongKey = baseHref.replace(/^\/dashboard\//, '').replace(/\/$/, '')
   const danhSach = getMauBieuByPhong(phongKey)
+  const mauGoc = mauGocTheoPhong(phongKey)
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
@@ -59,6 +61,38 @@ export function MauBieuView({ tenPhong, baseHref, color = 'indigo' }: {
           </div>
         )
       })}
+
+      {mauGoc.length > 0 && (
+        <div className="mb-6">
+          <p className="text-sm font-semibold text-slate-700 mb-1">Mẫu gốc theo văn bản quy phạm pháp luật</p>
+          <p className="text-xs text-slate-500 mb-3">Danh mục mẫu ban hành kèm Nghị định mà phòng phải dùng. &quot;Có form&quot; = nhập liệu có kiểm tra và xuất văn bản đúng bố cục mẫu gốc.</p>
+          <div className="overflow-x-auto rounded-xl border bg-white">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-slate-600 text-left">
+                <tr><th className="px-3 py-2">Văn bản</th><th className="px-3 py-2">Mẫu</th><th className="px-3 py-2">Tên mẫu</th><th className="px-3 py-2">Bên lập</th><th className="px-3 py-2">Trong hệ thống</th></tr>
+              </thead>
+              <tbody>
+                {mauGoc.map((m) => (
+                  <tr key={m.ma} className="border-t border-slate-100 align-top">
+                    <td className="px-3 py-1.5 whitespace-nowrap">{m.vanBan}<div className="text-slate-400">PL {m.phuLuc}</div></td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">Số {m.so}</td>
+                    <td className="px-3 py-1.5">{m.ten}<div className="text-slate-400">{m.canCu}{m.nguonTen ? ' · tên lấy từ câu dẫn chiếu' : ''}</div></td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{NHAN_BEN_LAP[m.benLap]}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">
+                      {!m.duongDan
+                        ? <span className="text-slate-400">Chưa dựng</span>
+                        : m.duongDan.startsWith(`/dashboard/${phongKey}/`)
+                          ? <Link href={m.duongDan} className="text-indigo-700 hover:underline">{m.trangThai === 'form' ? 'Có form' : 'Module riêng'}</Link>
+                          // Form đang đặt trong khu vực phòng khác (có chặn quyền theo phòng) → không dẫn link gây 403.
+                          : <span className="text-slate-500">Có form ở phòng khác, chưa mở cho phòng này</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <p className="text-xs text-slate-400 mt-4">
         &quot;Tải mẫu .docx&quot; tải biểu rỗng để điền tay. Bản sinh là dự thảo — rà soát số/ngày, căn cứ
