@@ -15,6 +15,8 @@ const MO_CHO_MOI_CAN_BO: RegExp[] = [
   /^\/dashboard\/van-phong-so\/danh-gia\/(?:bien-ban|tong-hop|tong-hop\/mau-01|tong-hop-so)\/?$/,
   // Xuất Word/Excel (bản trống, hồ sơ, biên bản, mẫu tổng hợp) — route tự kiểm quyền
   /^\/api\/office\/danh-gia-nam\/xuat\/?$/,
+  // Tải về tệp minh chứng (đúng một id, không mở nhánh con) — route tự kiểm quyền xem hồ sơ
+  /^\/api\/office\/danh-gia-nam\/minh-chung\/[^/]+\/?$/,
 ]
 
 export function laDuongDanDanhGiaNam(pathname: string): boolean {

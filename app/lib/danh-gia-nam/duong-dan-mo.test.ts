@@ -11,6 +11,7 @@ test('mở các đường dẫn đánh giá cuối năm cho mọi cán bộ', ()
     '/dashboard/van-phong-so/danh-gia/tong-hop/mau-01',
     '/dashboard/van-phong-so/danh-gia/tong-hop-so',
     '/api/office/danh-gia-nam/xuat',
+    '/api/office/danh-gia-nam/minh-chung/0b7c1d2e-aaaa',
   ]) assert.ok(laDuongDanDanhGiaNam(p), p)
 })
 
@@ -34,5 +35,7 @@ test('KHÔNG mở các trang khác của Văn phòng Sở', () => {
     '/dashboard/van-phong-so/ho-so/abc123/danh-gia-nam/mau/2A/them',
     '/dashboard/van-phong-so/danh-gia/bien-ban/xoa',
     '/dashboard/van-phong-so/danh-gia/tong-hop/khac',
+    '/api/office/danh-gia-nam/minh-chung',
+    '/api/office/danh-gia-nam/minh-chung/a/b',
   ]) assert.ok(!laDuongDanDanhGiaNam(p), p)
 })

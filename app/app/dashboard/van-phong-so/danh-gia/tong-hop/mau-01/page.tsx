@@ -8,6 +8,10 @@ import { O_MAU_01, TIEU_CHI_TAP_THE, tongDiemTapThe } from '@/lib/danh-gia-nam/b
 import { TRANG_THAI_DANH_GIA_LABEL } from '@/lib/danh-gia-nam/trang-thai'
 import { MUC_XEP_LOAI_OPTIONS, MUC_XEP_LOAI_LABEL } from '@/lib/office-labels'
 import { taoTapTheAction, luuTapTheAction, buocTapTheAction } from '@/app/actions/bieu-mau'
+import { phanTichPhong } from '@/lib/danh-gia-nam/may-chu-minh-chung'
+import { LOAI_TEP_PHONG } from '@/lib/danh-gia-nam/minh-chung'
+import { KhungMinhChung } from '@/components/danh-gia-nam/khung-minh-chung'
+import { taiMinhChungPhongAction, goMinhChungAction } from '@/app/actions/minh-chung'
 
 export const dynamic = 'force-dynamic'
 const O = 'w-full border rounded-lg p-2 text-sm'
@@ -46,6 +50,7 @@ export default async function Mau01Page({ searchParams }: { searchParams: Promis
   const bm = h.bieuMau
   const t = tongDiemTapThe(bm)
   const duThao = (await tongHopTheoPhong(phong, nam))?.duThao ?? []
+  const mc = await phanTichPhong(phong, nam)
   const luu = (nhan = 'Lưu phần này') => sua ? <button className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-sm">{nhan}</button> : <p className="text-xs text-slate-400">Chỉ xem.</p>
   return (
     <div className="space-y-5 max-w-4xl">
@@ -54,6 +59,17 @@ export default async function Mau01Page({ searchParams }: { searchParams: Promis
         <b>Dữ liệu thực tế để tham khảo khi viết (không tự điền vào báo cáo):</b>
         <ul className="list-disc pl-5">{duThao.map((l, i) => <li key={i}>{l}</li>)}</ul>
       </section>
+      {mc && (
+        <KhungMinhChung
+          tieuDe="Tài liệu của phòng — nghiên cứu, phân tích, tổng hợp, kết luận"
+          tep={mc.tep} kq={mc.kq} phanTichMoi={mc.phanTichMoi} loaiChoPhep={LOAI_TEP_PHONG}
+          congViec={mc.congViec}
+          duocThem={sua} duocGo={() => sua}
+          lyDoKhongThem={q.soan ? 'Hồ sơ tập thể đã trình hoặc đã phê duyệt: không thêm tệp.' : 'Trưởng phòng hoặc Văn phòng Sở đính kèm tài liệu của phòng.'}
+          an={hid()} actionTai={taiMinhChungPhongAction} actionGo={goMinhChungAction}
+          phuLuc={<p className="text-xs text-slate-600">Hồ sơ cá nhân trong phòng: {mc.caNhan.soHoSo} hồ sơ, {mc.caNhan.coTep} hồ sơ có tệp đính kèm ({mc.caNhan.tongTep} tệp, {mc.caNhan.khongDoc} tệp chưa đọc được chữ).</p>}
+        />
+      )}
       <form action={luuTapTheAction} className="rounded-xl border bg-white p-5 space-y-3">{hid('phanA')}
         <h2 className="font-bold">A. NỘI DUNG KIỂM ĐIỂM</h2>
         {O_MAU_01.map((o) => (

@@ -27,7 +27,8 @@ export type DuKienNhanXet = {
   chucVu?: string | null
   viTriViecLam?: string | null
   laLanhDaoQuanLy: boolean
-  congViec: { id: string; tieuDe: string; trangThai: string; tienDo?: number | null; soMinhChung: number }[]
+  /** soMinhChung = tệp ở mục Công việc + tệp minh chứng của hồ sơ gắn đúng việc; soTepCongViec = riêng tệp ở mục Công việc */
+  congViec: { id: string; tieuDe: string; trangThai: string; tienDo?: number | null; soMinhChung: number; soTepCongViec?: number }[]
   /** Thành tích đã có trong hồ sơ (khen thưởng…) kèm mã nguồn */
   thanhTich: { id: string; noiDung: string }[]
   /** Hạn chế đã được ghi nhận (kết luận, kỷ luật, nhận xét kỳ trước) kèm mã nguồn */

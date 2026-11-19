@@ -16,6 +16,12 @@ export type MaKiemTra =
   | 'MAU_THUAN_GIUA_CAC_KY'
   | 'DE_XUAT_CHUA_DU_DIEU_KIEN'
   | 'TRUY_CAP_NGOAI_THAM_QUYEN'
+  // Phân tích tệp đính kèm (lib/danh-gia-nam/minh-chung.ts) — chỉ CẢNH BÁO, khớp từ khoá
+  | 'MINH_CHUNG_KHONG_DOC_DUOC'
+  | 'MINH_CHUNG_NGOAI_NAM'
+  | 'MINH_CHUNG_GAN_SAI_VIEC'
+  | 'MINH_CHUNG_TRUNG_NGUOI'
+  | 'TU_DANH_GIA_KHONG_CO_CAN_CU'
 
 export type VanDe = {
   ma: MaKiemTra

@@ -60,6 +60,28 @@ export async function kiemTraBang(): Promise<boolean> {
   return r[0]?.n === 3
 }
 
+let bangMinhChung = false
+/** Bảng tệp minh chứng (nháp 059) đã có chưa. Chưa áp thì mọi chức năng đính kèm im lặng tắt. */
+export async function bangMinhChungSanSang(): Promise<boolean> {
+  if (bangMinhChung) return true
+  const r = await db.$queryRaw<{ n: number }[]>`select count(*)::int n from information_schema.tables where table_schema='public' and table_name='office_year_attachments'`
+  bangMinhChung = r[0]?.n === 1
+  return bangMinhChung
+}
+
+/** Số tệp minh chứng ĐỌC ĐƯỢC, gắn ĐÚNG nhiệm vụ (nội dung có nhắc nhiệm vụ), của hồ sơ CBCCVC (cán bộ, năm). */
+async function demMinhChungTheoViec(canBoId: string, nam: number): Promise<Map<string, number>> {
+  if (!(await bangMinhChungSanSang())) return new Map()
+  const r = await db.$queryRaw<{ congViecId: string; n: number }[]>`
+    select a."congViecId", count(*)::int n from office_year_attachments a join office_year_reviews r on r.id = a."reviewId"
+    where r."canBoId" = ${canBoId} and r.nam = ${nam} and r."loaiHoSo" = 'CBCCVC' and a."deletedAt" is null
+      and a."congViecId" is not null and a."trangThaiDoc" = 'DA_DOC' and coalesce((a."phanTich"->>'ganDungViec')::boolean, false)
+      -- cùng tiêu chí với tongHopMinhChung: không tính báo cáo tự khai, không tính tệp tin cậy thấp (ngoài năm…)
+      and a.loai <> 'BAO_CAO_CA_NHAN' and coalesce(a."phanTich"->>'doTinCay', 'THAP') <> 'THAP'
+    group by a."congViecId"`
+  return new Map(r.map((x) => [x.congViecId, x.n]))
+}
+
 export async function layCanBo(canBoId: string): Promise<CanBoNgan | null> {
   const cb = await db.canBo.findUnique({
     where: { id: canBoId },
@@ -276,9 +298,10 @@ export async function layDuKien(cb: CanBoNgan, nam: number): Promise<DuKienNhanX
   const kl = await db.officeDisciplineRecord.findMany({ where: { canBoId: cb.id, tuNgay: { lt: cuoi }, OR: [{ denNgay: null }, { denNgay: { gte: dau } }] }, select: { id: true, hinhThuc: true, lyDo: true } })
   const cungTen = await demCungTen(cb.hoTen)
   const dtk = khopDaoTao(await layBanGhiDaoTao(), cb, nam, cungTen)
+  const mcHoSo = await demMinhChungTheoViec(cb.id, nam)
   return {
     nam, hoTen: cb.hoTen, tenPhong: cb.tenPhong, chucVu: cb.chucVu, viTriViecLam: cb.viTri, laLanhDaoQuanLy: cb.laLanhDao,
-    congViec: cv.map((c) => ({ id: c.id, tieuDe: c.tieuDe, trangThai: trangThaiTaiNgayChot(c, cuoi), tienDo: c.tienDo, soMinhChung: c.dinhKem.length })),
+    congViec: cv.map((c) => ({ id: c.id, tieuDe: c.tieuDe, trangThai: trangThaiTaiNgayChot(c, cuoi), tienDo: c.tienDo, soMinhChung: c.dinhKem.length + (mcHoSo.get(c.id) ?? 0), soTepCongViec: c.dinhKem.length })),
     thanhTich: kt.map((k) => ({ id: k.id, noiDung: `${k.danhHieu ?? k.rewardTitle?.ten ?? 'Khen thưởng'}${k.thanhTich ? ` — ${k.thanhTich}` : ''}` })),
     hanChe: kl.map((k) => ({ id: k.id, noiDung: `Hình thức kỷ luật ${k.hinhThuc}${k.lyDo ? `: ${k.lyDo}` : ''}`, daKhacPhuc: null })),
     daoTao: tongHop(dtk.dong, nam), khoaHoc: dtk.dong.map((d) => ({ id: d.id, tenKhoa: d.tenKhoa, ketQua: d.ketQua, coChungChi: d.coChungChi ?? null })),

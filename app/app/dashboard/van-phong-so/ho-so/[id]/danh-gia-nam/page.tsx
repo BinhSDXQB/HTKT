@@ -15,6 +15,10 @@ import {
 import { luuHopTapTheAction } from '@/app/actions/bieu-mau'
 import { kiemTraBienBanPhong } from '@/lib/danh-gia-nam/bien-ban-db'
 import { thongKeThamDu } from '@/lib/danh-gia-nam/bien-ban-hop'
+import { phanTichCaNhan, trangThaiDuocSuaTep } from '@/lib/danh-gia-nam/may-chu-minh-chung'
+import { LOAI_TEP_CA_NHAN } from '@/lib/danh-gia-nam/minh-chung'
+import { KhungMinhChung } from '@/components/danh-gia-nam/khung-minh-chung'
+import { taiMinhChungCaNhanAction, goMinhChungAction } from '@/app/actions/minh-chung'
 
 export const dynamic = 'force-dynamic'
 
@@ -122,8 +126,13 @@ export default async function DanhGiaNamPage({
   const mau = h.mauApDung ? timMau(h.mauApDung, 'SNV_CV6862') : null
   const du = loai === 'CBCCVC' ? await layDuKien(cb, nam) : null
   const bbPhong = loai === 'CBCCVC' ? await kiemTraBienBanPhong(h.toChucId, nam) : null
+  // Tệp đính kèm: nghiên cứu, phân tích, tổng hợp, kết luận đề xuất (cục bộ). Chính chủ cũng xem được phân tích tệp của mình.
+  const mc = loai === 'CBCCVC' ? await phanTichCaNhan(h, cb, { kiemTrung: vaiTro.some((v) => v !== 'CHINH_CHU') }) : null
+  const moTep = trangThaiDuocSuaTep(vaiTro)
+  const duocThemTep = loai === 'CBCCVC' && moTep.includes(h.trangThai)
+  const laQuanLyTep = vaiTro.includes('THU_KY_TONG_HOP')
   const vanDe = vaiTro.some((v) => v !== 'CHINH_CHU')
-    ? (await chayKiemTra(h, cb)).filter((v) => loai === 'CBCCVC' || v.ma === 'TRUY_CAP_NGOAI_THAM_QUYEN')
+    ? [...(await chayKiemTra(h, cb)).filter((v) => loai === 'CBCCVC' || v.ma === 'TRUY_CAP_NGOAI_THAM_QUYEN'), ...(mc?.kq.vanDe ?? [])]
     : []
   const toiDa = h.tongDiem !== null ? mucToiDaTheoDiem(h.tongDiem) : null
   const dangDuyet = h.trangThai === 'TRINH_PHE_DUYET' && vaiTro.includes('CAP_PHE_DUYET')
@@ -177,6 +186,19 @@ export default async function DanhGiaNamPage({
         </form>
       ) : <p className="text-sm whitespace-pre-wrap text-slate-700">{h.tuDanhGia.noiDung || <span className="text-slate-400">Chưa có.</span>}</p>}
     </section>
+
+    {/* Tệp đính kèm của cá nhân / người nhận xét */}
+    {mc && (
+      <KhungMinhChung
+        tieuDe="Tệp đính kèm — nghiên cứu, phân tích, tổng hợp, kết luận"
+        tep={mc.tep} kq={mc.kq} phanTichMoi={mc.phanTichMoi} loaiChoPhep={LOAI_TEP_CA_NHAN}
+        congViec={du?.congViec.map((c) => ({ id: c.id, tieuDe: c.tieuDe })) ?? []}
+        duocThem={duocThemTep}
+        duocGo={(t) => duocThemTep && (laQuanLyTep || t.taiLenById === user.id)}
+        lyDoKhongThem={vaiTro.includes('CHINH_CHU') ? 'Cá nhân đính kèm tệp ở bước Dự thảo hoặc Tự đánh giá; sau đó người nhận xét, thư ký tổng hợp bổ sung đến bước Họp đánh giá.' : 'Hồ sơ đã khoá hoặc bạn không có vai trò thêm tệp.'}
+        an={hid(h.id)} actionTai={taiMinhChungCaNhanAction} actionGo={goMinhChungAction}
+      />
+    )}
 
     {/* Nhận xét 9 phần */}
     {loai === 'CBCCVC' && (
