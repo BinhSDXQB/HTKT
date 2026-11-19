@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import OpenAI from 'openai'
 import { layKhoaChayDon } from './sync-vbpl-core.mjs'
+import { docPdfTheoTrang } from './pdf-trang.mjs'
 
 const FOLDER = process.argv[2] || 'G:\\My Drive\\Tailieu_VBPL'
 const LOAI = 'VB_PHAP_LUAT'
@@ -41,18 +42,8 @@ async function extractText(buf, filename) {
   throw new Error(`Định dạng .${ext} không hỗ trợ`)
 }
 async function extractPdf(buf) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: true }).promise
-  const parts = []
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    const line = content.items.map((it) => (typeof it.str === 'string' ? it.str : '')).join(' ')
-    parts.push(`\n\n[Trang ${i}]\n${line}`)
-    page.cleanup()
-  }
-  await doc.cleanup()
-  const text = parts.join('').trim()
+  // Chỉ trang có chữ mới được gắn nhãn → PDF scan ra chuỗi rỗng và bị chặn ở đây (không nạp tài liệu rỗng)
+  const { text } = await docPdfTheoTrang(buf)
   if (!text) throw new Error('PDF không có lớp văn bản (bản scan ảnh) — cần OCR trước.')
   return text
 }
