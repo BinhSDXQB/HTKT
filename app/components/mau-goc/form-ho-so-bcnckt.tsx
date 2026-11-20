@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronRight, Save, FileDown, Scale, CalendarClock, AlertTriangle, Info, CheckCircle2, Trash2 } from 'lucide-react'
 import { kiemTraForm, cacTruongHien, type DuLieuForm, type TruongForm, type PhatHien, type GiaTri } from '@/lib/form-thong-minh/kiem-tra'
 import { hienNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_BCNCKT, xacDinhThamQuyen, tinhLichTrinh, dieuKienXuat, type MauXuat } from '@/lib/mau-goc/nd217-bcnckt'
+import { FORM_HO_SO_BCNCKT, xacDinhThamQuyen, tinhLichTrinh, dieuKienXuat, laChuTriMau08, type MauXuat } from '@/lib/mau-goc/nd217-bcnckt'
 import { saveHoSoBcnckt, xoaHoSoBcnckt } from '@/app/actions/ho-so-bcnckt'
 import type { BanGhiBcnckt } from '@/lib/mau-goc/may-chu-bcnckt'
 
@@ -18,6 +18,7 @@ const MAU_XUAT: { mau: MauXuat; ten: string }[] = [
   { mau: '15', ten: 'Mẫu 15 — Phiếu bổ sung hồ sơ' },
   { mau: '16', ten: 'Mẫu 16 — Phiếu tạm dừng thẩm định' },
   { mau: '03', ten: 'Mẫu 03 — Thông báo kết quả thẩm định' },
+  { mau: '08', ten: 'Mẫu 08 — Thông báo kết quả (Sở được giao chủ trì)' },
 ]
 
 const THAM_QUYEN_MAU: Record<string, string> = {
@@ -246,7 +247,7 @@ export function FormHoSoBcnckt({ banGhi }: { banGhi?: BanGhiBcnckt }) {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <h3 className="font-semibold text-sm flex items-center gap-1.5"><FileDown className="w-4 h-4" /> Xuất văn bản (.docx)</h3>
-            {MAU_XUAT.map(({ mau, ten }) => {
+            {MAU_XUAT.filter(({ mau }) => mau !== '08' || laChuTriMau08(d)).map(({ mau, ten }) => {
               const chan = !id ? ['Lưu hồ sơ trước.'] : daSua ? ['Có thay đổi chưa lưu — lưu trước để văn bản khớp hồ sơ.'] : dieuKienXuat(mau, d, kq.loi, kq.canhBao)
               return (
                 <div key={mau}>

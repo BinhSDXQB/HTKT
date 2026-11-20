@@ -12,7 +12,7 @@ import { docBanGhi } from '@/lib/mau-goc/may-chu-bcnckt'
 // từ client) → văn bản luôn khớp hồ sơ trong CSDL. Kiểm tra lại toàn bộ quy tắc ở máy chủ trước khi xuất.
 // GET /api/mau-goc/nd217/03?id=<id hồ sơ>
 
-const MAU_HOP_LE: MauXuat[] = ['03', '15', '16']
+const MAU_HOP_LE: MauXuat[] = ['03', '08', '15', '16']
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ mau: string }> }) {
   const user = await getCurrentUser()

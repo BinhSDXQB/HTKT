@@ -3,8 +3,13 @@
 // Nguồn: đọc trực tiếp kho VBPL/RAG của Sở ngày 19/11/2026 (bảng tai_lieu_chunk), KHÔNG chép theo trí nhớ.
 //   - NĐ 217/2026/NĐ-CP (19/6/2026): Phụ lục I (17 mẫu, bảng liệt kê tại đầu Phụ lục I) và
 //     Phụ lục II (6 mẫu giấy phép xây dựng) — tên mẫu chép nguyên văn bảng liệt kê.
-//   - NĐ 212/2026/NĐ-CP: Phụ lục III — kho chưa trích được phần phụ lục; tên mẫu dưới đây lấy từ
-//     câu dẫn chiếu trong thân Nghị định (Điều 27 k6, Điều 39, 43, 44, 46...), nên ghi `nguonTen`.
+//   - NĐ 212/2026/NĐ-CP: Phụ lục III — tệp nguồn `212_2026_ND-CP_697287.docx` CHỈ có thân Nghị định
+//     (kết thúc ở "Nơi nhận", ghi "đang tiếp tục cập nhật"; rà 20/11/2026). Tên mẫu dưới đây lấy từ câu
+//     dẫn chiếu trong thân (Đ27 k6, Đ39, và các điều về giấy phép nhà thầu nước ngoài) nên ghi `nguonTen`.
+//     Thân NĐ dẫn chiếu Mẫu 01–04, 06–13; Mẫu 05 không được dẫn chiếu (UNKNOWN).
+//   - Lưu ý NĐ 217 Đ31 k4: "Kết quả thẩm định theo Mẫu số 03, Mẫu số 04" — nhưng theo bảng liệt kê, Mẫu 04 là
+//     văn bản ĐỀ NGHỊ thẩm định BCKTKT; kết quả thẩm định của cơ quan được người QĐĐT giao là Mẫu 06/07/08.
+//     Cả hai bản .docx trong kho cùng ghi như vậy → nghi lệch số mẫu trong văn bản, chưa có đính chính.
 //
 // `trangThai`:
 //   'form'    có form nhập thông minh + xuất .docx đúng bố cục mẫu gốc trong hệ thống;
@@ -44,7 +49,7 @@ export const DANH_MUC_MAU_GOC: MauGoc[] = [
   { ma: 'nd217-pl1-05', vanBan: ND217, phuLuc: 'I', so: '05', ten: 'Văn bản đề nghị thẩm định Báo cáo nghiên cứu khả thi', benLap: 'to_chuc_ca_nhan', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-06', vanBan: ND217, phuLuc: 'I', so: '06', ten: 'Thông báo kết quả thẩm định Báo cáo kinh tế - kỹ thuật của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định (tham khảo)', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-07', vanBan: ND217, phuLuc: 'I', so: '07', ten: 'Thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định (tham khảo)', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
-  { ma: 'nd217-pl1-08', vanBan: ND217, phuLuc: 'I', so: '08', ten: 'Thông báo kết quả thẩm định BCNCKT của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định đồng thời là cơ quan chuyên môn về xây dựng', benLap: 'co_quan_chuyen_mon', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
+  { ma: 'nd217-pl1-08', vanBan: ND217, phuLuc: 'I', so: '08', ten: 'Thông báo kết quả thẩm định BCNCKT của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định đồng thời là cơ quan chuyên môn về xây dựng', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 31 khoản 3, 4; chú thích 1 Mẫu số 08', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCNCKT },
   { ma: 'nd217-pl1-09', vanBan: ND217, phuLuc: 'I', so: '09', ten: 'Quyết định phê duyệt dự án đối với dự án yêu cầu lập Báo cáo nghiên cứu khả thi', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Điều 39 khoản 1', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-10', vanBan: ND217, phuLuc: 'I', so: '10', ten: 'Quyết định phê duyệt dự án đối với dự án chỉ cần lập Báo cáo kinh tế - kỹ thuật', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Điều 39 khoản 1', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-11', vanBan: ND217, phuLuc: 'I', so: '11', ten: 'Báo cáo kết quả thẩm tra thiết kế xây dựng triển khai sau khi dự án được phê duyệt', benLap: 'nha_thau', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },

@@ -63,3 +63,41 @@ test('Codex #9: trường đang ẩn không lọt vào Mẫu 03; #7: in công tr
   assert.match(t, /Nhà học A, cấp III, 50 năm/)
   assert.match(t, /12\.000\.000\.000 đồng/)
 })
+
+test('Mẫu 08: câu chữ mẫu gốc, 16 dòng mục I, khoản 3 Điều 26 cho đầu tư công, 12 nội dung mục V', async () => {
+  const d = { ...hs, capQuyetDinhDauTu: 'ubnd_tinh', vaiTroSo: 'duoc_giao_chu_tri', vanBanGiaoChuTri: 'Văn bản số 100/UBND-KT ngày 10/11/2026 của UBND tỉnh',
+    kq08_nguonVonHieuQua: 'Khả thi', kq08_moiTruong: 'Đã có ĐTM', kq08_hinhThucQlda: 'Ban QLDA chuyên ngành', hs_cchn: true }
+  const t = await chu(await xuatMauNd217('08', d))
+  assert.match(t, /V\/v thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi Trường THPT Lê Lợi/)
+  assert.match(t, /đề nghị thẩm định Báo cáo nghiên cứu khả thi Trường THPT Lê Lợi/)
+  assert.match(t, /Căn cứ Văn bản số 100\/UBND-KT ngày 10\/11\/2026 của UBND tỉnh giao Sở Xây dựng chủ trì thẩm định/)
+  assert.match(t, /16\. Các thông tin khác/)
+  assert.match(t, /khoản 3 Điều 26 của Luật Xây dựng năm 2025 \(đối với dự án đầu tư công\)/)
+  assert.match(t, /2\. Nguồn vốn đầu tư; các yếu tố bảo đảm tính khả thi[^]*Khả thi/)
+  // Codex #3: chưa chọn → không tự khẳng định "không có"; chọn "khong" mới in
+  assert.doesNotMatch(t, /không có thiết kế công nghệ/)
+  const tk = await chu(await xuatMauNd217('08', { ...d, thietKeCongNghe: 'khong' }))
+  assert.match(tk, /9\. Sự phù hợp của thiết kế công nghệ[^]*không có thiết kế công nghệ/)
+  // Codex #5, #6: II.3 đủ ba nhóm nguyên văn; V.5, V.7 nguyên văn
+  assert.match(t, /Hồ sơ pháp lý: Giấy chứng nhận đăng ký kinh doanh/)
+  assert.match(t, /Hồ sơ năng lực: Mã số chứng chỉ hành nghề[^]*có trong hồ sơ/)
+  assert.match(t, /Giấy phép hoạt động xây dựng của nhà thầu tư vấn nước ngoài \(nếu có\)/)
+  assert.match(t, /theo quy định tại khoản 1 Điều 26 Nghị định số 217\/2026/)
+  assert.match(t, /cứu nạn, cứu hộ \(nếu có\)/)
+  // Mục III dùng tóm tắt riêng nếu có
+  assert.match(await chu(await xuatMauNd217('08', { ...d, tomTatNoiDung: 'Tóm tắt BCNCKT riêng' })), /III\. NỘI DUNG HỒ SƠ TRÌNH THẨM ĐỊNH[^]*Tóm tắt BCNCKT riêng/)
+  // Trường Mẫu 08 đang ẩn (thiết kế công nghệ = không) không lọt vào văn bản
+  assert.doesNotMatch(await chu(await xuatMauNd217('08', { ...d, thietKeCongNghe: 'khong', kq08_congNghe: 'NOI_DUNG_AN' })), /NOI_DUNG_AN/)
+  assert.match(t, /11\. Hình thức quản lý dự án:Ban QLDA chuyên ngành/)
+  assert.match(t, /12\. Các nội dung khác/)
+  assert.match(t, /VI\. KẾT LUẬN/)
+  assert.doesNotMatch(t, /VI\. KẾT LUẬN VÀ KIẾN NGHỊ/)
+  assert.match(t, /chỉ đủ điều kiện sau khi hoàn thiện/)
+  assert.match(t, /UBND tỉnh Quảng Trị \(người quyết định đầu tư\)/)
+  // Trường Mẫu 08 không lọt vào Mẫu 03; trường đang ẩn không lọt vào Mẫu 08
+  const t3 = await chu(await xuatMauNd217('03', { ...d, vaiTroSo: 'co_quan_chuyen_mon' }))
+  assert.doesNotMatch(t3, /Khả thi|Đã có ĐTM|100\/UBND-KT/)
+  const kd = await chu(await xuatMauNd217('08', { ...d, loaiDuAn: 'kd_phu_luc_iv' }))
+  assert.match(kd, /khoản 4 Điều 26 của Luật Xây dựng năm 2025 \(đối với dự án đầu tư kinh doanh\)/)
+  assert.match(kd, /8\. Sự tuân thủ[^]*không áp dụng/)
+})

@@ -5,8 +5,10 @@ import { LINH_VUC, LOAI_THU_TUC } from './danh-muc'
 import { thanhPhanApDung } from './danh-gia'
 
 // DỰ THẢO văn bản phát sinh từ hồ sơ đề nghị cấp chứng chỉ hành nghề (Phòng QLHĐ-XD), thể thức NĐ 30/2020.
-// NĐ 212/2026 không ban hành mẫu cho hai thông báo này (Phụ lục III chỉ có Mẫu 01–03: đơn, chứng chỉ —
-// theo dẫn chiếu Đ27 k6, Đ39) → dùng dạng công văn. Chỉ viện dẫn điều khoản đã đọc nguyên văn:
+// NĐ 212/2026 không dẫn chiếu mẫu nào cho hai thông báo này: trong Phụ lục III chỉ Mẫu 01–03 thuộc chứng chỉ
+// hành nghề (đơn cấp, đơn chuyển đổi, chứng chỉ — Đ27 k6, Đ39); Mẫu 04, 06–13 là giấy phép hoạt động nhà thầu
+// nước ngoài; Mẫu 05 thân NĐ không dẫn chiếu. Kho chỉ có thân NĐ (tệp .docx nguồn thiếu phụ lục, rà 20/11/2026)
+// → dùng dạng công văn; đối chiếu lại khi có Phụ lục III bản Công báo. Chỉ viện dẫn điều khoản đã đọc nguyên văn:
 //   - Thông báo bổ sung: Đ30 k5 (thông báo một lần, nêu rõ lý do, trong 05 ngày làm việc).
 //   - Thông báo kết quả đánh giá: Đ30 k4 (sau kết quả Hội đồng); đủ điều kiện → cấp trong 06/11 ngày làm việc (Đ30 k2).
 // KHÔNG tự đặt thời hạn cho người nộp bổ sung (NĐ 212 không quy định).

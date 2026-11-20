@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { congNgayLamViec, demNgayLamViec, parseNgay, type LichNghi } from '../form-thong-minh/ngay-lam-viec'
 import { kiemTraForm, soTu, laMaSoDoanhNghiep, chuanHoaDuLieu, type DuLieuForm } from '../form-thong-minh/kiem-tra'
-import { FORM_HO_SO_BCNCKT, xacDinhThamQuyen, thoiGianThamDinh, tinhLichTrinh, dieuKienXuat } from './nd217-bcnckt'
+import { FORM_HO_SO_BCNCKT, xacDinhThamQuyen, thoiGianThamDinh, tinhLichTrinh, dieuKienXuat, laChuTriMau08 } from './nd217-bcnckt'
 import { DANH_MUC_MAU_GOC } from './danh-muc'
 
 const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
@@ -101,7 +101,7 @@ test('lịch trình: hạn bổ sung 05 ngày, hạn thông báo tính từ ngà
 
 const day: DuLieuForm = {
   tenDuAn: 'Trường THPT A', coQuanChuanBi: 'Ban QLDA tỉnh', soToTrinh: '12/TTr-BQLDA', ngayToTrinh: '2026-11-15',
-  ngayTiepNhan: '2026-11-19', hinhThucNop: 'truc_tiep', nguoiQuyetDinhDauTu: 'UBND tỉnh',
+  ngayTiepNhan: '2026-11-19', hinhThucNop: 'truc_tiep', nguoiQuyetDinhDauTu: 'UBND tỉnh', vaiTroSo: 'co_quan_chuyen_mon',
   ...coBan, loaiCongTrinh: 'Công trình giáo dục', phamViTrinh: 'toan_bo', hinhThucThamDinh: 'co_quan',
   quyMo: '3 tầng, 24 phòng', diaDiem: 'Phường Đông Hà, tỉnh Quảng Trị', tongMucDauTu: '45.000.000.000', nguonVon: 'dau_tu_cong',
   quyChuan: 'QCVN 06:2022/BXD', nhaThauLapDuAn: 'Công ty TV X', mstNhaThauLapDuAn: '3200123456', thuocDienThamTra: 'khong',
@@ -217,4 +217,46 @@ test('Codex #10, #11: ngày không tồn tại và số ngày gia hạn lẻ b�
 test('Codex #12: hồ sơ đã dừng thẩm định không xuất Mẫu 15/16', () => {
   const dung = { ...day, ngayYeuCauBoSung: '2026-11-24', noiDungBoSung: 'x', dungThamDinh: true }
   assert.ok(dieuKienXuat('15', dung, []).some((s) => /đã dừng/.test(s)))
+})
+
+test('Mẫu 08: vai trò Sở chỉ hiện/bắt buộc khi UBND tỉnh quyết định đầu tư (Đ31 k3)', () => {
+  const ten = (d: DuLieuForm) => kiemTraForm(FORM_HO_SO_BCNCKT, d).loi.map((x) => x.ma)
+  assert.ok(ten({ ...day, vaiTroSo: undefined }).includes('bat_buoc:vaiTroSo'))
+  const dn = { ...day, loaiDuAn: 'kd_phu_luc_iv', coQuanChuQuan: 'khong_ap_dung', capQuyetDinhDauTu: 'doanh_nghiep', vaiTroSo: 'duoc_giao_chu_tri' }
+  assert.ok(!ten({ ...dn, vaiTroSo: undefined }).includes('bat_buoc:vaiTroSo'))
+  // Đổi cấp quyết định đầu tư sau khi đã chọn Mẫu 08 → giá trị cũ không còn hiệu lực
+  assert.equal(laChuTriMau08(dn), false)
+  assert.equal(laChuTriMau08({ ...day, vaiTroSo: 'duoc_giao_chu_tri' }), true)
+})
+
+test('Mẫu 08: bắt buộc văn bản giao chủ trì, các mục V riêng; Mẫu 03 vẫn xuất được (Codex #2–#4)', () => {
+  const kq4 = { kq_tuanThuPhapLuat: 'a', kq_phuHopQuyHoach: 'b', kq_ketNoiHaTang: 'c', kq_quyChuanAnToan: 'd', kq_chiPhi: 'e' }
+  const ct = { ...day, ...kq4, ketLuan: 'du', vaiTroSo: 'duoc_giao_chu_tri' }
+  let k = kiemTraForm(FORM_HO_SO_BCNCKT, ct)
+  const chan08 = dieuKienXuat('08', ct, k.loi, k.canhBao)
+  assert.ok(chan08.some((s) => /Văn bản giao Sở chủ trì/.test(s)))
+  assert.ok(chan08.some((s) => /thiết kế công nghệ/.test(s)))
+  // hs_chuTruong = true trong fixture → V.1 bắt buộc; V.12 luôn bắt buộc → 4 + 2 = 6 mục trống
+  assert.ok(chan08.some((s) => /còn trống 6 mục/.test(s)), chan08.join(' | '))
+  const du = { ...ct, vanBanGiaoChuTri: 'Văn bản số 100/UBND-KT ngày 10/11/2026 của UBND tỉnh', thietKeCongNghe: 'khong',
+    kq08_chuTruong: 'x', kq08_nguonVonHieuQua: 'x', kq08_nhiemVuThietKe: 'x', kq08_moiTruong: 'x', kq08_hinhThucQlda: 'x', kq08_khac: 'Không có' }
+  k = kiemTraForm(FORM_HO_SO_BCNCKT, du)
+  assert.deepEqual(dieuKienXuat('08', du, k.loi, k.canhBao), [])
+  // Codex #2: không chặn Mẫu 03 khi Sở được giao chủ trì (Đ38 k6 bắt buộc Mẫu 03; Mẫu 08 chỉ tham khảo)
+  assert.deepEqual(dieuKienXuat('03', du, k.loi, k.canhBao), [])
+  const cn = { ...du, thietKeCongNghe: 'co' }
+  k = kiemTraForm(FORM_HO_SO_BCNCKT, cn)
+  assert.ok(dieuKienXuat('08', cn, k.loi, k.canhBao).some((s) => /còn trống 1 mục/.test(s)))
+  // Codex #1: Hội đồng thẩm định + Sở chủ trì là mâu thuẫn → chặn Mẫu 08
+  const hd = { ...du, hinhThucThamDinh: 'hoi_dong' }
+  k = kiemTraForm(FORM_HO_SO_BCNCKT, hd)
+  assert.ok(k.loi.some((x) => x.ma === 'vai_tro_so_hoi_dong'))
+  assert.ok(dieuKienXuat('08', hd, k.loi, k.canhBao).some((s) => /Hội đồng thẩm định/.test(s)))
+  // Vai trò cơ quan chuyên môn không xuất được Mẫu 08
+  const cm = { ...day, ...kq4, ketLuan: 'du' }
+  k = kiemTraForm(FORM_HO_SO_BCNCKT, cm)
+  assert.ok(dieuKienXuat('08', cm, k.loi, k.canhBao).some((s) => /chỉ dùng khi UBND tỉnh/.test(s)))
+  assert.deepEqual(dieuKienXuat('03', cm, k.loi, k.canhBao), [])
+  const ppp = kiemTraForm(FORM_HO_SO_BCNCKT, { ...du, loaiDuAn: 'ppp', nguonVon: 'ppp' })
+  assert.ok(ppp.canhBao.some((x) => x.ma === 'vai_tro_so_ppp'))
 })

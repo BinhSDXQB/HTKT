@@ -72,6 +72,17 @@ export const PHAM_VI_TRINH = LC([
   ['giai_doan', 'Theo giai đoạn / phân kỳ đầu tư'],
   ['mot_so_cong_trinh', 'Một hoặc một số công trình của dự án'],
 ])
+// Vai trò của Sở trong hồ sơ — quyết định văn bản kết quả (đọc NĐ 217 ngày 20/11/2026):
+//   - 'co_quan_chuyen_mon': Sở thẩm định với tư cách cơ quan chuyên môn về xây dựng (Đ32, 33) → Mẫu số 03 (Đ38 k6).
+//   - 'duoc_giao_chu_tri': người quyết định đầu tư (Chủ tịch/UBND tỉnh) giao Sở làm cơ quan chủ trì thẩm định
+//     (Đ31 k3), Sở đồng thời là cơ quan chuyên môn về xây dựng trực thuộc người quyết định đầu tư → Mẫu số 08
+//     (tham khảo; chú thích 1 của Mẫu 08). Đ31 k4 dẫn chiếu "Mẫu số 03, Mẫu số 04" cho kết quả thẩm định — Mẫu 04
+//     là văn bản đề nghị nên nghi lệch số mẫu; hệ thống chọn mẫu theo bảng liệt kê đầu Phụ lục I.
+export const VAI_TRO_SO = LC([
+  ['co_quan_chuyen_mon', 'Sở thẩm định với tư cách cơ quan chuyên môn về xây dựng (Mẫu số 03)'],
+  ['duoc_giao_chu_tri', 'UBND tỉnh (người quyết định đầu tư) giao Sở chủ trì thẩm định, Sở đồng thời là cơ quan chuyên môn về xây dựng (Mẫu số 08)'],
+])
+
 export const KET_LUAN = LC([
   ['du', 'Đủ điều kiện để tổng hợp, trình phê duyệt'],
   ['du_sau_hoan_thien', 'Chỉ đủ điều kiện sau khi hoàn thiện các nội dung yêu cầu'],
@@ -82,6 +93,10 @@ const co = (d: DuLieuForm, k: string) => d[k] === true
 const la = (d: DuLieuForm, k: string, ...v: string[]) => v.includes(chuoi(d[k]))
 const coLinhVuc = (d: DuLieuForm, v: string) => Array.isArray(d.linhVucRieng) && d.linhVucRieng.includes(v)
 const laKinhDoanh = (d: DuLieuForm) => la(d, 'loaiDuAn', 'kd_quy_mo_lon', 'kd_phu_luc_iv', 'kd_khac')
+/** Chỉ khi Chủ tịch/UBND tỉnh quyết định đầu tư thì Sở mới là cơ quan chuyên môn "trực thuộc người quyết định đầu tư". */
+export const coTheChuTri = (d: DuLieuForm) => la(d, 'capQuyetDinhDauTu', 'ubnd_tinh')
+/** Hồ sơ dùng Mẫu số 08: đã chọn vai trò "được giao chủ trì" VÀ cấp quyết định đầu tư vẫn là UBND tỉnh. */
+export const laChuTriMau08 = (d: DuLieuForm) => coTheChuTri(d) && la(d, 'vaiTroSo', 'duoc_giao_chu_tri')
 
 // ───────────────────────── Thẩm quyền ─────────────────────────
 
@@ -268,6 +283,11 @@ export const FORM_HO_SO_BCNCKT: DinhNghiaForm = {
         { key: 'coQuanChuQuan', label: 'Cơ quan chủ quản / cơ quan có thẩm quyền (PPP)', kieu: 'select', luaChon: CO_QUAN_CHU_QUAN, canCu: C('Điều 33 khoản 1 điểm a, đ'),
           batBuocKhi: (d) => la(d, 'loaiDuAn', 'dau_tu_cong', 'ppp') },
         { key: 'capQuyetDinhDauTu', label: 'Cấp quyết định đầu tư', kieu: 'select', batBuoc: true, luaChon: CAP_QUYET_DINH_DAU_TU, canCu: C('Điều 32 khoản 4') },
+        { key: 'vaiTroSo', label: 'Vai trò của Sở trong hồ sơ này', kieu: 'radio', luaChon: VAI_TRO_SO, canCu: C('Điều 31 khoản 3; Điều 38 khoản 6'),
+          hienKhi: coTheChuTri, batBuocKhi: coTheChuTri,
+          goiY: 'Chọn Mẫu 08 chỉ khi có văn bản của UBND tỉnh giao Sở làm cơ quan chủ trì thẩm định dự án.' },
+        { key: 'vanBanGiaoChuTri', label: 'Văn bản giao Sở chủ trì thẩm định (số, ngày, cơ quan ban hành)', kieu: 'text', doDaiToiDa: 300, canCu: C('Điều 31 khoản 3'),
+          hienKhi: laChuTriMau08, batBuocKhi: laChuTriMau08 },
         { key: 'nhomDuAn', label: 'Nhóm dự án', kieu: 'select', batBuoc: true, luaChon: NHOM_DU_AN, viTriMau: 'Mẫu 01 mục I.2', goiY: 'Theo văn bản chủ trương đầu tư; hệ thống không tự suy từ tổng mức đầu tư.' },
         { key: 'chuyenNganh', label: 'Chuyên ngành dự án', kieu: 'select', batBuoc: true, luaChon: CHUYEN_NGANH, canCu: C('Điều 73 khoản 5') },
         { key: 'loaiCongTrinh', label: 'Loại công trình chính', kieu: 'text', batBuoc: true, doDaiToiDa: 200, viTriMau: 'Mẫu 01 mục I.2' },
@@ -299,6 +319,7 @@ export const FORM_HO_SO_BCNCKT: DinhNghiaForm = {
           hienKhi: (d) => !la(d, 'phamViTrinh', 'toan_bo'), batBuocKhi: (d) => !rong(d.phamViTrinh) && !la(d, 'phamViTrinh', 'toan_bo') },
         { key: 'chiPhiHangMuc', label: 'Chi phí đầu tư hạng mục công trình trình thẩm định', kieu: 'number', min: 0, donVi: 'đồng', viTriMau: 'Mẫu 01 mục I.9',
           hienKhi: (d) => la(d, 'phamViTrinh', 'mot_so_cong_trinh') },
+        { key: 'tomTatNoiDung', label: 'Tóm tắt nội dung cơ bản của BCNCKT trình thẩm định (mục III của thông báo; để trống thì dùng "Quy mô đầu tư xây dựng")', kieu: 'textarea', doDaiToiDa: 8000, viTriMau: 'Mẫu 03/08 mục III' },
         { key: 'thongSoNha', label: 'Thông số công trình dạng nhà (diện tích XD, mật độ, tổng diện tích sàn, hệ số SDĐ, số tầng, chiều cao, chỉ giới, cốt XD, công năng)', kieu: 'textarea', doDaiToiDa: 5000, viTriMau: 'Mẫu 03 mục III' },
         { key: 'dienTichDat', label: 'Diện tích sử dụng đất', kieu: 'number', min: 0, donVi: 'ha', viTriMau: 'Mẫu 01 mục I.8' },
         { key: 'tongMucDauTu', label: 'Tổng mức đầu tư', kieu: 'number', min: 0, donVi: 'đồng', viTriMau: 'Mẫu 01 mục I.9',
@@ -342,6 +363,8 @@ export const FORM_HO_SO_BCNCKT: DinhNghiaForm = {
         { key: 'hs_viPham', label: 'l) Báo cáo quá trình thực hiện, biên bản/quyết định xử phạt, báo cáo kiểm định khả năng chịu lực', kieu: 'checkbox', hienKhi: (d) => co(d, 'coViPhamHanhChinh'), canCu: C('Điều 35 khoản 2 điểm l') },
         { key: 'hs_suaChua', label: 'm) Hồ sơ khảo sát hiện trạng, báo cáo kiểm định khả năng chịu lực (nếu liên quan)', kieu: 'checkbox', hienKhi: (d) => co(d, 'laSuaChuaCaiTao'), canCu: C('Điều 35 khoản 2 điểm m') },
         { key: 'hs_cchn', label: 'Danh sách mã số chứng chỉ hành nghề chủ nhiệm khảo sát, chủ nhiệm/chủ trì thiết kế, thẩm tra', kieu: 'checkbox', canCu: 'Mẫu số 01 Phụ lục I mục II.3' },
+        { key: 'hs_phapLyNhaThau', label: 'Hồ sơ pháp lý nhà thầu tư vấn: Giấy chứng nhận đăng ký kinh doanh (hoặc tương đương); mã số chứng chỉ năng lực (nếu có) của nhà thầu khảo sát, thiết kế, thẩm tra', kieu: 'checkbox', canCu: 'Mẫu số 08 mục II.3' },
+        { key: 'hs_gpNhaThauNN', label: 'Giấy phép hoạt động xây dựng của nhà thầu tư vấn nước ngoài (nếu có)', kieu: 'checkbox', canCu: 'Mẫu số 08 mục II.3' },
         { key: 'hs_xacNhan', label: 'Hồ sơ có xác nhận của cơ quan chuẩn bị dự án (nộp trực tuyến: ký số)', kieu: 'checkbox', canCu: C('Điều 35 khoản 1 điểm b') },
       ],
     },
@@ -366,8 +389,22 @@ export const FORM_HO_SO_BCNCKT: DinhNghiaForm = {
       ],
     },
     {
-      key: 'ket_qua', tieuDe: '6. Kết quả thẩm định (Mẫu số 03)',
+      key: 'ket_qua', tieuDe: '6. Kết quả thẩm định (Mẫu số 03 / Mẫu số 08)',
+      moTa: 'Mục V.1–V.5 dùng chung cho hai mẫu (Mẫu 08 đánh số lại thành V.4–V.8). Các mục "Mẫu 08" chỉ hiện khi Sở được giao chủ trì thẩm định.',
       truong: [
+        { key: 'canCuChiPhi', label: 'Mẫu 08 — Căn cứ văn bản QPPL về quản lý chi phí đầu tư xây dựng (số, ngày, trích yếu)', kieu: 'text', doDaiToiDa: 300,
+          canCu: 'Mẫu số 08 phần căn cứ', hienKhi: laChuTriMau08, goiY: 'Ghi đúng văn bản đang có hiệu lực; để trống thì văn bản in "…" để điền tay.' },
+        { key: 'kq08_chuTruong', label: 'Mẫu 08 V.1 — Phù hợp với chủ trương đầu tư (nếu có)', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.1', hienKhi: laChuTriMau08 },
+        { key: 'kq08_nguonVonHieuQua', label: 'Mẫu 08 V.2 — Nguồn vốn; yếu tố bảo đảm tính khả thi, hiệu quả; xác định tổng mức đầu tư', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.2', hienKhi: laChuTriMau08 },
+        { key: 'kq08_nhiemVuThietKe', label: 'Mẫu 08 V.3 — Phù hợp của thiết kế xây dựng với nhiệm vụ thiết kế', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.3', hienKhi: laChuTriMau08 },
+        // Ba trạng thái (Codex #3): để trống ≠ "không có" — văn bản chỉ khẳng định "không có" khi cán bộ chọn rõ.
+        { key: 'thietKeCongNghe', label: 'Mẫu 08 — Dự án có thiết kế công nghệ không', kieu: 'radio', luaChon: LC([['co', 'Có'], ['khong', 'Không']]),
+          canCu: 'Mẫu số 08 mục V.9', hienKhi: laChuTriMau08, batBuocKhi: laChuTriMau08 },
+        { key: 'kq08_congNghe', label: 'Mẫu 08 V.9 — Phù hợp của thiết kế công nghệ với yêu cầu dự án', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.9',
+          hienKhi: (d) => laChuTriMau08(d) && la(d, 'thietKeCongNghe', 'co') },
+        { key: 'kq08_moiTruong', label: 'Mẫu 08 V.10 — Thực hiện thủ tục về môi trường', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.10', hienKhi: laChuTriMau08 },
+        { key: 'kq08_hinhThucQlda', label: 'Mẫu 08 V.11 — Hình thức quản lý dự án', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.11', hienKhi: laChuTriMau08 },
+        { key: 'kq08_khac', label: 'Mẫu 08 V.12 — Nội dung khác theo pháp luật liên quan, yêu cầu của người quyết định đầu tư', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 08 mục V.12', hienKhi: laChuTriMau08 },
         { key: 'kq_tuanThuPhapLuat', label: 'V.1 Tuân thủ pháp luật về lập dự án, thiết kế; năng lực hành nghề', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 03 mục V.1' },
         { key: 'kq_phuHopQuyHoach', label: 'V.2 Phù hợp của thiết kế với quy hoạch làm cơ sở lập dự án', kieu: 'textarea', doDaiToiDa: 8000, canCu: C('Điều 38 khoản 1') },
         { key: 'kq_ketNoiHaTang', label: 'V.3 Khả năng kết nối hạ tầng kỹ thuật khu vực', kieu: 'textarea', doDaiToiDa: 8000, canCu: C('Điều 38 khoản 2') },
@@ -523,8 +560,27 @@ FORM_HO_SO_BCNCKT.quyTac.push(
       if (!rong(d.ngayTamDung) && rong(d.ngayNhanKhacPhuc)) out.push(ph('ket_luan_dang_tam_dung', 'loi', 'Đang tạm dừng thẩm định — chưa nhận hồ sơ khắc phục.', C('Điều 36 khoản 4, 5'), 'ketLuan'))
       const thieuDanhGia = ['kq_tuanThuPhapLuat', 'kq_phuHopQuyHoach', 'kq_ketNoiHaTang', 'kq_quyChuanAnToan'].filter((k) => rong(d[k]))
       if (la(d, 'loaiDuAn', 'dau_tu_cong', 'ppp') && rong(d.kq_chiPhi)) thieuDanhGia.push('kq_chiPhi')
+      // Mẫu 08: các mục không ghi "(nếu có)" phải có đánh giá; V.9 chỉ khi có thiết kế công nghệ.
+      if (laChuTriMau08(d)) {
+        // V.12 không ghi "(nếu có)" trong mẫu → bắt buộc (ghi "Không có" nếu không phát sinh). V.1 "(nếu có)":
+        // bắt buộc khi hồ sơ có văn bản chủ trương đầu tư (Codex #4).
+        for (const k of ['kq08_nguonVonHieuQua', 'kq08_nhiemVuThietKe', 'kq08_moiTruong', 'kq08_hinhThucQlda', 'kq08_khac']) if (rong(d[k])) thieuDanhGia.push(k)
+        if (co(d, 'hs_chuTruong') && rong(d.kq08_chuTruong)) thieuDanhGia.push('kq08_chuTruong')
+        if (la(d, 'thietKeCongNghe', 'co') && rong(d.kq08_congNghe)) thieuDanhGia.push('kq08_congNghe')
+      }
       if (thieuDanhGia.length) out.push(ph('ket_luan_thieu_danh_gia', 'loi', `Kết quả thẩm định phải đánh giá mức độ đáp ứng TỪNG nội dung — còn trống ${thieuDanhGia.length} mục ở phần V.`, C('Điều 38 khoản 6'), thieuDanhGia[0]))
       if (la(d, 'ketLuan', 'du') && !rong(d.yeuCauHoanThien)) out.push(ph('ket_luan_mau_thuan', 'canh_bao', 'Kết luận "đủ điều kiện" nhưng vẫn ghi yêu cầu hoàn thiện — cân nhắc chọn "chỉ đủ điều kiện sau khi hoàn thiện".', 'Mẫu số 03 mục VI', 'ketLuan'))
+      return out
+    },
+  },
+  {
+    ma: 'vai_tro_so',
+    kiem: (d) => {
+      if (!laChuTriMau08(d)) return null
+      const out: PhatHien[] = [ph('vai_tro_so', 'thong_tin', 'Sở được giao chủ trì thẩm định: có thể dùng Mẫu số 08 (mẫu THAM KHẢO, gộp hai vai trò); Mẫu số 03 vẫn là mẫu bắt buộc cho kết quả thẩm định của cơ quan chuyên môn (Điều 38 khoản 6). Sở tổng hợp kết quả, ý kiến các cơ quan liên quan trình người quyết định đầu tư phê duyệt dự án. Lãnh đạo/pháp chế quyết định dùng mẫu nào.', C('Điều 31 khoản 3, 8; Điều 38 khoản 6'))]
+      if (la(d, 'loaiDuAn', 'ppp')) out.push(ph('vai_tro_so_ppp', 'canh_bao', 'Dự án PPP: việc thẩm định của cơ quan có thẩm quyền thực hiện theo pháp luật về PPP, không theo khoản 3 Điều 31 — kiểm tra lại văn bản giao chủ trì.', C('Điều 31 khoản 2'), 'vaiTroSo'))
+      if (la(d, 'nhomDuAn', 'qtqg')) out.push(ph('vai_tro_so_qtqg', 'canh_bao', 'Dự án quan trọng quốc gia là dự án đầu tư công: UBND tỉnh được thành lập Hội đồng thẩm định (khoản 1 Điều 31). Nếu đã thành lập Hội đồng thì Hội đồng thẩm định, không dùng Mẫu số 08 của Sở.', C('Điều 31 khoản 1'), 'vaiTroSo'))
+      if (la(d, 'hinhThucThamDinh', 'hoi_dong')) out.push(ph('vai_tro_so_hoi_dong', 'loi', 'Đã chọn hình thức Hội đồng thẩm định nhưng lại chọn Sở được giao chủ trì: Hội đồng thực hiện đồng thời thẩm định của người quyết định đầu tư và của cơ quan chuyên môn — chọn lại một trong hai.', C('Điều 31 khoản 1'), 'vaiTroSo'))
       return out
     },
   },
@@ -532,7 +588,7 @@ FORM_HO_SO_BCNCKT.quyTac.push(
 
 // ───────────────────────── Điều kiện xuất từng mẫu ─────────────────────────
 
-export type MauXuat = '03' | '15' | '16'
+export type MauXuat = '03' | '08' | '15' | '16'
 
 /** Kiểm tra trước khi xuất văn bản. Trả danh sách lý do chặn (rỗng = được xuất). */
 export function dieuKienXuat(mau: MauXuat, d: DuLieuForm, loiForm: PhatHien[], canhBao: PhatHien[] = []): string[] {
@@ -550,7 +606,13 @@ export function dieuKienXuat(mau: MauXuat, d: DuLieuForm, loiForm: PhatHien[], c
     if (rong(d.ngayTamDung) || rong(d.noiDungTamDung)) chan.push('Nhập ngày và nội dung tạm dừng trước khi xuất Mẫu số 16.')
     if (!rong(d.ngayYeuCauBoSung) && rong(d.ngayNhanBoSung)) chan.push('Đang chờ hồ sơ bổ sung — chưa ở giai đoạn thẩm định nên không tạm dừng.')
   }
-  if (mau === '03') {
+  // Mẫu 08 chỉ cho trường hợp ở chú thích 1 của mẫu. KHÔNG chặn Mẫu 03 khi Sở được giao chủ trì (Codex #2):
+  // Đ38 k6 bắt buộc Mẫu 03 cho cơ quan chuyên môn, Mẫu 08 chỉ là mẫu tham khảo — chưa có căn cứ loại trừ.
+  if (mau === '08') {
+    if (!laChuTriMau08(d)) chan.push('Mẫu số 08 chỉ dùng khi UBND tỉnh quyết định đầu tư và giao Sở chủ trì thẩm định (chọn ở "Vai trò của Sở").')
+    if (la(d, 'hinhThucThamDinh', 'hoi_dong')) chan.push('Hồ sơ do Hội đồng thẩm định — không ban hành Mẫu số 08 với tư cách Sở.')
+  }
+  if (mau === '03' || mau === '08') {
     if (rong(d.ketLuan)) chan.push('Chưa chọn kết luận thẩm định.')
     for (const l of loiForm) chan.push(l.noiDung)
     // Hồ sơ chưa hợp lệ thì chưa có kết quả thẩm định (Đ35 k1, Đ37 k1) — chặn, không chỉ cảnh báo (Codex #6).
