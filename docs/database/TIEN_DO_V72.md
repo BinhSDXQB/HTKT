@@ -97,6 +97,7 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 | 20/11/2026 (phiên tự chạy theo lịch) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC. Không làm gì thêm, không kiểm health/RAM/bản sao. Ghi nhận: cây làm việc có thay đổi chưa commit trong `app/` (mẫu gốc, form thông minh, hồ sơ BCNCKT, sidebar) và `docs/ai/` (DECISIONS, LESSONS_LEARNED, TASKS) — của việc khác, phiên này không đụng tới | hết việc tự làm được |
 | 21/11/2026 (phiên tự chạy theo lịch) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
 | 22/11/2026 (phiên tự chạy theo lịch) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
+| 23/11/2026 (phiên tự chạy theo lịch) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
 
 Trạng thái bản sao `ql_htkt_thu051` sau phiên 17/11/2026 (như sau phiên 16/11/2026, riêng 053 nay là v3): ĐÃ áp 052 v2, 053 v2, 054 v2, 056 v2, 057 v2 (các bảng mới đều rỗng; 3 bảng có cột `version`, mọi dòng bằng 1); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng, `ds_du_an_gpmb.projectId` trống). Phiên sau cần biết điều này khi so số liệu. Nếu sửa 053 thì phải hoàn tác 057 trước (057 có khoá ngoại sang `doi_soat_hang_doi`).
 
