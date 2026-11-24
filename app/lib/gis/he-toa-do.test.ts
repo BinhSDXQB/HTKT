@@ -138,3 +138,22 @@ test('Lý do không đổi được: trong khung tỉnh nhưng không thuộc x�
   assert.match(lyDoKhongDoi(107.5, 17.0), /Không xác định được xã/) // biển trong khung tỉnh
   assert.equal(lyDoKhongDoi(108.2, 16.05), 'Ngoài địa bàn tỉnh')
 })
+
+import { vn2000CaHaiKtt, tinhCuCuaMa } from './he-toa-do'
+
+test('Cả hai KTT: luôn trả hai cặp X/Y; KTT áp dụng và tên tỉnh cũ theo xã tại điểm', () => {
+  const dh = vn2000CaHaiKtt(CHI_MUC, 107.077049, 16.802806)
+  assert.equal(dh.ds.length, 2)
+  assert.deepEqual(dh.ds.map((d) => d.ktt), [106.25, 106])
+  assert.equal(dh.apDung, 106.25)
+  assert.equal(dh.tinhCu, 'Quảng Trị cũ')
+  assert.ok(Math.abs(dh.ds[0].y - dh.ds[1].y) > 20000) // hai KTT lệch nhau hàng chục km theo hướng Đông
+  const dho = vn2000CaHaiKtt(CHI_MUC, 106.637038, 17.457128)
+  assert.equal(dho.apDung, 106)
+  assert.equal(dho.tinhCu, 'Quảng Bình cũ')
+  const bien = vn2000CaHaiKtt(CHI_MUC, 107.5, 17.0)
+  assert.equal(bien.apDung, null)
+  assert.equal(bien.ds.length, 2)
+  assert.equal(tinhCuCuaMa('19742')?.ten, 'Quảng Trị cũ')
+  assert.equal(tinhCuCuaMa('x'), null)
+})

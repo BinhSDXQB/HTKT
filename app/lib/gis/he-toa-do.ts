@@ -284,3 +284,23 @@ export function chonHeVn2000TheoViTri(chiMuc: MucRanhGioi[], x: number, y: numbe
   })
   return hop.length === 1 ? hop[0] : null
 }
+
+// ─────────── Hiện cả hai KTT; địa bàn hai tỉnh cũ (người dùng yêu cầu 24/11/2026) ───────────
+
+export const NGUONG_MA_QUANG_TRI_CU = 19330
+export const TINH_CU = [
+  { ten: 'Quảng Bình cũ', ktt: 106, mau: '#2563eb' },
+  { ten: 'Quảng Trị cũ', ktt: 106.25, mau: '#dc2626' },
+] as const
+
+export const tinhCuCuaMa = (ma: string | number | null | undefined) => {
+  const ktt = kttTheoMaXa(ma)
+  return ktt == null ? null : TINH_CU.find((t) => t.ktt === ktt) ?? null
+}
+
+/** Tọa độ VN-2000 của một điểm theo CẢ HAI KTT (106°15' trước), kèm KTT áp dụng theo tỉnh cũ của xã tại điểm. */
+export function vn2000CaHaiKtt(chiMuc: MucRanhGioi[], lng: number, lat: number): { apDung: number | null; xa: string | null; tinhCu: string | null; ds: ToaDoVn2000[] } {
+  const xa = timXa(chiMuc, lng, lat)
+  const tc = tinhCuCuaMa(xa?.ma)
+  return { apDung: tc?.ktt ?? null, xa: xa?.ten ?? null, tinhCu: tc?.ten ?? null, ds: [106.25, 106].map((k) => wgs84SangVn2000(lng, lat, k)) }
+}

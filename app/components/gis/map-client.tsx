@@ -5,7 +5,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DOMAIN_LABEL } from '@/lib/constants/tai-san'
 import { ASSET_TYPE_SPECS } from '@/lib/tech-specs/config'
-import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, trongKhungTinh, lapChiMucRanhGioi, vn2000TaiViTri, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
+import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, trongKhungTinh, lapChiMucRanhGioi, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, vn2000CaHaiKtt, TINH_CU, NGUONG_MA_QUANG_TRI_CU, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
 
 const DOMAIN_COLORS: Record<string, string> = {
   GIAO_THONG:  '#3b82f6',
@@ -211,6 +211,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   // Các state cho tính năng nâng cấp GIS từ Bando_QT
   const [showBoundaries, setShowBoundaries] = useState(false)
   const showBoundariesRef = useRef(false)
+  // Lớp địa bàn hai tỉnh cũ (Quảng Bình cũ / Quảng Trị cũ) và KTT VN-2000 tương ứng
+  const [showTinhCu, setShowTinhCu] = useState(false)
   useEffect(() => { showBoundariesRef.current = showBoundaries }, [showBoundaries])
   // Lop (a): canh bao so hoa - to mau ranh don vi theo muc do doi soat GIS
   const [showSoHoa, setShowSoHoa] = useState(false)
@@ -218,10 +220,13 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const soHoaPromise = useRef<Promise<void> | null>(null)
   const [hoveredCommune, setHoveredCommune] = useState<any>(null)
   const [clickedCoord, setClickedCoord] = useState<{ lat: number; lng: number } | null>(null)
+  // Hiện X/Y theo CẢ HAI KTT (106°15' Quảng Trị cũ, 106°00' Quảng Bình cũ); dấu ▶ = KTT áp dụng theo tỉnh cũ của xã tại điểm.
   const moTaVn2000 = (cm: MucRanhGioi[] | null, lng: number, lat: number) => {
     if (!cm) return 'Đang nạp ranh giới…'
-    const v = vn2000TaiViTri(cm, lng, lat)
-    return v ? `X ${v.x.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} · Y ${v.y.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} (KTT ${nhanKtt(v.ktt)})` : lyDoKhongDoi(lng, lat)
+    const r = vn2000CaHaiKtt(cm, lng, lat)
+    const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+    const dong = r.ds.map((d) => `${d.ktt === r.apDung ? '▶' : '  '} KTT ${nhanKtt(d.ktt)}: X ${so(d.x)} · Y ${so(d.y)}`)
+    return [r.tinhCu ? `${r.xa} — ${r.tinhCu}` : lyDoKhongDoi(lng, lat), ...dong].join('\n')
   }
   // Toạ độ con trỏ ghi thẳng vào DOM (ref) — tránh re-render toàn component 60 lần/giây khi di chuột
   const cursorCoordRef = useRef<HTMLSpanElement>(null)
@@ -1502,7 +1507,45 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     }
   }, [showBoundaries, boundariesLoaded, ensureBoundaries, mapReady])
 
-  // ── (a) LỚP CẢNH BÁO SỐ HÓA ──────────────────────────────────────────
+
+  // ── LỚP HAI TỈNH CŨ: tô 78 xã theo tỉnh cũ (mã xã < 19330 = Quảng Bình cũ), nhãn KTT VN-2000 ──
+  useEffect(() => {
+    const m = map.current
+    if (!m || !mapReady) return
+    const LOP = ['tinh-cu-fill', 'tinh-cu-line', 'tinh-cu-label']
+    if (!showTinhCu) {
+      LOP.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'none') })
+      return
+    }
+    let huy = false
+    void napChiMuc().then(() => {
+      const gj = adminBoundariesData.current
+      if (huy || !gj || map.current !== m) return
+      if (!m.getSource('tinh-cu')) {
+        const laQb: maplibregl.ExpressionSpecification = ['<', ['to-number', ['get', 'code']], NGUONG_MA_QUANG_TRI_CU]
+        m.addSource('tinh-cu', { type: 'geojson', data: gj })
+        m.addLayer({ id: 'tinh-cu-fill', type: 'fill', source: 'tinh-cu', paint: { 'fill-color': ['case', laQb, TINH_CU[0].mau, TINH_CU[1].mau], 'fill-opacity': 0.14 } })
+        m.addLayer({ id: 'tinh-cu-line', type: 'line', source: 'tinh-cu', paint: { 'line-color': ['case', laQb, TINH_CU[0].mau, TINH_CU[1].mau], 'line-width': 0.6, 'line-opacity': 0.5 } })
+        // Nhãn đặt tại trọng tâm trung bình các xã của từng tỉnh cũ
+        const tam = TINH_CU.map((t) => {
+          type XaGj = { properties?: { code?: string; centroid?: [number, number] } }
+          const tamXa = ((gj.features || []) as XaGj[])
+            .filter((f) => (Number(f.properties?.code) < NGUONG_MA_QUANG_TRI_CU) === (t.ktt === 106))
+            .map((f) => f.properties?.centroid)
+            .filter((x): x is [number, number] => Array.isArray(x))
+          const n = tamXa.length || 1
+          const c = tamXa.reduce((a, [x, y]) => [a[0] + x / n, a[1] + y / n], [0, 0])
+          return { type: 'Feature' as const, properties: { nhan: `${t.ten}\nKTT VN-2000 ${nhanKtt(t.ktt)}` }, geometry: { type: 'Point' as const, coordinates: c } }
+        })
+        m.addSource('tinh-cu-nhan', { type: 'geojson', data: { type: 'FeatureCollection', features: tam } })
+        m.addLayer({ id: 'tinh-cu-label', type: 'symbol', source: 'tinh-cu-nhan', layout: { 'text-field': ['get', 'nhan'], 'text-size': 14, 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'] }, paint: { 'text-color': '#1e293b', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } })
+      }
+      LOP.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible') })
+    })
+    return () => { huy = true }
+  }, [showTinhCu, mapReady, napChiMuc])
+
+  // ── (a) LỚP CẢNH BÁO SỐ HÓA ──
   // Tô màu ranh đơn vị theo mức độ đối soát GIS (đỏ=nghiêm trọng … xanh=đạt)
   // để chuyên viên/xã phường khoanh vùng cần rà soát & cập nhật bản đồ.
   const loadSoHoa = useCallback(async (m: maplibregl.Map) => {
@@ -2206,6 +2249,14 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             🗺️ Ranh giới xã/phường
           </button>
 
+          {/* Hai tỉnh cũ hợp nhất — KTT VN-2000 */}
+          <button
+            onClick={() => setShowTinhCu(!showTinhCu)}
+            className={`flex items-center gap-2 px-3 py-2 rounded-xl shadow-lg border text-xs font-semibold transition-colors ${showTinhCu ? 'bg-indigo-800 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}`}
+          >
+            🧭 Hai tỉnh cũ (KTT VN-2000)
+          </button>
+
           {/* (a) Cảnh báo số hóa — tô màu ranh theo mức độ đối soát GIS */}
           <button
             onClick={() => setShowSoHoa(!showSoHoa)}
@@ -2432,6 +2483,20 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             ))}
           </div>
 
+          {/* Chú giải hai tỉnh cũ */}
+          {showTinhCu && (
+            <div className="bg-white rounded-xl shadow-lg border px-3 py-2">
+              <p className="text-xs font-semibold text-slate-700 mb-1">Tỉnh cũ hợp nhất (01/7/2025)</p>
+              {TINH_CU.map((t) => (
+                <div key={t.ten} className="flex items-center gap-1.5 text-xs text-slate-600 mb-0.5">
+                  <span className="w-3 h-3 rounded-sm shrink-0 border border-slate-200" style={{ background: t.mau, opacity: 0.6 }} />
+                  {t.ten} — KTT {nhanKtt(t.ktt)}
+                </div>
+              ))}
+              <p className="text-[10px] text-slate-400 mt-1 max-w-[200px]">KTT theo TT 973/2001; áp dụng theo tỉnh cũ của xã là quy ước tạm, chờ Sở xác nhận.</p>
+            </div>
+          )}
+
           {/* Chú giải mật độ dân số */}
           {showBoundaries && (
             <div className="bg-white rounded-xl shadow-lg border px-3 py-2">
@@ -2553,7 +2618,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
               <button
                 onClick={() => {
                   if (clickedCoord) {
-                    const chuoiToaDo = `WGS84: ${clickedCoord.lat.toFixed(6)}, ${clickedCoord.lng.toFixed(6)}${clickedVn ? ` | VN-2000: ${clickedVn}` : ''}`
+                    const chuoiToaDo = `WGS84: ${clickedCoord.lat.toFixed(6)}, ${clickedCoord.lng.toFixed(6)}${clickedVn ? ` | VN-2000: ${clickedVn.split('\n').map((x) => x.trim()).join('; ')}` : ''}`
                     navigator.clipboard.writeText(chuoiToaDo)
                     alert('Đã sao chép tọa độ: ' + chuoiToaDo)
                   }
@@ -2571,7 +2636,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-slate-500 shrink-0">VN-2000:</span>
-              <span ref={cursorVnRef} className="font-mono text-slate-700 text-right text-[10px]">—</span>
+              <span ref={cursorVnRef} className="font-mono text-slate-700 text-right text-[10px] whitespace-pre-line">—</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Xã/phường hiện tại:</span>
@@ -2605,10 +2670,10 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             {clickedCoord && (
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500 shrink-0">VN-2000 điểm chọn:</span>
-                <span className="font-mono text-slate-800 font-semibold text-right text-[10px]">{clickedVn || '…'}</span>
+                <span className="font-mono text-slate-800 font-semibold text-right text-[10px] whitespace-pre-line">{clickedVn || '…'}</span>
               </div>
             )}
-            <p className="text-[9px] text-slate-400 italic">VN-2000 múi 3°, k0 = 0,9999 (TT 973/2001); tham số QĐ 05/2007/QĐ-BTNMT theo chiều EPSG:6960. KTT theo tỉnh cũ của xã là QUY ƯỚC TẠM chờ Sở xác nhận; đối chiếu điểm khống chế trước khi dùng cho hồ sơ. X hướng Bắc, Y hướng Đông.</p>
+            <p className="text-[9px] text-slate-400 italic">VN-2000 múi 3°, k0 = 0,9999 (TT 973/2001); tham số QĐ 05/2007/QĐ-BTNMT theo chiều EPSG:6960. KTT theo tỉnh cũ của xã là QUY ƯỚC TẠM chờ Sở xác nhận; đối chiếu điểm khống chế trước khi dùng cho hồ sơ. X hướng Bắc, Y hướng Đông. ▶ = KTT áp dụng tại điểm.</p>
           </div>
         </div>
 
