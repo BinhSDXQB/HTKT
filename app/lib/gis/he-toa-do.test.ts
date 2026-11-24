@@ -72,7 +72,7 @@ test('Chuyển hình học lồng nhau và lấy tọa độ đầu', () => {
 
 // ── Chiều ngược WGS84 → VN-2000, KTT theo địa bàn tỉnh cũ (TT 973/2001 Bảng 4; QĐ 05/2007/QĐ-BTNMT) ──
 import { readFileSync } from 'node:fs'
-import { wgs84SangVn2000, kttTheoMaXa, lapChiMucRanhGioi, timXa, vn2000TaiViTri, chonHeVn2000TheoViTri } from './he-toa-do'
+import { wgs84SangVn2000, kttTheoMaXa, lapChiMucRanhGioi, timXa, vn2000TaiViTri, chonHeVn2000TheoViTri, MA_XA_QUANG_BINH_CU, MA_XA_QUANG_TRI_CU, demDinhNgoaiTinh } from './he-toa-do'
 
 const CHI_MUC = lapChiMucRanhGioi(JSON.parse(readFileSync(new URL('../../public/data/admin-boundaries.geojson', import.meta.url), 'utf8')))
 
@@ -85,52 +85,63 @@ test('WGS84 → VN-2000 → WGS84 khép kín (< 1 cm), X là hướng Bắc, Y h
   }
 })
 
-test('KTT theo mã xã: Quảng Bình cũ 106°00\' (≤ 19318), Quảng Trị cũ 106°15\' (từ 19333); mã lạ → null', () => {
+test('KTT theo mã xã: danh sách TƯỜNG MINH 41 + 37 = 78 mã khớp ranh giới; mã lạ (kể cả nằm giữa hai dải) → null', () => {
+  assert.equal(MA_XA_QUANG_BINH_CU.length + MA_XA_QUANG_TRI_CU.length, 78)
+  assert.deepEqual([...CHI_MUC.map((m) => m.ma)].sort(), [...MA_XA_QUANG_BINH_CU, ...MA_XA_QUANG_TRI_CU].sort())
   assert.equal(kttTheoMaXa('19318'), 106)
   assert.equal(kttTheoMaXa(18859), 106)
   assert.equal(kttTheoMaXa('19333'), 106.25)
   assert.equal(kttTheoMaXa('19742'), 106.25)
+  assert.equal(kttTheoMaXa('19320'), null) // không có trong danh sách
   assert.equal(kttTheoMaXa('abc'), null)
   assert.equal(kttTheoMaXa(null), null)
 })
 
-test('Tra xã theo vị trí trên ranh giới thật (78 xã) và tự chọn KTT', () => {
+test('Tra xã trên ranh giới thật (78 xã): luôn đủ hai cặp X/Y; KTT địa chính cũ theo tỉnh cũ của xã (k3 Điều 27 TT 26/2024 sđ TT 23/2025)', () => {
   assert.equal(CHI_MUC.length, 78)
   assert.equal(timXa(CHI_MUC, 107.077049, 16.802806)?.ten, 'Phường Đông Hà')
-  assert.equal(vn2000TaiViTri(CHI_MUC, 107.077049, 16.802806)?.ktt, 106.25)
-  assert.equal(vn2000TaiViTri(CHI_MUC, 106.637038, 17.457128)?.ktt, 106) // Phường Đồng Hới
+  const dh = vn2000TaiViTri(CHI_MUC, 107.077049, 16.802806)
+  assert.equal(dh?.kttDiaChinhCu, 106.25)
+  assert.equal(dh?.k106.ktt, 106)
+  assert.equal(dh?.k10615.ktt, 106.25)
+  const dho = vn2000TaiViTri(CHI_MUC, 106.637038, 17.457128) // Phường Đồng Hới
+  assert.equal(dho?.kttDiaChinhCu, 106)
+  assert.ok(dho && Math.abs(dho.k106.y - dho.k10615.y) > 20000)
   assert.equal(vn2000TaiViTri(CHI_MUC, 108.2, 16.05), null) // Đà Nẵng — ngoài tỉnh
 })
 
-test('Nhập VN-2000 chưa rõ KTT: chọn đúng KTT theo tỉnh cũ của điểm', () => {
-  const dh = wgs84SangVn2000(107.077049, 16.802806, 106.25) // Đông Hà, bản vẽ dùng KTT 106°15'
-  assert.equal(chonHeVn2000TheoViTri(CHI_MUC, dh.y, dh.x), 'VN2000_QUANGTRI_TM3')
-  const dho = wgs84SangVn2000(106.637038, 17.457128, 106) // Đồng Hới, KTT 106°00'
+test('Nhập VN-2000 chưa rõ KTT: chỉ nhận khi đúng một KTT cho vị trí hợp lý; cả hai hợp lý thì bắt chọn', () => {
+  // Đồng Hới theo 106°00': nếu hiểu là 106°15' thì lệch ra biển → chỉ 106°00' hợp lý
+  const dho = wgs84SangVn2000(106.637038, 17.457128, 106)
   assert.equal(chonHeVn2000TheoViTri(CHI_MUC, dho.y, dho.x), 'VN2000_QUANGBINH_TM3')
+  // Lao Bảo (tây Quảng Trị cũ) theo 106°15': hiểu là 106°00' thì lệch sang Lào → chỉ 106°15' hợp lý
+  const lb = wgs84SangVn2000(106.626356, 16.640225, 106.25)
+  assert.equal(chonHeVn2000TheoViTri(CHI_MUC, lb.y, lb.x), 'VN2000_QUANGTRI_TM3')
+  // Đông Hà theo 106°15': hiểu là 106°00' vẫn rơi trong tỉnh → mơ hồ, bắt chọn
+  const dh = wgs84SangVn2000(107.077049, 16.802806, 106.25)
+  assert.equal(chonHeVn2000TheoViTri(CHI_MUC, dh.y, dh.x), null)
+  assert.match(xacDinhHeTuMau(CHI_MUC, [[dh.y, dh.x]]).lyDo ?? '', /cả hai KTT/)
   assert.equal(chonHeVn2000TheoViTri(CHI_MUC, 100, 100), null)
 })
 
 // ── Codex phản biện VN-2000 (24/11/2026): nhận dạng từ nhiều điểm, điểm gốc 0,0, trường hợp mâu thuẫn ──
 import { xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi } from './he-toa-do'
 
-test('Nhận dạng nhiều điểm: bỏ gốc 0,0; độ → WGS84; mét cùng một tỉnh cũ → đúng KTT; trải hai tỉnh cũ → bắt chọn', () => {
-  const dh1 = wgs84SangVn2000(107.077049, 16.802806, 106.25), dh2 = wgs84SangVn2000(107.10317, 16.802729, 106.25)
+test('Nhận dạng nhiều điểm: bỏ gốc 0,0; độ → WGS84; lẫn độ và mét → bắt chọn; khai báo Mercator được tôn trọng', () => {
+  const dho1 = wgs84SangVn2000(106.637038, 17.457128, 106), dho2 = wgs84SangVn2000(106.6, 17.48, 106)
   const g = (pts: number[][]) => [{ type: 'LineString', coordinates: pts }]
   // Gốc (0,0) của DXF đứng đầu không làm bản vẽ bị nhận là WGS84 (#5)
-  const mau = layMauToaDo(g([[0, 0], [dh1.y, dh1.x], [dh2.y, dh2.x]]))
+  const mau = layMauToaDo(g([[0, 0], [dho1.y, dho1.x], [dho2.y, dho2.x]]))
   assert.equal(mau.length, 2)
-  assert.equal(xacDinhHeTuMau(CHI_MUC, mau).he, 'VN2000_QUANGTRI_TM3')
+  assert.equal(xacDinhHeTuMau(CHI_MUC, mau).he, 'VN2000_QUANGBINH_TM3')
   assert.equal(xacDinhHeTuMau(CHI_MUC, layMauToaDo(g([[107.07, 16.8], [107.1, 16.81]]))).he, 'EPSG:4326')
-  // Lẫn độ và mét
-  assert.equal(xacDinhHeTuMau(CHI_MUC, [[107.07, 16.8], [dh1.y, dh1.x]]).he, null)
-  // Một điểm Quảng Trị cũ (KTT 106°15') + một điểm Quảng Bình cũ (KTT 106°00') trong cùng bản vẽ → không đoán (#1)
-  const dho = wgs84SangVn2000(106.637038, 17.457128, 106)
-  const tron = xacDinhHeTuMau(CHI_MUC, [[dh1.y, dh1.x], [dho.y, dho.x]])
+  assert.equal(xacDinhHeTuMau(CHI_MUC, [[107.07, 16.8], [dho1.y, dho1.x]]).he, null)
+  // Một điểm Lao Bảo theo 106°15' + một điểm Đồng Hới theo 106°00' trong cùng bản vẽ → không KTT nào hợp lý cho tất cả
+  const lb = wgs84SangVn2000(106.626356, 16.640225, 106.25)
+  const tron = xacDinhHeTuMau(CHI_MUC, [[lb.y, lb.x], [dho1.y, dho1.x]])
   assert.equal(tron.he, null)
-  assert.match(tron.lyDo ?? '', /không cùng nằm/)
-  // Chưa nạp ranh giới → không đoán
-  assert.equal(xacDinhHeTuMau(null, [[dh1.y, dh1.x]]).he, null)
-  // Khai báo Web Mercator được tôn trọng
+  assert.match(tron.lyDo ?? '', /không nằm trọn/)
+  assert.equal(xacDinhHeTuMau(null, [[dho1.y, dho1.x]]).he, null)
   assert.equal(xacDinhHeTuMau(CHI_MUC, [[11896836, 1922000]], 'EPSG:3857').he, 'EPSG:3857')
 })
 
@@ -141,19 +152,51 @@ test('Lý do không đổi được: trong khung tỉnh nhưng không thuộc x�
 
 import { vn2000CaHaiKtt, tinhCuCuaMa } from './he-toa-do'
 
-test('Cả hai KTT: luôn trả hai cặp X/Y; KTT áp dụng và tên tỉnh cũ theo xã tại điểm', () => {
+test('Cả hai KTT: luôn trả hai cặp X/Y (106°00\' trước) + KTT địa chính cũ của khu vực; biển → không có KTT cũ', () => {
   const dh = vn2000CaHaiKtt(CHI_MUC, 107.077049, 16.802806)
-  assert.equal(dh.ds.length, 2)
-  assert.deepEqual(dh.ds.map((d) => d.ktt), [106.25, 106])
-  assert.equal(dh.apDung, 106.25)
+  assert.deepEqual(dh.ds.map((d) => d.ktt), [106, 106.25])
+  assert.equal(dh.kttDiaChinhCu, 106.25)
   assert.equal(dh.tinhCu, 'Quảng Trị cũ')
-  assert.ok(Math.abs(dh.ds[0].y - dh.ds[1].y) > 20000) // hai KTT lệch nhau hàng chục km theo hướng Đông
   const dho = vn2000CaHaiKtt(CHI_MUC, 106.637038, 17.457128)
-  assert.equal(dho.apDung, 106)
+  assert.equal(dho.kttDiaChinhCu, 106)
   assert.equal(dho.tinhCu, 'Quảng Bình cũ')
   const bien = vn2000CaHaiKtt(CHI_MUC, 107.5, 17.0)
-  assert.equal(bien.apDung, null)
+  assert.equal(bien.kttDiaChinhCu, null)
   assert.equal(bien.ds.length, 2)
   assert.equal(tinhCuCuaMa('19742')?.ten, 'Quảng Trị cũ')
   assert.equal(tinhCuCuaMa('x'), null)
+})
+
+// ── Đối chiếu thư viện độc lập proj4js (bản đóng gói trong dự án Bando_QT) — chạy khi có tệp ──
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const PROJ4_JS = 'C:/Troly/Bando_QT/assets/vendor/proj4.js'
+
+test('Khớp proj4js (EPSG:6960, Coordinate Frame) ≤ 5 mm trên 6 điểm × 2 KTT; khác quy ước Position Vector ~0,7 m', { skip: !existsSync(PROJ4_JS) && 'không có proj4.js' }, () => {
+  const proj4 = createRequire(import.meta.url)(PROJ4_JS)
+  const T = '-191.90441429,-39.30318279,-111.45032835'
+  // towgs84 của PROJ là Position Vector → biểu diễn Coordinate Frame bằng cách đảo dấu 3 góc xoay
+  const cf = (k: number) => `+proj=tmerc +lat_0=0 +lon_0=${k} +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=${T},0.00928836,-0.01975479,0.00427372,0.252906278 +units=m +no_defs`
+  const pv = (k: number) => `+proj=tmerc +lat_0=0 +lon_0=${k} +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=${T},-0.00928836,0.01975479,-0.00427372,0.252906278 +units=m +no_defs`
+  const diem: [number, number][] = [[107.077049, 16.802806], [106.637038, 17.457128], [105.723681, 17.814171], [107.340201, 16.748498], [107.339999, 17.158349], [106.698455, 16.511767]]
+  for (const k of [106, 106.25]) for (const [lng, lat] of diem) {
+    const v = wgs84SangVn2000(lng, lat, k)
+    const [e, n] = proj4('EPSG:4326', cf(k), [lng, lat])
+    assert.ok(Math.hypot(v.y - e, v.x - n) < 0.005, `lệch ${Math.hypot(v.y - e, v.x - n)} m tại ${lng},${lat} KTT ${k}`)
+    const [e2, n2] = proj4('EPSG:4326', pv(k), [lng, lat])
+    const d = Math.hypot(v.y - e2, v.x - n2)
+    assert.ok(d > 0.5 && d < 0.9, `PV lệch ${d}`)
+  }
+})
+
+test('Nhận dạng tự động chỉ là GỢI Ý (tuDoan) và kiểm MỌI đỉnh ngoài tỉnh, không chỉ đỉnh đầu', () => {
+  const dho1 = wgs84SangVn2000(106.637038, 17.457128, 106)
+  const kq = xacDinhHeTuMau(CHI_MUC, [[dho1.y, dho1.x]])
+  assert.equal(kq.he, 'VN2000_QUANGBINH_TM3')
+  assert.equal(kq.tuDoan, true)
+  assert.equal(kq.soDiem, 1)
+  assert.equal(xacDinhHeTuMau(CHI_MUC, [[107.07, 16.8]]).tuDoan, undefined) // WGS84 dạng độ: không phải đoán KTT
+  // Đỉnh thứ 3 (không phải đỉnh đầu) nằm ngoài tỉnh vẫn bị đếm
+  const d = demDinhNgoaiTinh([{ type: 'LineString', coordinates: [[107.07, 16.8], [107.1, 16.81], [108.2, 16.05]] }])
+  assert.deepEqual(d, { tong: 3, ngoai: 1 })
 })

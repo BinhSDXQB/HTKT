@@ -6,16 +6,28 @@
 // Tham số datum: 7 tham số của QĐ 05/2007/QĐ-BTNMT (ΔX0 -191,90441429; ΔY0 -39,30318279; ΔZ0 -111,45032835 m; góc xoay
 // X -0,00928836", Y 0,01975479", Z -0,00427372"; k = 1,000000252906278) — QĐ KHÔNG ghi chiều và công thức; chiều
 // VN-2000 → WGS84, quy ước Coordinate Frame lấy theo EPSG:6960 (cùng bộ số). Múi 3°, k0 = 0,9999 và kinh tuyến trục
-// từng tỉnh: TT 973/2001/TT-TCĐC Phụ lục mục II.1.c Bảng 4 (Quảng Bình 106°00', Quảng Trị 106°15'). TT 973 không quy định
-// cho tỉnh hợp nhất → hệ thống chọn KTT theo địa bàn tỉnh CŨ của xã (quyết định 24/11/2026, chờ Sở xác nhận).
+// từng tỉnh cũ: TT 973/2001/TT-TCĐC Phụ lục mục II.1.c Bảng 4 (Quảng Bình 106°00', Quảng Trị 106°15').
+// KTT CỦA TỈNH QUẢNG TRỊ MỚI (sau 01/7/2025) — phụ thuộc LOẠI BẢN ĐỒ (tra và kiểm chứng 24/11/2026):
+//   - Bản đồ hành chính cấp tỉnh: 106°00' — TT 24/2025/TT-BNNMT Điều 13 k16, Phụ lục (thay Phụ lục B QCVN 80:2024/BTNMT),
+//     dòng 22 "Quảng Trị 106°00'" (đọc qua luatvietnam.vn).
+//   - Bản đồ địa chính: Phụ lục 01 TT 26/2024/TT-BTNMT sửa theo k5 Điều 18 TT 23/2025/TT-BNNMT, dòng 24 "Quảng Trị" có HAI
+//     giá trị 106°00' và 106°15' — VERIFIED trên ảnh trang 46 Văn bản hợp nhất 34/VBHN-BNNMT (08/8/2025, có chữ ký số).
+//     Khoản 3 Điều 27 (bổ sung bởi TT 23/2025): bản đồ địa chính, trích đo lập trước sáp nhập "Giữ nguyên kinh tuyến trục"
+//     → dữ liệu cũ: Quảng Bình cũ 106°00', Quảng Trị cũ 106°15' (TT 973/2001 Bảng 4; TT 26/2024 bản gốc). Văn bản KHÔNG quy
+//     định cách chọn giữa hai giá trị cho lần đo mới → theo hồ sơ kỹ thuật từng dự án; hệ thống luôn tính CẢ HAI.
+// Kiểm chứng phép tính 24/11/2026: so proj4js (bản đóng gói trong Bando_QT, towgs84 biểu diễn Coordinate Frame) chênh ≤ 0,7 mm
+// trên 6 điểm × 2 KTT trong lần chạy đó — đây là độ khớp giữa hai cách cài đặt, KHÔNG phải độ chính xác tọa độ thực địa.
+// EPSG:6960 công bố độ chính xác phép biến đổi 1,0 m trong phạm vi áp dụng (đất liền); quy ước Coordinate Frame là GIẢ ĐỊNH
+// theo EPSG (QĐ 05/2007 không ghi) — hiểu theo Position Vector sẽ lệch ~0,7 m. Cần đối chiếu điểm khống chế địa phương.
 
 export type HeToaDo = 'EPSG:4326' | 'EPSG:3857' | 'VN2000_QUANGTRI_TM3' | 'VN2000_QUANGBINH_TM3'
 
 export const HE_TOA_DO_NHAP: { value: HeToaDo; label: string; ktt?: number }[] = [
   { value: 'EPSG:4326', label: 'WGS84 (kinh độ, vĩ độ) / EPSG:4326' },
   { value: 'EPSG:3857', label: 'Web Mercator / EPSG:3857' },
-  { value: 'VN2000_QUANGTRI_TM3', label: "VN-2000 TM-3, KTT 106°15' (Quảng Trị cũ)", ktt: 106.25 },
-  { value: 'VN2000_QUANGBINH_TM3', label: "VN-2000 TM-3, KTT 106°00' (Quảng Bình cũ)", ktt: 106.0 },
+  // Khoá giữ nguyên để tương thích. Tỉnh Quảng Trị (mới) dùng cả hai KTT cho bản đồ địa chính (TT 23/2025).
+  { value: 'VN2000_QUANGBINH_TM3', label: "VN-2000 TM-3, KTT 106°00' (bản đồ hành chính tỉnh; địa chính — dữ liệu Quảng Bình cũ)", ktt: 106.0 },
+  { value: 'VN2000_QUANGTRI_TM3', label: "VN-2000 TM-3, KTT 106°15' (địa chính — dữ liệu Quảng Trị cũ)", ktt: 106.25 },
 ]
 
 const A = 6378137
@@ -172,14 +184,25 @@ export function wgs84SangVn2000(lng: number, lat: number, kttDo: number): ToaDoV
 
 export const nhanKtt = (ktt: number) => (ktt === 106 ? "106°00'" : ktt === 106.25 ? "106°15'" : `${ktt}°`)
 
+/** KTT bản đồ hành chính cấp tỉnh Quảng Trị: TT 24/2025/TT-BNNMT. */
+export const KTT_BD_HANH_CHINH = 106
+/** Hai KTT bản đồ địa chính của tỉnh Quảng Trị: Phụ lục 01 TT 26/2024 sửa theo TT 23/2025 (VBHN 34/VBHN-BNNMT). */
+export const KTT_DIA_CHINH = [106, 106.25] as const
+
+// Mã xã (Thống kê) theo tỉnh cũ — liệt kê tường minh từ 78 đơn vị trong admin-boundaries.geojson (đối chiếu tên ngày
+// 24/11/2026: 18859 Đồng Thuận… 19318 Kim Ngân thuộc Quảng Bình cũ; 19333 Đông Hà… 19742 Cồn Cỏ thuộc Quảng Trị cũ).
+export const MA_XA_QUANG_BINH_CU: readonly string[] = ['18859', '18871', '18880', '18901', '18904', '18919', '18922', '18943', '18949', '18952', '18958', '18985', '18991', '18997', '19009', '19021', '19030', '19033', '19051', '19057', '19066', '19075', '19093', '19111', '19126', '19138', '19141', '19147', '19159', '19198', '19204', '19207', '19225', '19237', '19246', '19249', '19255', '19288', '19291', '19309', '19318']
+export const MA_XA_QUANG_TRI_CU: readonly string[] = ['19333', '19351', '19360', '19363', '19366', '19372', '19405', '19414', '19429', '19432', '19435', '19441', '19462', '19483', '19489', '19495', '19496', '19501', '19537', '19555', '19564', '19567', '19588', '19594', '19597', '19603', '19624', '19639', '19645', '19654', '19669', '19681', '19699', '19702', '19735', '19741', '19742']
+
 /**
- * KTT theo địa bàn tỉnh CŨ của xã/phường. Mã xã của Thống kê: Quảng Bình cũ ≤ 19318 (Kim Ngân, gốc huyện Lệ Thủy),
- * Quảng Trị cũ từ 19333 (Phường Đông Hà) đến 19742 (Đặc khu Cồn Cỏ) — đối chiếu 78 mã ngày 24/11/2026.
+ * KTT bản đồ địa chính lập TRƯỚC 01/7/2025 của khu vực (giữ nguyên theo k3 Điều 27 TT 26/2024 sđ TT 23/2025): theo tỉnh cũ
+ * của xã. Mã không có trong danh sách → null (chưa xác định, không tự phân loại).
  */
 export function kttTheoMaXa(ma: string | number | null | undefined): number | null {
-  const n = Number(ma)
-  if (!Number.isFinite(n) || n < 18000 || n > 20000) return null
-  return n < 19330 ? 106 : 106.25
+  const s = String(ma ?? '')
+  if (MA_XA_QUANG_BINH_CU.includes(s)) return 106
+  if (MA_XA_QUANG_TRI_CU.includes(s)) return 106.25
+  return null
 }
 
 // ─────────── Tra xã theo vị trí (dùng chung trình duyệt + máy chủ) ───────────
@@ -220,12 +243,15 @@ export function timXa(chiMuc: MucRanhGioi[], lng: number, lat: number): MucRanhG
   return null
 }
 
-/** WGS84 → VN-2000 với KTT theo xã tại điểm đó; không tìm được xã → null (xem `lyDoKhongDoi`). */
-export function vn2000TaiViTri(chiMuc: MucRanhGioi[], lng: number, lat: number): (ToaDoVn2000 & { xa: string }) | null {
+/**
+ * WGS84 → VN-2000 cho điểm thuộc một xã của tỉnh: tọa độ theo 106°00' và theo 106°15' (luôn đủ cả hai), kèm KTT bản đồ địa
+ * chính cũ của khu vực. Không thuộc xã nào → null (xem `lyDoKhongDoi`).
+ */
+export function vn2000TaiViTri(chiMuc: MucRanhGioi[], lng: number, lat: number): { xa: string; kttDiaChinhCu: number; k106: ToaDoVn2000; k10615: ToaDoVn2000 } | null {
   const xa = timXa(chiMuc, lng, lat)
-  const ktt = kttTheoMaXa(xa?.ma)
-  if (!xa || ktt == null) return null
-  return { ...wgs84SangVn2000(lng, lat, ktt), xa: xa.ten }
+  const kttCu = kttTheoMaXa(xa?.ma)
+  if (!xa || kttCu == null) return null
+  return { xa: xa.ten, kttDiaChinhCu: kttCu, k106: wgs84SangVn2000(lng, lat, 106), k10615: wgs84SangVn2000(lng, lat, 106.25) }
 }
 
 /** Vì sao không đổi được: ngoài khung tỉnh, hay trong khung nhưng không rơi vào xã nào (biển, đảo, sát ranh giới). */
@@ -251,46 +277,48 @@ export function layMauToaDo(hinhHoc: unknown[], toiDa = 60): [number, number][] 
   return Array.from({ length: toiDa }, (_, i) => tatCa[Math.floor(i * buoc)])
 }
 
+export type KetQuaNhanDang = { he: HeToaDo | null; lyDo?: string; soDiem: number; tuDoan?: boolean }
+
 /**
- * Xác định hệ tọa độ từ NHIỀU điểm (Codex phản biện VN-2000 #1, #5): tất cả là số độ → WGS84; tất cả là mét → thử
- * hai KTT, nhận KTT mà MỌI điểm đều rơi vào xã thuộc tỉnh cũ dùng KTT đó. Lẫn lộn / không KTT nào khớp hết → null.
- * Đây là GỢI Ý tự động — người dùng nên xác nhận khi bản vẽ không khai báo hệ tọa độ.
+ * Xác định hệ tọa độ từ NHIỀU điểm (Codex phản biện VN-2000 #1, #5; TT 24/2025 #2): tất cả là số độ → WGS84; tất cả là
+ * mét → thử HAI KTT như nhau (tỉnh dùng cả hai): KTT hợp lý khi MỌI điểm mẫu rơi vào một xã của tỉnh. Đúng một → nhận
+ * với `tuDoan: true` (GỢI Ý, người dùng kiểm lại); cả hai / không cái nào / lẫn lộn → null (bắt chọn tay).
  */
-export function xacDinhHeTuMau(chiMuc: MucRanhGioi[] | null, mau: [number, number][], khaiBao?: string | null): { he: HeToaDo | null; lyDo?: string } {
-  if (!mau.length) return { he: null, lyDo: 'Không có tọa độ' }
+export function xacDinhHeTuMau(chiMuc: MucRanhGioi[] | null, mau: [number, number][], khaiBao?: string | null): KetQuaNhanDang {
+  const soDiem = mau.length
+  if (!soDiem) return { he: null, lyDo: 'Không có tọa độ', soDiem }
   const laDo = (c: [number, number]) => Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90
   const soDo = mau.filter(laDo).length
-  if (soDo === mau.length) return { he: nhanDangHeToaDo(mau[0], khaiBao) ?? 'EPSG:4326' }
-  if (soDo > 0) return { he: null, lyDo: 'Bản vẽ lẫn tọa độ dạng độ và dạng mét' }
+  if (soDo === soDiem) return { he: nhanDangHeToaDo(mau[0], khaiBao) ?? 'EPSG:4326', soDiem }
+  if (soDo > 0) return { he: null, lyDo: 'Bản vẽ lẫn tọa độ dạng độ và dạng mét', soDiem }
   const kb = nhanDangHeToaDo(null, khaiBao)
-  if (kb === 'EPSG:3857') return { he: kb }
-  if (!chiMuc) return { he: null, lyDo: 'Chưa nạp được ranh giới xã để tự chọn KTT' }
-  const hop = (['VN2000_QUANGTRI_TM3', 'VN2000_QUANGBINH_TM3'] as const).filter((he) => {
-    const ktt = HE_TOA_DO_NHAP.find((h) => h.value === he)?.ktt
-    return mau.every(([x, y]) => { const [lng, lat] = sangWgs84(x, y, he); return kttTheoMaXa(timXa(chiMuc, lng, lat)?.ma) === ktt })
-  })
-  if (hop.length === 1) return { he: hop[0] }
-  return { he: null, lyDo: hop.length ? 'Cả hai KTT đều khớp' : 'Các điểm không cùng nằm trong địa bàn của một KTT (bản vẽ trải hai tỉnh cũ, hoặc không phải VN-2000)' }
+  if (kb === 'EPSG:3857') return { he: kb, soDiem }
+  if (!chiMuc) return { he: null, lyDo: 'Chưa nạp được ranh giới xã để thử KTT', soDiem }
+  const hop = (['VN2000_QUANGBINH_TM3', 'VN2000_QUANGTRI_TM3'] as const).filter((he) =>
+    mau.every(([x, y]) => { const [lng, lat] = sangWgs84(x, y, he); return kttTheoMaXa(timXa(chiMuc, lng, lat)?.ma) != null }))
+  if (hop.length === 1) return { he: hop[0], soDiem, tuDoan: true }
+  return { he: null, soDiem, lyDo: hop.length
+    ? `cả hai KTT 106°00' và 106°15' đều cho vị trí trong tỉnh (thử ${soDiem} điểm) — tỉnh dùng cả hai KTT cho bản đồ địa chính, chọn theo thông tin hệ tọa độ ghi trên bản vẽ`
+    : `các điểm không nằm trọn trong tỉnh với KTT nào (thử ${soDiem} điểm): bản vẽ không phải VN-2000 múi 3° của tỉnh, hoặc tọa độ ghi theo thứ tự (Bắc, Đông)` }
 }
 
-/**
- * Nhập bản vẽ VN-2000 chưa rõ KTT: thử cả hai KTT, nhận KTT nào cho điểm rơi vào xã thuộc đúng tỉnh cũ dùng KTT đó.
- * Đúng một KTT phù hợp → trả hệ tương ứng; không hoặc cả hai → null (người dùng phải chọn).
- */
+/** Một điểm VN-2000 chưa rõ KTT → hệ nếu chỉ một KTT cho vị trí trong tỉnh, ngược lại null. */
 export function chonHeVn2000TheoViTri(chiMuc: MucRanhGioi[], x: number, y: number): HeToaDo | null {
-  const hop = (['VN2000_QUANGTRI_TM3', 'VN2000_QUANGBINH_TM3'] as const).filter((he) => {
-    const [lng, lat] = sangWgs84(x, y, he)
-    return kttTheoMaXa(timXa(chiMuc, lng, lat)?.ma) === HE_TOA_DO_NHAP.find((h) => h.value === he)?.ktt
-  })
-  return hop.length === 1 ? hop[0] : null
+  return xacDinhHeTuMau(chiMuc, [[x, y]]).he
 }
 
-// ─────────── Hiện cả hai KTT; địa bàn hai tỉnh cũ (người dùng yêu cầu 24/11/2026) ───────────
+/** Đếm số đỉnh (không phải chỉ đỉnh đầu) nằm ngoài khung tỉnh sau chuyển đổi (Codex phản biện TT 24/2025 #3). */
+export function demDinhNgoaiTinh(hinhHoc: unknown[]): { tong: number; ngoai: number } {
+  const ds = layMauToaDo(hinhHoc, Number.MAX_SAFE_INTEGER)
+  return { tong: ds.length, ngoai: ds.filter((c) => !trongKhungTinh(c)).length }
+}
 
-export const NGUONG_MA_QUANG_TRI_CU = 19330
+// ─────────── Hiện cả hai KTT; địa bàn hai tỉnh cũ ───────────
+
+// `ktt`: KTT bản đồ địa chính lập trước 01/7/2025 của khu vực (giữ nguyên theo k3 Điều 27 TT 26/2024 sđ TT 23/2025).
 export const TINH_CU = [
-  { ten: 'Quảng Bình cũ', ktt: 106, mau: '#2563eb' },
-  { ten: 'Quảng Trị cũ', ktt: 106.25, mau: '#dc2626' },
+  { ten: 'Quảng Bình cũ', ktt: 106, mau: '#2563eb', ma: MA_XA_QUANG_BINH_CU },
+  { ten: 'Quảng Trị cũ', ktt: 106.25, mau: '#dc2626', ma: MA_XA_QUANG_TRI_CU },
 ] as const
 
 export const tinhCuCuaMa = (ma: string | number | null | undefined) => {
@@ -298,9 +326,9 @@ export const tinhCuCuaMa = (ma: string | number | null | undefined) => {
   return ktt == null ? null : TINH_CU.find((t) => t.ktt === ktt) ?? null
 }
 
-/** Tọa độ VN-2000 của một điểm theo CẢ HAI KTT (106°15' trước), kèm KTT áp dụng theo tỉnh cũ của xã tại điểm. */
-export function vn2000CaHaiKtt(chiMuc: MucRanhGioi[], lng: number, lat: number): { apDung: number | null; xa: string | null; tinhCu: string | null; ds: ToaDoVn2000[] } {
+/** Tọa độ VN-2000 theo CẢ HAI KTT (106°00' trước) + KTT bản đồ địa chính cũ của khu vực (nếu điểm thuộc một xã). */
+export function vn2000CaHaiKtt(chiMuc: MucRanhGioi[], lng: number, lat: number): { kttDiaChinhCu: number | null; xa: string | null; tinhCu: string | null; ds: ToaDoVn2000[] } {
   const xa = timXa(chiMuc, lng, lat)
   const tc = tinhCuCuaMa(xa?.ma)
-  return { apDung: tc?.ktt ?? null, xa: xa?.ten ?? null, tinhCu: tc?.ten ?? null, ds: [106.25, 106].map((k) => wgs84SangVn2000(lng, lat, k)) }
+  return { kttDiaChinhCu: tc?.ktt ?? null, xa: xa?.ten ?? null, tinhCu: tc?.ten ?? null, ds: [106, 106.25].map((k) => wgs84SangVn2000(lng, lat, k)) }
 }

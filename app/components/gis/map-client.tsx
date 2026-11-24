@@ -5,7 +5,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DOMAIN_LABEL } from '@/lib/constants/tai-san'
 import { ASSET_TYPE_SPECS } from '@/lib/tech-specs/config'
-import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, trongKhungTinh, lapChiMucRanhGioi, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, vn2000CaHaiKtt, TINH_CU, NGUONG_MA_QUANG_TRI_CU, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
+import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, lapChiMucRanhGioi, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, vn2000CaHaiKtt, demDinhNgoaiTinh, TINH_CU, MA_XA_QUANG_BINH_CU, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
 
 const DOMAIN_COLORS: Record<string, string> = {
   GIAO_THONG:  '#3b82f6',
@@ -105,26 +105,27 @@ type TepPhanTich = { ten: string; fc: { type: 'FeatureCollection'; features: any
  * Phản hồi /api/import-gis ({ preview, totalFeatures, crs }) → FeatureCollection WGS84 (Codex rà việc Gemini #1, #4, #7).
  * Trả lỗi khi chưa xác định được hệ tọa độ (tọa độ mét phải do người dùng chọn) hoặc khi kết quả rơi ngoài tỉnh.
  */
-function phanHoiSangFc(data: any, heChon: string, chiMuc: MucRanhGioi[] | null): { fc?: TepPhanTich['fc']; he?: HeToaDo; loi?: string; ngoaiTinh: number } {
+function phanHoiSangFc(data: any, heChon: string, chiMuc: MucRanhGioi[] | null, batBuocChonTay = false): { fc?: TepPhanTich['fc']; he?: HeToaDo; loi?: string; ngoaiTinh: number; tongDinh: number; ghiChu?: string } {
   const preview: any[] = Array.isArray(data?.preview) ? data.preview : []
-  // Mặc định VN-2000 (người dùng chốt 24/11/2026). Xác định từ NHIỀU điểm rải đều (Codex phản biện VN-2000 #1, #5):
-  // toàn số độ → WGS84; toàn mét → VN-2000 với KTT mà mọi điểm đều thuộc tỉnh cũ dùng KTT đó; lẫn lộn → bắt chọn tay.
+  // Mặc định tự động (người dùng chốt VN-2000 24/11/2026). Từ NHIỀU điểm mẫu (≤ 300): toàn số độ → WGS84; toàn mét → thử cả
+  // 106°00' và 106°15' (tỉnh dùng cả hai cho bản đồ địa chính — TT 23/2025): chỉ một KTT cho vị trí trong tỉnh → GỢI Ý;
+  // cả hai / không / lẫn lộn → bắt chọn tay (Codex phản biện VN-2000 #1, #5; TT 24/2025 #2, #3).
   let he: HeToaDo | null = heChon === HE_TU_DONG ? null : (heChon as HeToaDo)
   let lyDo = ''
+  let ghiChu: string | undefined
   if (heChon === HE_TU_DONG) {
-    const kq = xacDinhHeTuMau(chiMuc, layMauToaDo(preview.map((f) => f.geometry)), data?.crs)
+    const kq = xacDinhHeTuMau(chiMuc, layMauToaDo(preview.map((f) => f.geometry), 300), data?.crs)
     he = kq.he
     lyDo = kq.lyDo ?? ''
+    if (kq.tuDoan) {
+      if (batBuocChonTay) return { loi: `Tọa độ dạng mét: phân tích GPMB cần CHỌN RÕ hệ tọa độ (gợi ý từ ${kq.soDiem} điểm: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label}) rồi nạp lại.`, ngoaiTinh: 0, tongDinh: 0 }
+      ghiChu = `GỢI Ý tự động từ ${kq.soDiem} điểm mẫu — đối chiếu với hệ tọa độ ghi trên bản vẽ trước khi dùng.`
+    }
   }
-  if (!he) return { loi: `Không tự xác định được hệ tọa độ${lyDo ? ` (${lyDo})` : ''}: chọn đúng hệ (VN-2000 KTT 106°15' hoặc 106°00', Web Mercator, WGS84) rồi nạp lại. Tọa độ trong tệp hiểu theo thứ tự (Đông, Bắc) như chuẩn GeoJSON/KML/DXF.`, ngoaiTinh: 0 }
-  let ngoaiTinh = 0
-  const features = preview.map((f, i) => {
-    const geometry = chuyenHinhHoc(f.geometry, he)
-    const c = toaDoDau(geometry)
-    if (c && !trongKhungTinh(c)) ngoaiTinh += 1
-    return { type: 'Feature' as const, properties: { _idx: i, _label: f.label || `#${i + 1}`, _layer: f.layer || '', ...f.properties }, geometry }
-  })
-  return { fc: { type: 'FeatureCollection', features }, he, ngoaiTinh }
+  if (!he) return { loi: `Không tự xác định được hệ tọa độ${lyDo ? ` (${lyDo})` : ''}: chọn đúng hệ (VN-2000 KTT 106°00' hoặc 106°15', Web Mercator, WGS84) rồi nạp lại. Tọa độ trong tệp hiểu theo thứ tự (Đông, Bắc) như chuẩn GeoJSON/KML/DXF.`, ngoaiTinh: 0, tongDinh: 0 }
+  const features = preview.map((f, i) => ({ type: 'Feature' as const, properties: { _idx: i, _label: f.label || `#${i + 1}`, _layer: f.layer || '', ...f.properties }, geometry: chuyenHinhHoc(f.geometry, he) }))
+  const { tong, ngoai } = demDinhNgoaiTinh(features.map((f) => f.geometry))
+  return { fc: { type: 'FeatureCollection', features }, he, ngoaiTinh: ngoai, tongDinh: tong, ghiChu }
 }
 
 /** Diện tích đa giác (vòng ngoài trừ các lỗ), m². */
@@ -220,12 +221,13 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const soHoaPromise = useRef<Promise<void> | null>(null)
   const [hoveredCommune, setHoveredCommune] = useState<any>(null)
   const [clickedCoord, setClickedCoord] = useState<{ lat: number; lng: number } | null>(null)
-  // Hiện X/Y theo CẢ HAI KTT (106°15' Quảng Trị cũ, 106°00' Quảng Bình cũ); dấu ▶ = KTT áp dụng theo tỉnh cũ của xã tại điểm.
+  // Hiện X/Y theo CẢ HAI KTT của tỉnh (bản đồ địa chính dùng 106°00' và 106°15' — TT 23/2025; bản đồ hành chính 106°00' —
+  // TT 24/2025). ★ = KTT bản đồ địa chính lập trước 01/7/2025 của khu vực (giữ nguyên theo k3 Điều 27 TT 26/2024).
   const moTaVn2000 = (cm: MucRanhGioi[] | null, lng: number, lat: number) => {
     if (!cm) return 'Đang nạp ranh giới…'
     const r = vn2000CaHaiKtt(cm, lng, lat)
     const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
-    const dong = r.ds.map((d) => `${d.ktt === r.apDung ? '▶' : '  '} KTT ${nhanKtt(d.ktt)}: X ${so(d.x)} · Y ${so(d.y)}`)
+    const dong = r.ds.map((d) => `${d.ktt === r.kttDiaChinhCu ? '★' : '  '} KTT ${nhanKtt(d.ktt)}: X ${so(d.x)} · Y ${so(d.y)}`)
     return [r.tinhCu ? `${r.xa} — ${r.tinhCu}` : lyDoKhongDoi(lng, lat), ...dong].join('\n')
   }
   // Toạ độ con trỏ ghi thẳng vào DOM (ref) — tránh re-render toàn component 60 lần/giây khi di chuột
@@ -1522,7 +1524,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       const gj = adminBoundariesData.current
       if (huy || !gj || map.current !== m) return
       if (!m.getSource('tinh-cu')) {
-        const laQb: maplibregl.ExpressionSpecification = ['<', ['to-number', ['get', 'code']], NGUONG_MA_QUANG_TRI_CU]
+        const laQb: maplibregl.ExpressionSpecification = ['in', ['to-string', ['get', 'code']], ['literal', [...MA_XA_QUANG_BINH_CU]]]
         m.addSource('tinh-cu', { type: 'geojson', data: gj })
         m.addLayer({ id: 'tinh-cu-fill', type: 'fill', source: 'tinh-cu', paint: { 'fill-color': ['case', laQb, TINH_CU[0].mau, TINH_CU[1].mau], 'fill-opacity': 0.14 } })
         m.addLayer({ id: 'tinh-cu-line', type: 'line', source: 'tinh-cu', paint: { 'line-color': ['case', laQb, TINH_CU[0].mau, TINH_CU[1].mau], 'line-width': 0.6, 'line-opacity': 0.5 } })
@@ -1530,12 +1532,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
         const tam = TINH_CU.map((t) => {
           type XaGj = { properties?: { code?: string; centroid?: [number, number] } }
           const tamXa = ((gj.features || []) as XaGj[])
-            .filter((f) => (Number(f.properties?.code) < NGUONG_MA_QUANG_TRI_CU) === (t.ktt === 106))
+            .filter((f) => t.ma.includes(String(f.properties?.code ?? '')))
             .map((f) => f.properties?.centroid)
             .filter((x): x is [number, number] => Array.isArray(x))
           const n = tamXa.length || 1
           const c = tamXa.reduce((a, [x, y]) => [a[0] + x / n, a[1] + y / n], [0, 0])
-          return { type: 'Feature' as const, properties: { nhan: `${t.ten}\nKTT VN-2000 ${nhanKtt(t.ktt)}` }, geometry: { type: 'Point' as const, coordinates: c } }
+          return { type: 'Feature' as const, properties: { nhan: `${t.ten}\nĐịa chính trước 01/7/2025: ${nhanKtt(t.ktt)}` }, geometry: { type: 'Point' as const, coordinates: c } }
         })
         m.addSource('tinh-cu-nhan', { type: 'geojson', data: { type: 'FeatureCollection', features: tam } })
         m.addLayer({ id: 'tinh-cu-label', type: 'symbol', source: 'tinh-cu-nhan', layout: { 'text-field': ['get', 'nhan'], 'text-size': 14, 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'] }, paint: { 'text-color': '#1e293b', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } })
@@ -1815,9 +1817,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
       const tong = Number(data.totalFeatures) || 0
       if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
-      const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
+      const kq = phanHoiSangFc(data, importCrs, await napChiMuc(), true)
       if (!kq.fc || !kq.he) { alert(kq.loi); return }
-      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
+      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh}/${kq.tongDinh} đỉnh sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
       setCustomRailFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
     } catch (err) {
       console.error(err)
@@ -1836,9 +1838,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
       const tong = Number(data.totalFeatures) || 0
       if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
-      const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
+      const kq = phanHoiSangFc(data, importCrs, await napChiMuc(), true)
       if (!kq.fc || !kq.he) { alert(kq.loi); return }
-      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
+      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh}/${kq.tongDinh} đỉnh sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
       setCustomResettlementFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
       setResettlementStatusText(`Đã nạp ${data.totalFeatures} đối tượng khu TĐC`)
     } catch (err) {
@@ -1975,9 +1977,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       // Chuyển đổi hệ tọa độ bản vẽ gốc (không tự đoán hệ dạng mét — Codex rà việc Gemini #1)
       const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
       if (!kq.fc || !kq.he) { setImportError(kq.loi ?? 'Không xác định được hệ tọa độ'); return }
-      setDetectedCrsInfo(`Hệ tọa độ áp dụng: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label ?? kq.he}${importCrs === HE_TU_DONG ? ' (tự xác định)' : ''}`)
+      setDetectedCrsInfo(`Hệ tọa độ áp dụng: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label ?? kq.he}${kq.ghiChu ? ` — ${kq.ghiChu}` : ''}`)
       const convertedFeatures = kq.fc.features
-      if (kq.ngoaiTinh > 0) setImportError(`${kq.ngoaiTinh}/${convertedFeatures.length} đối tượng nằm ngoài địa bàn tỉnh sau chuyển đổi — kiểm tra lại hệ tọa độ đã chọn.`)
+      if (kq.ngoaiTinh > 0) setImportError(`${kq.ngoaiTinh}/${kq.tongDinh} đỉnh nằm ngoài địa bàn tỉnh sau chuyển đổi — kiểm tra lại hệ tọa độ đã chọn.`)
       const geojson = { type: 'FeatureCollection' as const, features: convertedFeatures }
       const srcId = `import-${Date.now()}`
 
@@ -2254,7 +2256,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             onClick={() => setShowTinhCu(!showTinhCu)}
             className={`flex items-center gap-2 px-3 py-2 rounded-xl shadow-lg border text-xs font-semibold transition-colors ${showTinhCu ? 'bg-indigo-800 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}`}
           >
-            🧭 Hai tỉnh cũ (KTT VN-2000)
+            🧭 Hai tỉnh cũ & KTT VN-2000
           </button>
 
           {/* (a) Cảnh báo số hóa — tô màu ranh theo mức độ đối soát GIS */}
@@ -2490,10 +2492,10 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
               {TINH_CU.map((t) => (
                 <div key={t.ten} className="flex items-center gap-1.5 text-xs text-slate-600 mb-0.5">
                   <span className="w-3 h-3 rounded-sm shrink-0 border border-slate-200" style={{ background: t.mau, opacity: 0.6 }} />
-                  {t.ten} — KTT {nhanKtt(t.ktt)}
+                  {t.ten} — địa chính trước 01/7/2025: {nhanKtt(t.ktt)}
                 </div>
               ))}
-              <p className="text-[10px] text-slate-400 mt-1 max-w-[200px]">KTT theo TT 973/2001; áp dụng theo tỉnh cũ của xã là quy ước tạm, chờ Sở xác nhận.</p>
+              <p className="text-[10px] text-slate-500 mt-1 max-w-[230px]">{"Tỉnh Quảng Trị: bản đồ hành chính 106°00' (TT 24/2025); bản đồ địa chính 106°00' và 106°15' (TT 23/2025), bản đồ lập trước sáp nhập giữ nguyên KTT."}</p>
             </div>
           )}
 
@@ -2673,7 +2675,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                 <span className="font-mono text-slate-800 font-semibold text-right text-[10px] whitespace-pre-line">{clickedVn || '…'}</span>
               </div>
             )}
-            <p className="text-[9px] text-slate-400 italic">VN-2000 múi 3°, k0 = 0,9999 (TT 973/2001); tham số QĐ 05/2007/QĐ-BTNMT theo chiều EPSG:6960. KTT theo tỉnh cũ của xã là QUY ƯỚC TẠM chờ Sở xác nhận; đối chiếu điểm khống chế trước khi dùng cho hồ sơ. X hướng Bắc, Y hướng Đông. ▶ = KTT áp dụng tại điểm.</p>
+            <p className="text-[9px] text-slate-400 italic">{"VN-2000 múi 3°, k0 = 0,9999; X hướng Bắc, Y hướng Đông. Bản đồ hành chính tỉnh: KTT 106°00' (TT 24/2025/TT-BNNMT); bản đồ địa chính: 106°00' và 106°15' (TT 23/2025/TT-BNNMT). ★ = KTT bản đồ địa chính lập trước 01/7/2025 của khu vực (giữ nguyên). Đổi bằng 7 tham số QĐ 05/2007/QĐ-BTNMT, quy ước Coordinate Frame theo EPSG:6960 (EPSG công bố độ chính xác phép biến đổi 1 m) — đối chiếu điểm khống chế trước khi dùng cho hồ sơ."}</p>
           </div>
         </div>
 

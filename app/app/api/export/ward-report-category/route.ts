@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
-import { boDoiVn2000, GHI_CHU_VN2000 } from '@/lib/gis/ranh-gioi-server'
+import { boDoiVn2000, GHI_CHU_VN2000, cotVn2000 } from '@/lib/gis/ranh-gioi-server'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getWardReportPerms } from '@/lib/ward-report-perms'
@@ -77,9 +77,9 @@ export async function GET(req: NextRequest) {
     const allCols = ['STT', ...colHeaders]
     if (coordKind === 'startEnd') {
       allCols.push('Tọa độ đầu (Lat)', 'Tọa độ đầu (Lng)', 'Tọa độ cuối (Lat)', 'Tọa độ cuối (Lng)',
-        'Điểm đầu VN-2000 X (Bắc)', 'Điểm đầu VN-2000 Y (Đông)', 'KTT điểm đầu', 'Điểm cuối VN-2000 X (Bắc)', 'Điểm cuối VN-2000 Y (Đông)', 'KTT điểm cuối')
+        ...cotVn2000('Điểm đầu: '), ...cotVn2000('Điểm cuối: '))
     } else if (coordKind === 'center') {
-      allCols.push('Tọa độ (Lat)', 'Tọa độ (Lng)', 'VN-2000 X (Bắc, m)', 'VN-2000 Y (Đông, m)', 'KTT VN-2000 (quy ước tạm)')
+      allCols.push('Tọa độ (Lat)', 'Tọa độ (Lng)', ...cotVn2000())
     }
 
     const hRow = ws.addRow(allCols)
@@ -108,9 +108,7 @@ export async function GET(req: NextRequest) {
           entry.toaDoCuoiLat ?? '',
           entry.toaDoCuoiLng ?? ''
         )
-        const [dx, dy, kd] = doiVn(entry.toaDoDauLat, entry.toaDoDauLng)
-        const [cx, cy, kc] = doiVn(entry.toaDoCuoiLat, entry.toaDoCuoiLng)
-        rowData.push(dx, dy, kd, cx, cy, kc) // KTT riêng từng đầu tuyến (Codex phản biện VN-2000 #2)
+        rowData.push(...doiVn(entry.toaDoDauLat, entry.toaDoDauLng), ...doiVn(entry.toaDoCuoiLat, entry.toaDoCuoiLng)) // riêng từng đầu tuyến
       } else if (coordKind === 'center') {
         rowData.push(entry.toaDoLat ?? '', entry.toaDoLng ?? '', ...doiVn(entry.toaDoLat, entry.toaDoLng))
       }
