@@ -3,9 +3,11 @@
 //   - Bản cũ chỉ chiếu ngược TM trên ellipsoid WGS84, KHÔNG chuyển datum VN-2000 → WGS84 → lệch khoảng 225 m.
 //   - Tỉnh Quảng Trị mới gồm địa bàn Quảng Bình cũ: VN-2000 KTT 106°00' (Quảng Bình) và 106°15' (Quảng Trị cũ);
 //     dùng nhầm KTT lệch khoảng 26 km → phải chọn đúng, KHÔNG tự đoán hệ tọa độ dạng mét.
-// Tham số datum: EPSG:6960 "VN-2000 to WGS 84 (2)", phương pháp Coordinate Frame rotation, chiều VN-2000 → WGS84
-// (tx,ty,tz m; rx,ry,rz giây; ds ppm). EPSG ghi phạm vi "academic research, not officially adopted" → kết quả
-// cần đối chiếu điểm khống chế trước khi dùng cho hồ sơ pháp lý.
+// Tham số datum: 7 tham số của QĐ 05/2007/QĐ-BTNMT (ΔX0 -191,90441429; ΔY0 -39,30318279; ΔZ0 -111,45032835 m; góc xoay
+// X -0,00928836", Y 0,01975479", Z -0,00427372"; k = 1,000000252906278) — QĐ KHÔNG ghi chiều và công thức; chiều
+// VN-2000 → WGS84, quy ước Coordinate Frame lấy theo EPSG:6960 (cùng bộ số). Múi 3°, k0 = 0,9999 và kinh tuyến trục
+// từng tỉnh: TT 973/2001/TT-TCĐC Phụ lục mục II.1.c Bảng 4 (Quảng Bình 106°00', Quảng Trị 106°15'). TT 973 không quy định
+// cho tỉnh hợp nhất → hệ thống chọn KTT theo địa bàn tỉnh CŨ của xã (quyết định 24/11/2026, chờ Sở xác nhận).
 
 export type HeToaDo = 'EPSG:4326' | 'EPSG:3857' | 'VN2000_QUANGTRI_TM3' | 'VN2000_QUANGBINH_TM3'
 
@@ -129,4 +131,156 @@ export function toaDoDau(g: unknown): [number, number] | null {
   let c: unknown = any.coordinates
   while (Array.isArray(c) && Array.isArray(c[0])) c = c[0]
   return Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number' ? [c[0], c[1]] : null
+}
+
+// ─────────── Chiều ngược: WGS84 → VN-2000 (hiển thị, xuất dữ liệu) ───────────
+
+/** Chiếu thuận Transverse Mercator (Snyder) → [Đông (E), Bắc (N)] mét. */
+export function thuanTm(lat: number, lon: number, kttDo: number, k0 = 0.9999, x0 = 500000): [number, number] {
+  const ep2 = E2 / (1 - E2)
+  const dl = lon - toRad(kttDo)
+  const n = A / Math.sqrt(1 - E2 * Math.sin(lat) ** 2)
+  const t = Math.tan(lat) ** 2
+  const c = ep2 * Math.cos(lat) ** 2
+  const a = dl * Math.cos(lat)
+  const m = A * ((1 - E2 / 4 - 3 * E2 ** 2 / 64 - 5 * E2 ** 3 / 256) * lat - (3 * E2 / 8 + 3 * E2 ** 2 / 32 + 45 * E2 ** 3 / 1024) * Math.sin(2 * lat)
+    + (15 * E2 ** 2 / 256 + 45 * E2 ** 3 / 1024) * Math.sin(4 * lat) - (35 * E2 ** 3 / 3072) * Math.sin(6 * lat))
+  const e = x0 + k0 * n * (a + (1 - t + c) * a ** 3 / 6 + (5 - 18 * t + t * t + 72 * c - 58 * ep2) * a ** 5 / 120)
+  const no = k0 * (m + n * Math.tan(lat) * (a * a / 2 + (5 - t + 9 * c + 4 * c * c) * a ** 4 / 24 + (61 - 58 * t + t * t + 600 * c - 330 * ep2) * a ** 6 / 720))
+  return [e, no]
+}
+
+/** Datum WGS84 → VN-2000 (2D, độ cao lấy 0): nghịch đảo phép `datumVn2000SangWgs84` ở trên bằng lặp (sai số < 1 mm). */
+export function datumWgs84SangVn2000(lat: number, lon: number): [number, number] {
+  let [la, lo] = [lat, lon]
+  for (let i = 0; i < 4; i++) {
+    const [la2, lo2] = datumVn2000SangWgs84(la, lo)
+    la -= la2 - lat
+    lo -= lo2 - lon
+  }
+  return [la, lo]
+}
+
+/** Tọa độ VN-2000 theo quy ước trắc địa Việt Nam: X = hướng Bắc, Y = hướng Đông (đã cộng 500 km). */
+export type ToaDoVn2000 = { x: number; y: number; ktt: number }
+
+export function wgs84SangVn2000(lng: number, lat: number, kttDo: number): ToaDoVn2000 {
+  const [la, lo] = datumWgs84SangVn2000(toRad(lat), toRad(lng))
+  const [e, n] = thuanTm(la, lo, kttDo)
+  return { x: n, y: e, ktt: kttDo }
+}
+
+export const nhanKtt = (ktt: number) => (ktt === 106 ? "106°00'" : ktt === 106.25 ? "106°15'" : `${ktt}°`)
+
+/**
+ * KTT theo địa bàn tỉnh CŨ của xã/phường. Mã xã của Thống kê: Quảng Bình cũ ≤ 19318 (Kim Ngân, gốc huyện Lệ Thủy),
+ * Quảng Trị cũ từ 19333 (Phường Đông Hà) đến 19742 (Đặc khu Cồn Cỏ) — đối chiếu 78 mã ngày 24/11/2026.
+ */
+export function kttTheoMaXa(ma: string | number | null | undefined): number | null {
+  const n = Number(ma)
+  if (!Number.isFinite(n) || n < 18000 || n > 20000) return null
+  return n < 19330 ? 106 : 106.25
+}
+
+// ─────────── Tra xã theo vị trí (dùng chung trình duyệt + máy chủ) ───────────
+
+type Vong = [number, number][]
+export type MucRanhGioi = { ma: string; ten: string; bbox: [number, number, number, number]; daGiac: Vong[][] }
+
+const trongVong = (lng: number, lat: number, v: Vong) => {
+  let o = false
+  for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
+    const [xi, yi] = v[i], [xj, yj] = v[j]
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi || Number.EPSILON) + xi) o = !o
+  }
+  return o
+}
+
+/** Lập chỉ mục từ admin-boundaries.geojson (properties.code, fullName; Polygon/MultiPolygon). */
+export function lapChiMucRanhGioi(fc: { features?: { properties?: Record<string, unknown>; geometry?: { type: string; coordinates: unknown } }[] }): MucRanhGioi[] {
+  const out: MucRanhGioi[] = []
+  for (const f of fc.features || []) {
+    const g = f.geometry
+    if (!g) continue
+    const daGiac = (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) as Vong[][]
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    for (const p of daGiac) for (const [x, y] of p[0] || []) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y) }
+    out.push({ ma: String(f.properties?.code ?? ''), ten: String(f.properties?.fullName ?? f.properties?.name ?? ''), bbox: [minX, minY, maxX, maxY], daGiac })
+  }
+  return out
+}
+
+export function timXa(chiMuc: MucRanhGioi[], lng: number, lat: number): MucRanhGioi | null {
+  for (const m of chiMuc) {
+    if (lng < m.bbox[0] || lng > m.bbox[2] || lat < m.bbox[1] || lat > m.bbox[3]) continue
+    for (const p of m.daGiac) {
+      if (p[0] && trongVong(lng, lat, p[0]) && !p.slice(1).some((lo) => trongVong(lng, lat, lo))) return m
+    }
+  }
+  return null
+}
+
+/** WGS84 → VN-2000 với KTT theo xã tại điểm đó; không tìm được xã → null (xem `lyDoKhongDoi`). */
+export function vn2000TaiViTri(chiMuc: MucRanhGioi[], lng: number, lat: number): (ToaDoVn2000 & { xa: string }) | null {
+  const xa = timXa(chiMuc, lng, lat)
+  const ktt = kttTheoMaXa(xa?.ma)
+  if (!xa || ktt == null) return null
+  return { ...wgs84SangVn2000(lng, lat, ktt), xa: xa.ten }
+}
+
+/** Vì sao không đổi được: ngoài khung tỉnh, hay trong khung nhưng không rơi vào xã nào (biển, đảo, sát ranh giới). */
+export const lyDoKhongDoi = (lng: number, lat: number) =>
+  trongKhungTinh([lng, lat]) ? 'Không xác định được xã (biển, đảo hoặc sát ranh giới) — chọn KTT thủ công' : 'Ngoài địa bàn tỉnh'
+
+/** Lấy tối đa `toiDa` đỉnh rải đều trên toàn bộ các hình học (bỏ qua gốc 0,0 thường gặp trong DXF). */
+export function layMauToaDo(hinhHoc: unknown[], toiDa = 60): [number, number][] {
+  const tatCa: [number, number][] = []
+  const duyet = (c: unknown) => {
+    if (!Array.isArray(c)) return
+    if (typeof c[0] === 'number' && typeof c[1] === 'number') { if (c[0] !== 0 || c[1] !== 0) tatCa.push([c[0], c[1]]); return }
+    for (const x of c) duyet(x)
+  }
+  for (const g of hinhHoc) {
+    const any = g as { type?: string; coordinates?: unknown; geometries?: unknown[] } | null
+    if (!any) continue
+    if (any.type === 'GeometryCollection') { for (const x of any.geometries || []) duyet((x as { coordinates?: unknown }).coordinates) }
+    else duyet(any.coordinates)
+  }
+  if (tatCa.length <= toiDa) return tatCa
+  const buoc = tatCa.length / toiDa
+  return Array.from({ length: toiDa }, (_, i) => tatCa[Math.floor(i * buoc)])
+}
+
+/**
+ * Xác định hệ tọa độ từ NHIỀU điểm (Codex phản biện VN-2000 #1, #5): tất cả là số độ → WGS84; tất cả là mét → thử
+ * hai KTT, nhận KTT mà MỌI điểm đều rơi vào xã thuộc tỉnh cũ dùng KTT đó. Lẫn lộn / không KTT nào khớp hết → null.
+ * Đây là GỢI Ý tự động — người dùng nên xác nhận khi bản vẽ không khai báo hệ tọa độ.
+ */
+export function xacDinhHeTuMau(chiMuc: MucRanhGioi[] | null, mau: [number, number][], khaiBao?: string | null): { he: HeToaDo | null; lyDo?: string } {
+  if (!mau.length) return { he: null, lyDo: 'Không có tọa độ' }
+  const laDo = (c: [number, number]) => Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90
+  const soDo = mau.filter(laDo).length
+  if (soDo === mau.length) return { he: nhanDangHeToaDo(mau[0], khaiBao) ?? 'EPSG:4326' }
+  if (soDo > 0) return { he: null, lyDo: 'Bản vẽ lẫn tọa độ dạng độ và dạng mét' }
+  const kb = nhanDangHeToaDo(null, khaiBao)
+  if (kb === 'EPSG:3857') return { he: kb }
+  if (!chiMuc) return { he: null, lyDo: 'Chưa nạp được ranh giới xã để tự chọn KTT' }
+  const hop = (['VN2000_QUANGTRI_TM3', 'VN2000_QUANGBINH_TM3'] as const).filter((he) => {
+    const ktt = HE_TOA_DO_NHAP.find((h) => h.value === he)?.ktt
+    return mau.every(([x, y]) => { const [lng, lat] = sangWgs84(x, y, he); return kttTheoMaXa(timXa(chiMuc, lng, lat)?.ma) === ktt })
+  })
+  if (hop.length === 1) return { he: hop[0] }
+  return { he: null, lyDo: hop.length ? 'Cả hai KTT đều khớp' : 'Các điểm không cùng nằm trong địa bàn của một KTT (bản vẽ trải hai tỉnh cũ, hoặc không phải VN-2000)' }
+}
+
+/**
+ * Nhập bản vẽ VN-2000 chưa rõ KTT: thử cả hai KTT, nhận KTT nào cho điểm rơi vào xã thuộc đúng tỉnh cũ dùng KTT đó.
+ * Đúng một KTT phù hợp → trả hệ tương ứng; không hoặc cả hai → null (người dùng phải chọn).
+ */
+export function chonHeVn2000TheoViTri(chiMuc: MucRanhGioi[], x: number, y: number): HeToaDo | null {
+  const hop = (['VN2000_QUANGTRI_TM3', 'VN2000_QUANGBINH_TM3'] as const).filter((he) => {
+    const [lng, lat] = sangWgs84(x, y, he)
+    return kttTheoMaXa(timXa(chiMuc, lng, lat)?.ma) === HE_TOA_DO_NHAP.find((h) => h.value === he)?.ktt
+  })
+  return hop.length === 1 ? hop[0] : null
 }

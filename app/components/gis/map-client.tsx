@@ -5,7 +5,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DOMAIN_LABEL } from '@/lib/constants/tai-san'
 import { ASSET_TYPE_SPECS } from '@/lib/tech-specs/config'
-import { HE_TOA_DO_NHAP, chuyenHinhHoc, nhanDangHeToaDo, toaDoDau, trongKhungTinh, type HeToaDo } from '@/lib/gis/he-toa-do'
+import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, trongKhungTinh, lapChiMucRanhGioi, vn2000TaiViTri, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
 
 const DOMAIN_COLORS: Record<string, string> = {
   GIAO_THONG:  '#3b82f6',
@@ -97,17 +97,26 @@ function renderTechSpecs(typeCode: string, specs: Record<string, unknown>): stri
 // ── CRS & SPATIAL HELPERS FOR GIS IMPORT & RAIL IMPACT ANALYSIS ──
 // Chuyển hệ tọa độ: dùng lib/gis/he-toa-do.ts (có chuyển datum VN-2000 → WGS84, hai KTT 106°00' / 106°15').
 
+const HE_TU_DONG = 'VN2000_TU_DONG'
+
 type TepPhanTich = { ten: string; fc: { type: 'FeatureCollection'; features: any[] }; he: HeToaDo; tong: number }
 
 /**
  * Phản hồi /api/import-gis ({ preview, totalFeatures, crs }) → FeatureCollection WGS84 (Codex rà việc Gemini #1, #4, #7).
  * Trả lỗi khi chưa xác định được hệ tọa độ (tọa độ mét phải do người dùng chọn) hoặc khi kết quả rơi ngoài tỉnh.
  */
-function phanHoiSangFc(data: any, heChon: string): { fc?: TepPhanTich['fc']; he?: HeToaDo; loi?: string; ngoaiTinh: number } {
+function phanHoiSangFc(data: any, heChon: string, chiMuc: MucRanhGioi[] | null): { fc?: TepPhanTich['fc']; he?: HeToaDo; loi?: string; ngoaiTinh: number } {
   const preview: any[] = Array.isArray(data?.preview) ? data.preview : []
-  const dau = preview.map((f) => toaDoDau(f.geometry)).find(Boolean) ?? null
-  const he = heChon === 'auto' ? nhanDangHeToaDo(dau, data?.crs) : (heChon as HeToaDo)
-  if (!he) return { loi: 'Tọa độ trong file dạng mét, không khai báo hệ tọa độ: chọn đúng hệ (VN-2000 KTT 106°15\' hoặc 106°00\', Web Mercator) rồi nạp lại.', ngoaiTinh: 0 }
+  // Mặc định VN-2000 (người dùng chốt 24/11/2026). Xác định từ NHIỀU điểm rải đều (Codex phản biện VN-2000 #1, #5):
+  // toàn số độ → WGS84; toàn mét → VN-2000 với KTT mà mọi điểm đều thuộc tỉnh cũ dùng KTT đó; lẫn lộn → bắt chọn tay.
+  let he: HeToaDo | null = heChon === HE_TU_DONG ? null : (heChon as HeToaDo)
+  let lyDo = ''
+  if (heChon === HE_TU_DONG) {
+    const kq = xacDinhHeTuMau(chiMuc, layMauToaDo(preview.map((f) => f.geometry)), data?.crs)
+    he = kq.he
+    lyDo = kq.lyDo ?? ''
+  }
+  if (!he) return { loi: `Không tự xác định được hệ tọa độ${lyDo ? ` (${lyDo})` : ''}: chọn đúng hệ (VN-2000 KTT 106°15' hoặc 106°00', Web Mercator, WGS84) rồi nạp lại. Tọa độ trong tệp hiểu theo thứ tự (Đông, Bắc) như chuẩn GeoJSON/KML/DXF.`, ngoaiTinh: 0 }
   let ngoaiTinh = 0
   const features = preview.map((f, i) => {
     const geometry = chuyenHinhHoc(f.geometry, he)
@@ -209,10 +218,21 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const soHoaPromise = useRef<Promise<void> | null>(null)
   const [hoveredCommune, setHoveredCommune] = useState<any>(null)
   const [clickedCoord, setClickedCoord] = useState<{ lat: number; lng: number } | null>(null)
+  const moTaVn2000 = (cm: MucRanhGioi[] | null, lng: number, lat: number) => {
+    if (!cm) return 'Đang nạp ranh giới…'
+    const v = vn2000TaiViTri(cm, lng, lat)
+    return v ? `X ${v.x.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} · Y ${v.y.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} (KTT ${nhanKtt(v.ktt)})` : lyDoKhongDoi(lng, lat)
+  }
   // Toạ độ con trỏ ghi thẳng vào DOM (ref) — tránh re-render toàn component 60 lần/giây khi di chuột
   const cursorCoordRef = useRef<HTMLSpanElement>(null)
   const hoverCodeRef = useRef<string>('')
-  const [importCrs, setImportCrs] = useState<string>('auto')
+  const [importCrs, setImportCrs] = useState<string>(HE_TU_DONG)
+  // Chỉ mục ranh giới xã để đổi tọa độ sang VN-2000 (KTT theo tỉnh cũ) — nạp khi cần
+  const chiMucRef = useRef<MucRanhGioi[] | null>(null)
+  const chiMucPromise = useRef<Promise<MucRanhGioi[] | null> | null>(null)
+  const cursorVnRef = useRef<HTMLSpanElement>(null)
+  const [clickedVn, setClickedVn] = useState<string>('')
+  const clickSeqRef = useRef(0)
   const [customProj4, setCustomProj4] = useState<string>('')
   const [detectedCrsInfo, setDetectedCrsInfo] = useState<string>('')
   const [showRailImpact, setShowRailImpact] = useState(false)
@@ -1147,6 +1167,27 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     }
   }
 
+  const napChiMuc = useCallback(async (): Promise<MucRanhGioi[] | null> => {
+    if (chiMucRef.current) return chiMucRef.current
+    if (!chiMucPromise.current) {
+      chiMucPromise.current = (async () => {
+        try {
+          const gj = adminBoundariesData.current ?? await (await fetch('/data/admin-boundaries.geojson')).json()
+          adminBoundariesData.current = gj
+          chiMucRef.current = lapChiMucRanhGioi(gj)
+          return chiMucRef.current
+        } catch (err) {
+          console.error('Không nạp được ranh giới xã để đổi VN-2000', err)
+          chiMucPromise.current = null
+          return null
+        }
+      })()
+    }
+    return chiMucPromise.current
+  }, [])
+  const napChiMucRef = useRef(napChiMuc)
+  useEffect(() => { napChiMucRef.current = napChiMuc }, [napChiMuc])
+
   const toggleStreets = useCallback(() => {
     setShowStreets((prev) => !prev)
   }, [])
@@ -1183,9 +1224,17 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (cursorCoordRef.current) {
         cursorCoordRef.current.textContent = `${e.lngLat.lat.toFixed(5)}°B, ${e.lngLat.lng.toFixed(5)}°Đ`
       }
+      if (cursorVnRef.current) {
+        if (!chiMucRef.current) void napChiMucRef.current()
+        cursorVnRef.current.textContent = moTaVn2000(chiMucRef.current, e.lngLat.lng, e.lngLat.lat)
+      }
     })
     m.on('click', (e) => {
       setClickedCoord({ lat: e.lngLat.lat, lng: e.lngLat.lng })
+      const { lng, lat } = e.lngLat
+      const lan = ++clickSeqRef.current
+      setClickedVn('') // không để VN-2000 của lần nhấp trước đi kèm tọa độ mới (Codex phản biện VN-2000 #7)
+      void napChiMucRef.current().then((cm) => { if (lan === clickSeqRef.current) setClickedVn(moTaVn2000(cm, lng, lat)) })
     })
     m.on('zoom', () => {
       setIsZoomedOut(m.getZoom() < 10)
@@ -1723,7 +1772,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
       const tong = Number(data.totalFeatures) || 0
       if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
-      const kq = phanHoiSangFc(data, importCrs)
+      const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
       if (!kq.fc || !kq.he) { alert(kq.loi); return }
       if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
       setCustomRailFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
@@ -1744,7 +1793,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
       const tong = Number(data.totalFeatures) || 0
       if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
-      const kq = phanHoiSangFc(data, importCrs)
+      const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
       if (!kq.fc || !kq.he) { alert(kq.loi); return }
       if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
       setCustomResettlementFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
@@ -1868,6 +1917,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     setImportLoading(true)
     setImportError('')
     setImportInfo('')
+    setDetectedCrsInfo('')
     clearImportLayers()
 
     const fd = new FormData()
@@ -1880,9 +1930,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (data.totalFeatures === 0) { setImportError('File không chứa đối tượng GIS nào'); return }
 
       // Chuyển đổi hệ tọa độ bản vẽ gốc (không tự đoán hệ dạng mét — Codex rà việc Gemini #1)
-      const kq = phanHoiSangFc(data, importCrs)
+      const kq = phanHoiSangFc(data, importCrs, await napChiMuc())
       if (!kq.fc || !kq.he) { setImportError(kq.loi ?? 'Không xác định được hệ tọa độ'); return }
-      setDetectedCrsInfo(`Hệ tọa độ áp dụng: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label ?? kq.he}${importCrs === 'auto' ? ' (tự nhận dạng)' : ''}`)
+      setDetectedCrsInfo(`Hệ tọa độ áp dụng: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label ?? kq.he}${importCrs === HE_TU_DONG ? ' (tự xác định)' : ''}`)
       const convertedFeatures = kq.fc.features
       if (kq.ngoaiTinh > 0) setImportError(`${kq.ngoaiTinh}/${convertedFeatures.length} đối tượng nằm ngoài địa bàn tỉnh sau chuyển đổi — kiểm tra lại hệ tọa độ đã chọn.`)
       const geojson = { type: 'FeatureCollection' as const, features: convertedFeatures }
@@ -2278,7 +2328,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                     onChange={e => setImportCrs(e.target.value)}
                     className="border rounded px-2 py-1 outline-none text-[11px] bg-slate-50"
                   >
-                    <option value="auto">Tự nhận dạng (chỉ nhận WGS84 dạng độ)</option>
+                    <option value={HE_TU_DONG}>Tự động: VN-2000 (gợi ý KTT theo vị trí) / WGS84 nếu tọa độ dạng độ</option>
                     {HE_TOA_DO_NHAP.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
                   </select>
                 </div>
@@ -2503,8 +2553,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
               <button
                 onClick={() => {
                   if (clickedCoord) {
-                    navigator.clipboard.writeText(`${clickedCoord.lat.toFixed(6)}, ${clickedCoord.lng.toFixed(6)}`)
-                    alert('Đã sao chép tọa độ: ' + clickedCoord.lat.toFixed(6) + ', ' + clickedCoord.lng.toFixed(6))
+                    const chuoiToaDo = `WGS84: ${clickedCoord.lat.toFixed(6)}, ${clickedCoord.lng.toFixed(6)}${clickedVn ? ` | VN-2000: ${clickedVn}` : ''}`
+                    navigator.clipboard.writeText(chuoiToaDo)
+                    alert('Đã sao chép tọa độ: ' + chuoiToaDo)
                   }
                 }}
                 className="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded font-bold transition-colors"
@@ -2517,6 +2568,10 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
             <div className="flex justify-between">
               <span className="text-slate-500">Tọa độ con trỏ:</span>
               <span ref={cursorCoordRef} className="font-mono text-slate-700">Di chuột trên bản đồ</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500 shrink-0">VN-2000:</span>
+              <span ref={cursorVnRef} className="font-mono text-slate-700 text-right text-[10px]">—</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Xã/phường hiện tại:</span>
@@ -2547,6 +2602,13 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
               <span className="text-slate-500">Tọa độ đã chọn:</span>
               <span className="font-mono text-slate-800 font-semibold">{clickedCoord ? `${clickedCoord.lat.toFixed(6)}, ${clickedCoord.lng.toFixed(6)}` : 'Bấm bản đồ để lấy'}</span>
             </div>
+            {clickedCoord && (
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 shrink-0">VN-2000 điểm chọn:</span>
+                <span className="font-mono text-slate-800 font-semibold text-right text-[10px]">{clickedVn || '…'}</span>
+              </div>
+            )}
+            <p className="text-[9px] text-slate-400 italic">VN-2000 múi 3°, k0 = 0,9999 (TT 973/2001); tham số QĐ 05/2007/QĐ-BTNMT theo chiều EPSG:6960. KTT theo tỉnh cũ của xã là QUY ƯỚC TẠM chờ Sở xác nhận; đối chiếu điểm khống chế trước khi dùng cho hồ sơ. X hướng Bắc, Y hướng Đông.</p>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
+import { boDoiVn2000, GHI_CHU_VN2000 } from '@/lib/gis/ranh-gioi-server'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
@@ -48,7 +49,8 @@ export async function GET(req: NextRequest) {
   const HDR = ['STT', 'Phường/Xã', 'Tên tuyến đường', 'Điểm đầu', 'Điểm cuối',
     'Dài (km)', 'Rộng HT (m)', 'Rộng QH (m)', 'Kết cấu mặt đường', 'Tình trạng', 'Năm BT gần nhất',
     'Tọa độ đầu (Lat)', 'Tọa độ đầu (Lng)', 'Tọa độ cuối (Lat)', 'Tọa độ cuối (Lng)',
-    'Năm duy tu', 'Kinh phí (tr.đ)', 'Ghi chú']
+    'Năm duy tu', 'Kinh phí (tr.đ)', 'Ghi chú',
+    'Điểm đầu VN-2000 X (Bắc)', 'Điểm đầu VN-2000 Y (Đông)', 'KTT điểm đầu', 'Điểm cuối VN-2000 X (Bắc)', 'Điểm cuối VN-2000 Y (Đông)', 'KTT điểm cuối']
   const hRow = ws.addRow(HDR)
   hRow.height = 30
   hRow.eachCell(cell => {
@@ -63,7 +65,10 @@ export async function GET(req: NextRequest) {
     { width: 10 }, { width: 12 }, { width: 12 }, { width: 20 }, { width: 13 },
     { width: 15 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 },
     { width: 12 }, { width: 12 }, { width: 28 },
+    { width: 14 }, { width: 14 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 10 },
   ]
+
+  const doiVn = await boDoiVn2000()
 
   let stt = 1
   for (const r of records) {
@@ -79,6 +84,11 @@ export async function GET(req: NextRequest) {
       safeNum(cf.toaDoCuoiLat), safeNum(cf.toaDoCuoiLng),
       safeNum(cf.namDuyTu), safeNum(cf.kinhPhiDuyTu),
       r.ghiChu ?? '',
+      ...((): unknown[] => {
+        const [dx, dy, kd] = doiVn(cf.toaDoDauLat, cf.toaDoDauLng)
+        const [cx, cy, kc] = doiVn(cf.toaDoCuoiLat, cf.toaDoCuoiLng)
+        return [dx, dy, kd, cx, cy, kc] // KTT riêng từng đầu tuyến (Codex phản biện VN-2000 #2)
+      })(),
     ])
     row.eachCell(cell => {
       cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } }
@@ -99,6 +109,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  ws.addRow([GHI_CHU_VN2000])
   ws.addRow([])
   const sig = ws.addRow([
     '', '', '', '', '', '', '', '', '',

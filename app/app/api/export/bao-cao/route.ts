@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
+import { boDoiVn2000, GHI_CHU_VN2000 } from '@/lib/gis/ranh-gioi-server'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
 import { DOMAIN_LABEL, CONDITION_LABEL, STATUS_LABEL } from '@/lib/constants/tai-san'
@@ -118,7 +119,10 @@ export async function GET(req: NextRequest) {
     'Lĩnh vực', 'Loại tài sản', 'Địa chỉ', 'Phường/Xã', 'Tuyến đường',
     'Vĩ độ', 'Kinh độ', 'Tình trạng', 'Trạng thái',
     'Ngày lắp đặt', 'Hạn bảo hành', 'Nhà SX', 'Model', 'Số seri', 'Ghi chú',
+    // VN-2000 (KTT theo tỉnh cũ của xã tại điểm; QĐ 05/2007/QĐ-BTNMT, TT 973/2001) — người dùng yêu cầu 24/11/2026
+    'VN-2000 X (Bắc, m)', 'VN-2000 Y (Đông, m)', 'KTT VN-2000 (quy ước tạm)',
   ]
+  const doiVn = await boDoiVn2000()
   const assetRows = assets.map((a, i) => [
     i + 1,
     a.nationalCode || '',
@@ -139,9 +143,10 @@ export async function GET(req: NextRequest) {
     a.model || '',
     a.serialNumber || '',
     a.notes || '',
+    ...doiVn(a.latitude, a.longitude),
   ])
-  const ws2 = XLSX.utils.aoa_to_sheet([assetHeader, ...assetRows])
-  ws2['!cols'] = [8, 25, 20, 35, 18, 22, 35, 22, 22, 14, 14, 16, 18, 16, 16, 20, 16, 18, 25].map(w => ({ wch: w }))
+  const ws2 = XLSX.utils.aoa_to_sheet([assetHeader, ...assetRows, [], [GHI_CHU_VN2000]])
+  ws2['!cols'] = [8, 25, 20, 35, 18, 22, 35, 22, 22, 14, 14, 16, 18, 16, 16, 20, 16, 18, 25, 16, 14, 10].map(w => ({ wch: w }))
   XLSX.utils.book_append_sheet(wb, ws2, 'TÀI SẢN')
 
   // ── Sheet 3: SỰ CỐ ──────────────────────────────────────────────────────────

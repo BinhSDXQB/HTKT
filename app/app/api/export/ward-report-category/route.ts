@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
+import { boDoiVn2000, GHI_CHU_VN2000 } from '@/lib/gis/ranh-gioi-server'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getWardReportPerms } from '@/lib/ward-report-perms'
@@ -75,9 +76,10 @@ export async function GET(req: NextRequest) {
     // Columns header
     const allCols = ['STT', ...colHeaders]
     if (coordKind === 'startEnd') {
-      allCols.push('Tọa độ đầu (Lat)', 'Tọa độ đầu (Lng)', 'Tọa độ cuối (Lat)', 'Tọa độ cuối (Lng)')
+      allCols.push('Tọa độ đầu (Lat)', 'Tọa độ đầu (Lng)', 'Tọa độ cuối (Lat)', 'Tọa độ cuối (Lng)',
+        'Điểm đầu VN-2000 X (Bắc)', 'Điểm đầu VN-2000 Y (Đông)', 'KTT điểm đầu', 'Điểm cuối VN-2000 X (Bắc)', 'Điểm cuối VN-2000 Y (Đông)', 'KTT điểm cuối')
     } else if (coordKind === 'center') {
-      allCols.push('Tọa độ (Lat)', 'Tọa độ (Lng)')
+      allCols.push('Tọa độ (Lat)', 'Tọa độ (Lng)', 'VN-2000 X (Bắc, m)', 'VN-2000 Y (Đông, m)', 'KTT VN-2000 (quy ước tạm)')
     }
 
     const hRow = ws.addRow(allCols)
@@ -90,6 +92,7 @@ export async function GET(req: NextRequest) {
     })
 
     // Data rows
+    const doiVn = await boDoiVn2000()
     let stt = 1
     for (const entry of entries) {
       const rowData: unknown[] = [stt++]
@@ -105,8 +108,11 @@ export async function GET(req: NextRequest) {
           entry.toaDoCuoiLat ?? '',
           entry.toaDoCuoiLng ?? ''
         )
+        const [dx, dy, kd] = doiVn(entry.toaDoDauLat, entry.toaDoDauLng)
+        const [cx, cy, kc] = doiVn(entry.toaDoCuoiLat, entry.toaDoCuoiLng)
+        rowData.push(dx, dy, kd, cx, cy, kc) // KTT riêng từng đầu tuyến (Codex phản biện VN-2000 #2)
       } else if (coordKind === 'center') {
-        rowData.push(entry.toaDoLat ?? '', entry.toaDoLng ?? '')
+        rowData.push(entry.toaDoLat ?? '', entry.toaDoLng ?? '', ...doiVn(entry.toaDoLat, entry.toaDoLng))
       }
 
       const row = ws.addRow(rowData)
@@ -116,6 +122,7 @@ export async function GET(req: NextRequest) {
       })
     }
 
+    if (coordKind) ws.addRow([GHI_CHU_VN2000])
     // Signature
     ws.addRow([])
     const sig = ws.addRow(['', '', '', '', '', '', '', '', '', '', '', '', `Xuất ngày: ${new Date().toLocaleDateString('vi-VN')}`])
