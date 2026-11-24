@@ -10,14 +10,14 @@ import { ND217 } from '@/lib/htkt/tham-quyen-tham-dinh'
 // trong kho VBPL (đọc 19/11/2026). Chỗ mẫu để "(...)" được thay bằng dữ liệu hồ sơ; thiếu dữ liệu thì in
 // "…………" để cán bộ điền tay. Thể thức (quốc hiệu, số, ký) theo NĐ 30/2020 qua builder chung.
 
-const PH = '…………'
-const CQ = 'Sở Xây dựng'
-const v = (d: DuLieuForm, k: string) => chuoi(d[k]) || PH
-const nhan = (ds: { value: string; label: string }[], val: string) => ds.find((x) => x.value === val)?.label ?? (val || PH)
-const ngayDate = (s: string) => { const d = parseNgay(s); return d ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : null }
-const dongNoiDung = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
-const soTien = (d: DuLieuForm, k: string) => { const n = soTu(d[k]); return n == null ? PH : `${n.toLocaleString('vi-VN')} đồng` }
-const NGHI_DINH = `Nghị định số ${ND217.so} ngày ${ND217.ngay} của Chính phủ`
+export const PH = '…………'
+export const CQ = 'Sở Xây dựng'
+export const v = (d: DuLieuForm, k: string) => chuoi(d[k]) || PH
+export const nhan = (ds: { value: string; label: string }[], val: string) => ds.find((x) => x.value === val)?.label ?? (val || PH)
+export const ngayDate = (s: string) => { const d = parseNgay(s); return d ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : null }
+export const dongNoiDung = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+export const soTien = (d: DuLieuForm, k: string) => { const n = soTu(d[k]); return n == null ? PH : `${n.toLocaleString('vi-VN')} đồng` }
+export const NGHI_DINH = `Nghị định số ${ND217.so} ngày ${ND217.ngay} của Chính phủ`
 
 function danhSachSo(dong: string[]): Paragraph[] {
   if (!dong.length) return [justify([run(`1. ${PH}`)], 60)]
@@ -28,7 +28,7 @@ function tieuDeToTrinh(d: DuLieuForm): string {
   return `Tờ trình số ${v(d, 'soToTrinh')} ngày ${hienNgay(chuoi(d.ngayToTrinh))}`
 }
 
-function chuKy(d: DuLieuForm, noiNhan: string[]): Paragraph[] {
+export function chuKy(d: DuLieuForm, noiNhan: string[]): Paragraph[] {
   return buildSigning(chuoi(d.chucDanhKy) || 'GIÁM ĐỐC', chuoi(d.nguoiKy) || undefined, noiNhan)
 }
 
@@ -65,15 +65,15 @@ function mau16(d: DuLieuForm): Paragraph[] {
 }
 
 // ── Mẫu số 03 — Thông báo kết quả thẩm định BCNCKT ──
-const KET_LUAN_CAU: Record<string, string> = {
+export const KET_LUAN_CAU: Record<string, string> = {
   du: 'đủ điều kiện',
   chua_du: 'chưa đủ điều kiện',
   du_sau_hoan_thien: 'chỉ đủ điều kiện sau khi hoàn thiện các nội dung yêu cầu',
 }
 
-function muc(tieuDe: string): Paragraph { return justify([run(tieuDe, { bold: true })], 60, 0) }
-function dong(nhanDong: string, giaTri: string): Paragraph { return justify([run(nhanDong), run(` ${giaTri}`)], 40) }
-function doanTuDo(s: string): Paragraph[] { const l = dongNoiDung(s); return (l.length ? l : [PH]).map((x) => justify([run(x)], 40)) }
+export function muc(tieuDe: string): Paragraph { return justify([run(tieuDe, { bold: true })], 60, 0) }
+export function dong(nhanDong: string, giaTri: string): Paragraph { return justify([run(nhanDong), run(` ${giaTri}`)], 40) }
+export function doanTuDo(s: string): Paragraph[] { const l = dongNoiDung(s); return (l.length ? l : [PH]).map((x) => justify([run(x)], 40)) }
 
 function danhMucHoSo(d: DuLieuForm): string[] {
   const ds: [string, string][] = [
@@ -273,7 +273,7 @@ function mau08(d: DuLieuForm): Paragraph[] {
   return out
 }
 
-const NGUON_VON_NHAN: Record<string, string> = {
+export const NGUON_VON_NHAN: Record<string, string> = {
   dau_tu_cong: 'Vốn đầu tư công', chi_thuong_xuyen: 'Vốn chi thường xuyên từ ngân sách nhà nước', nsnn_khac: 'Vốn ngân sách nhà nước khác', von_khac: 'Vốn khác', ppp: 'Thực hiện theo phương thức PPP',
 }
 

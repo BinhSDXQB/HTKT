@@ -39,15 +39,16 @@ const ND212 = '212/2026/NĐ-CP'
 // Phòng thẩm định BCNCKT theo chuyên ngành ở Sở (lib/phong/mau-bieu.ts: mauThamDinh)
 const P_THAM_DINH = ['phong-qlhd-xd', 'phong-clct', 'phong-htkt']
 const HO_SO_BCNCKT = '/dashboard/phong-qlhd-xd/ho-so-bcnckt'
+const HO_SO_BCKTKT = '/dashboard/phong-qlhd-xd/ho-so-bcktkt'
 
 export const DANH_MUC_MAU_GOC: MauGoc[] = [
   // ── NĐ 217/2026 — Phụ lục I ──
   { ma: 'nd217-pl1-01', vanBan: ND217, phuLuc: 'I', so: '01', ten: 'Tờ trình thẩm định Báo cáo nghiên cứu khả thi', benLap: 'to_chuc_ca_nhan', canCu: 'Điều 35 khoản 2', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCNCKT },
   { ma: 'nd217-pl1-02', vanBan: ND217, phuLuc: 'I', so: '02', ten: 'Báo cáo kết quả thẩm tra thiết kế xây dựng trong Báo cáo nghiên cứu khả thi', benLap: 'nha_thau', canCu: 'Điều 35 khoản 2 điểm h', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-03', vanBan: ND217, phuLuc: 'I', so: '03', ten: 'Thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi của cơ quan chuyên môn về xây dựng', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 38 khoản 6', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCNCKT },
-  { ma: 'nd217-pl1-04', vanBan: ND217, phuLuc: 'I', so: '04', ten: 'Văn bản đề nghị thẩm định Báo cáo kinh tế - kỹ thuật', benLap: 'to_chuc_ca_nhan', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
+  { ma: 'nd217-pl1-04', vanBan: ND217, phuLuc: 'I', so: '04', ten: 'Văn bản đề nghị thẩm định Báo cáo kinh tế - kỹ thuật', benLap: 'to_chuc_ca_nhan', canCu: 'Điều 31 khoản 4', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCKTKT },
   { ma: 'nd217-pl1-05', vanBan: ND217, phuLuc: 'I', so: '05', ten: 'Văn bản đề nghị thẩm định Báo cáo nghiên cứu khả thi', benLap: 'to_chuc_ca_nhan', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
-  { ma: 'nd217-pl1-06', vanBan: ND217, phuLuc: 'I', so: '06', ten: 'Thông báo kết quả thẩm định Báo cáo kinh tế - kỹ thuật của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định (tham khảo)', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
+  { ma: 'nd217-pl1-06', vanBan: ND217, phuLuc: 'I', so: '06', ten: 'Thông báo kết quả thẩm định Báo cáo kinh tế - kỹ thuật của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định (tham khảo)', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 31 khoản 3; Điều 26 khoản 3 Luật Xây dựng 2025', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCKTKT },
   { ma: 'nd217-pl1-07', vanBan: ND217, phuLuc: 'I', so: '07', ten: 'Thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định (tham khảo)', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Phụ lục I', phong: P_THAM_DINH, trangThai: 'chua' },
   { ma: 'nd217-pl1-08', vanBan: ND217, phuLuc: 'I', so: '08', ten: 'Thông báo kết quả thẩm định BCNCKT của cơ quan/đơn vị được người quyết định đầu tư giao thẩm định đồng thời là cơ quan chuyên môn về xây dựng', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 31 khoản 3, 4; chú thích 1 Mẫu số 08', phong: P_THAM_DINH, trangThai: 'form', duongDan: HO_SO_BCNCKT },
   { ma: 'nd217-pl1-09', vanBan: ND217, phuLuc: 'I', so: '09', ten: 'Quyết định phê duyệt dự án đối với dự án yêu cầu lập Báo cáo nghiên cứu khả thi', benLap: 'nguoi_quyet_dinh_dau_tu', canCu: 'Điều 39 khoản 1', phong: P_THAM_DINH, trangThai: 'chua' },
