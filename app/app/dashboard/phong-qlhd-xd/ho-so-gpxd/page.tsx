@@ -41,7 +41,7 @@ export default async function DanhSachHoSoGpxdPage() {
           <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0"><FileCheck2 className="w-6 h-6" /></div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">Hồ sơ cấp giấy phép xây dựng</h1>
-            <p className="text-sm text-slate-500">Công trình không theo tuyến / theo tuyến thuộc thẩm quyền Sở (Điều 53 khoản 3 NĐ 217/2026): cấp mới, sửa chữa, cải tạo, di dời — tiếp nhận theo Mẫu số 01, kiểm miễn phép, hồ sơ, điều kiện, thời hạn, xuất giấy phép Mẫu số 03 / 04 Phụ lục II.</p>
+            <p className="text-sm text-slate-500">Công trình không theo tuyến / theo tuyến thuộc thẩm quyền Sở (Điều 53 khoản 3 NĐ 217/2026): cấp mới, sửa chữa, cải tạo, di dời, có thời hạn — tiếp nhận theo Mẫu số 01, kiểm miễn phép, hồ sơ, điều kiện, thời hạn, xuất giấy phép Mẫu số 03 / 04 / 05 Phụ lục II.</p>
           </div>
         </div>
         <Link href={`${BASE}/moi`} className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700 flex items-center gap-1.5">

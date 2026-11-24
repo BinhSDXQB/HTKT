@@ -28,7 +28,8 @@ function ngayChu(iso: string): string {
   return d ? `ngày ${d.getUTCDate()} tháng ${d.getUTCMonth() + 1} năm ${d.getUTCFullYear()}` : 'ngày … tháng … năm …'
 }
 
-function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string | null, loai?: string): Paragraph[] {
+function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string | null, loai?: string, phuDe?: string): Paragraph[] {
+  const dongPhu = phuDe ?? (loai ? `(Sử dụng cho công trình: ${loai})` : '')
   const tab = (trai: TextRun, phai: TextRun, after = 0) => new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after }, children: [trai, phai] })
   return [
     tab(run('UBND TỈNH QUẢNG TRỊ', { size: 24 }), new TextRun({ text: '\tCỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', font: FONT, size: 24, bold: true })),
@@ -38,15 +39,15 @@ function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string | null, loai
     // Chưa có số hoặc ngày cấp → ghi rõ là dự thảo ngay trong tệp (Codex #4).
     ...((hauToSo && !chuoi(d.soGiayPhep)) || !chuoi(d.ngayKetQua) ? [center([run('DỰ THẢO', { bold: true, italics: true })], 120)] : []),
     center([run(tieuDe, { bold: true })], 60),
-    ...(hauToSo ? [center([run(`Số: ${chuoi(d.soGiayPhep) || '…'}/${hauToSo}`)], loai ? 60 : 240)] : []),
-    ...(loai ? [center([run(`(Sử dụng cho công trình: ${loai})`, { italics: true })], 240)] : []),
+    ...(hauToSo ? [center([run(`Số: ${chuoi(d.soGiayPhep) || '…'}/${hauToSo}`)], dongPhu ? 60 : 240)] : []),
+    ...(dongPhu ? [center([run(dongPhu, { italics: true })], 240)] : []),
   ]
 }
 
-function thietKe(d: DuLieuForm, coChuTriThamTra = true): Paragraph[] {
+function thietKe(d: DuLieuForm, coChuTriThamTra = true, coMa = true): Paragraph[] {
   const coThamTra = !!chuoi(d.thuocDienThamTra) && chuoi(d.thuocDienThamTra) !== 'khong'
   return [
-    dong(`- Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`),
+    ...(coMa ? [dong(`- Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`)] : []),
     dong(`- Theo thiết kế: ${v(d, 'tenHoSoThietKe')}`),
     dong(`- Do: ${v(d, 'toChucThietKe')} lập`),
     dong(`- Chủ nhiệm, chủ trì thiết kế: ${v(d, 'chuNhiemThietKe')}`),
@@ -59,11 +60,11 @@ function thietKe(d: DuLieuForm, coChuTriThamTra = true): Paragraph[] {
 // dùng để xác định thẩm quyền (Codex 24/11/2026 #2).
 const loaiCap = (d: DuLieuForm) => dong(`- Loại, cấp công trình: ${v(d, 'loaiCongTrinh')}, ${nhan(CAP_CONG_TRINH, chuoi(d.capCongTrinhGp))}`)
 
-function noiDung21(d: DuLieuForm): Paragraph[] {
+function noiDung21(d: DuLieuForm, so = '2.1', coMa = true): Paragraph[] {
   return [
-    dong('2.1. Đối với công trình không theo tuyến'),
+    dong(`${so}. Đối với công trình không theo tuyến`),
     dong(`- Được phép xây dựng công trình: ${v(d, 'tenCongTrinh')}`),
-    ...thietKe(d),
+    ...thietKe(d, true, coMa),
     loaiCap(d),
     dong('- Gồm các nội dung sau:'),
     ...chiTiet21(d),
@@ -93,11 +94,11 @@ function chiTiet21(d: DuLieuForm): Paragraph[] {
   return out
 }
 
-function noiDung23(d: DuLieuForm): Paragraph[] {
+function noiDung23(d: DuLieuForm, so = '2.3', coMa = true): Paragraph[] {
   return [
-    dong('2.3. Đối với công trình theo tuyến'),
+    dong(`${so}. Đối với công trình theo tuyến`),
     dong(`Được phép xây dựng công trình: ${v(d, 'tenCongTrinh')}`),
-    ...thietKe(d),
+    ...thietKe(d, true, coMa),
     // Mục 2.3 của mẫu không có dòng loại, cấp; bổ sung vì Điều 49 khoản 4 bắt buộc nội dung này (Codex #3).
     loaiCap(d),
     dong('- Gồm các nội dung sau:'),
@@ -118,21 +119,27 @@ function chiTiet23(d: DuLieuForm): Paragraph[] {
 const LOAI_SU_DUNG: Record<string, string> = { khong_theo_tuyen: 'Không theo tuyến', theo_tuyen: 'Theo tuyến' }
 const NHOM_SU_DUNG: Record<string, string> = { ton_giao: 'Tín ngưỡng, tôn giáo', tuong_dai: 'Tượng đài, tranh hoành tráng' }
 
-function mau03(d: DuLieuForm): Paragraph[] {
+/** Mục 1–4 của Mẫu 03. `p` là tiền tố đánh số khi lồng vào mục 1 Mẫu 05 ("1." → 1.1, 1.2, 1.2.1…). */
+function than03(d: DuLieuForm, p = ''): Paragraph[] {
   const theoTuyen = chuoi(d.loaiCongTrinhGp) === 'theo_tuyen'
-  const loai = NHOM_SU_DUNG[chuoi(d.nhomDacThu)] ?? LOAI_SU_DUNG[chuoi(d.loaiCongTrinhGp)] ?? PH
   const laToChuc = chuoi(d.loaiChuDauTu) === 'to_chuc'
   const tg = soTu(d.thoiGianHoanThanh)
   return [
-    ...dauGiayPhep(d, 'GIẤY PHÉP XÂY DỰNG MỚI', 'GPXD', loai),
-    dong(`1. Cấp cho: ${v(d, 'chuDauTu')}; Số định danh cá nhân/Mã số doanh nghiệp: ${laToChuc ? v(d, 'maSoDoanhNghiep') : PH}`),
+    dong(`${p}1. Cấp cho: ${v(d, 'chuDauTu')}; Số định danh cá nhân/Mã số doanh nghiệp: ${laToChuc ? v(d, 'maSoDoanhNghiep') : PH}`),
     dong(`Địa chỉ: ${v(d, 'diaChiChuDauTu')}`),
-    dong('2. Nội dung cấp phép:'),
-    ...(theoTuyen ? noiDung23(d) : noiDung21(d)),
-    dong(`3. Giấy tờ về đất đai (nếu có): ${chuoi(d.soGiayToDat) || PH}`),
-    dong(`4. Dự kiến thời gian hoàn thành công trình: ${tg == null ? PH : tg} tháng`),
-    dong('5. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng kể từ ngày cấp; quá thời hạn trên thì phải đề nghị gia hạn giấy phép xây dựng.'),
-    ...buildSigning(chuoi(d.chucDanhKy) || 'GIÁM ĐỐC', chuoi(d.nguoiKy) || undefined, ['- Chủ đầu tư;', '- Lưu: VT, QLHĐXD.']),
+    dong(`${p}2. Nội dung cấp phép:`),
+    // Mẫu 05 in mã định danh ở mục 2 → không in lặp trong phần lồng (Codex Mẫu 05 #9).
+    ...(theoTuyen ? noiDung23(d, `${p}2.3`, !p) : noiDung21(d, `${p}2.1`, !p)),
+    dong(`${p}3. Giấy tờ về đất đai (nếu có): ${chuoi(d.soGiayToDat) || PH}`),
+    dong(`${p}4. Dự kiến thời gian hoàn thành công trình: ${tg == null ? PH : tg} tháng`),
+  ]
+}
+
+const kyGiayPhep = (d: DuLieuForm) => buildSigning(chuoi(d.chucDanhKy) || 'GIÁM ĐỐC', chuoi(d.nguoiKy) || undefined, ['- Chủ đầu tư;', '- Lưu: VT, QLHĐXD.'])
+
+/** Khối "CHỦ ĐẦU TƯ PHẢI THỰC HIỆN…" và "ĐIỀU CHỈNH/GIA HẠN GIẤY PHÉP" (Mẫu 03; Mẫu 05 thêm mục 2 thời gian hiệu lực). */
+function khoiCuoi(coMucHieuLuc: boolean): Paragraph[] {
+  return [
     muc('CHỦ ĐẦU TƯ PHẢI THỰC HIỆN CÁC NỘI DUNG SAU ĐÂY:'),
     dong('1. Phải hoàn toàn chịu trách nhiệm trước pháp luật nếu xâm phạm các quyền hợp pháp của các chủ sở hữu liền kề.'),
     dong('2. Phải thực hiện đúng các quy định của pháp luật về đất đai, về đầu tư xây dựng và Giấy phép xây dựng này.'),
@@ -141,10 +148,22 @@ function mau03(d: DuLieuForm): Paragraph[] {
     dong('5. Khi điều chỉnh thiết kế làm thay đổi một trong các nội dung quy định tại khoản 1 Điều 63 Nghị định này thì phải đề nghị điều chỉnh giấy phép xây dựng và chờ quyết định của cơ quan cấp giấy phép.'),
     muc('ĐIỀU CHỈNH/GIA HẠN GIẤY PHÉP'),
     dong(`1. Nội dung điều chỉnh/gia hạn: ${PH}`),
+    ...(coMucHieuLuc ? [dong(`2. Thời gian có hiệu lực của giấy phép: ${PH}`)] : []),
     // Khối ký trống của phần điều chỉnh/gia hạn theo mẫu (Codex #10).
     new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { before: 200, after: 0 }, children: [new TextRun({ text: '\t…, ngày … tháng … năm …', font: FONT, size: 26, italics: true })] }),
     new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after: 0 }, children: [new TextRun({ text: '\tCƠ QUAN CẤP GIẤY PHÉP XÂY DỰNG', font: FONT, size: 26, bold: true })] }),
     new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after: 0 }, children: [new TextRun({ text: '\t(Ký tên, đóng dấu)', font: FONT, size: 26, italics: true })] }),
+  ]
+}
+
+function mau03(d: DuLieuForm): Paragraph[] {
+  const loai = NHOM_SU_DUNG[chuoi(d.nhomDacThu)] ?? LOAI_SU_DUNG[chuoi(d.loaiCongTrinhGp)] ?? PH
+  return [
+    ...dauGiayPhep(d, 'GIẤY PHÉP XÂY DỰNG MỚI', 'GPXD', loai),
+    ...than03(d),
+    dong('5. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng kể từ ngày cấp; quá thời hạn trên thì phải đề nghị gia hạn giấy phép xây dựng.'),
+    ...kyGiayPhep(d),
+    ...khoiCuoi(false),
   ]
 }
 
@@ -154,15 +173,15 @@ function mau03(d: DuLieuForm): Paragraph[] {
 // Mã căn cước của người đại diện KHÔNG lưu trong hệ thống → để trống.
 const HAU_TO_04: Record<string, string> = { sua_chua: 'GPSC', cai_tao: 'GPCT', di_doi: 'GPDD' }
 
-function mau04(d: DuLieuForm): Paragraph[] {
+/** Mục 1–5 của Mẫu 04 (tiền tố `p` như than03). */
+function than04(d: DuLieuForm, p = ''): Paragraph[] {
   const laToChuc = chuoi(d.loaiChuDauTu) === 'to_chuc'
   const tg = soTu(d.thoiGianHoanThanh)
   const out: Paragraph[] = [
-    ...dauGiayPhep(d, 'GIẤY PHÉP SỬA CHỮA, CẢI TẠO, DI DỜI', HAU_TO_04[chuoi(d.loaiCapPhep)] ?? 'GPSC'),
-    dong(`1. Cấp cho: ${v(d, 'chuDauTu')}; Số định danh cá nhân/Mã số doanh nghiệp: ${laToChuc ? v(d, 'maSoDoanhNghiep') : PH}`),
+    dong(`${p}1. Cấp cho: ${v(d, 'chuDauTu')}; Số định danh cá nhân/Mã số doanh nghiệp: ${laToChuc ? v(d, 'maSoDoanhNghiep') : PH}`),
     dong(`- Người đại diện: ${laToChuc ? v(d, 'nguoiDaiDien') : PH}; Chức vụ: ${laToChuc ? v(d, 'chucVuDaiDien') : PH}; Mã căn cước: ${PH}`),
     dong(`- Số điện thoại: ${v(d, 'dienThoai')}`),
-    dong(`2. Hiện trạng công trình: ${v(d, 'hienTrang')}`),
+    dong(`${p}2. Hiện trạng công trình: ${v(d, 'hienTrang')}`),
     dong(`- Lô đất số: ${v(d, 'loDatSo')} Diện tích ${so(d, 'dienTichLoDat', 'm2')}.`),
     dong(`Địa chỉ: ${v(d, 'viTriXayDung')}`),
     dong(`- Loại công trình: ${v(d, 'loaiCongTrinh')} Cấp công trình: ${nhan(CAP_CONG_TRINH, chuoi(d.htCapCongTrinh))}`),
@@ -171,12 +190,12 @@ function mau04(d: DuLieuForm): Paragraph[] {
     dong(`- Chiều cao công trình: ${so(d, 'htChieuCao', 'm')}${chuoi(d.htChiTietChieuCao) ? ` (${chuoi(d.htChiTietChieuCao)})` : ''}`),
     dong(`- Số tầng: ${v(d, 'htSoTang')}`),
     dong(`- Các thông tin về chiều dài công trình, cốt xây dựng, chiều cao tĩnh không, chiều sâu công trình,… tương ứng với loại công trình sửa chữa cải tạo: ${v(d, 'htThongTinKhac')}`),
-    dong('3. Nội dung cấp phép'),
+    dong(`${p}3. Nội dung cấp phép`),
   ]
   if (laDiDoi(d)) {
     const tu = chuoi(d.thoiGianDiDoiTu); const den = chuoi(d.thoiGianDiDoiDen)
     out.push(
-      dong('3.2. Được phép di dời công trình:'),
+      dong(`${p}3.2. Được phép di dời công trình:`),
       dong(`- Tên công trình: ${v(d, 'tenCongTrinh')}`),
       dong(`- Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`),
       dong(`- Từ địa điểm: ${v(d, 'viTriXayDung')}`),
@@ -191,25 +210,53 @@ function mau04(d: DuLieuForm): Paragraph[] {
     )
   } else {
     out.push(
-      dong(`3.1. Được phép sửa chữa, cải tạo công trình với nội dung sau: ${v(d, 'noiDungSuaChua')}`),
-      dong(`- Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`),
+      dong(`${p}3.1. Được phép sửa chữa, cải tạo công trình với nội dung sau: ${v(d, 'noiDungSuaChua')}`),
+      ...(p ? [] : [dong(`- Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`)]),
       dong(`- Loại công trình: ${v(d, 'loaiCongTrinh')} Cấp công trình: ${nhan(CAP_CONG_TRINH, chuoi(d.capCongTrinhGp))}`),
       dong('- Các thông tin về công trình tương ứng với loại công trình sửa chữa cải tạo theo quy định tại Mẫu số 03, 04,…. tương ứng với loại công trình:'),
       ...(chuoi(d.loaiCongTrinhGp) === 'theo_tuyen' ? chiTiet23(d) : chiTiet21(d)),
     )
   }
   out.push(
-    dong(`4. Giấy tờ về quyền sử dụng đất và sở hữu công trình (nếu có): ${chuoi(d.soGiayToDat) || PH}`),
-    dong(`5. Dự kiến thời gian hoàn thành công trình: ${tg == null ? PH : `${tg} tháng`}`),
-    dong('6. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng kể từ ngày cấp; quá thời hạn trên thì phải đề nghị gia hạn giấy phép xây dựng.'),
-    ...buildSigning(chuoi(d.chucDanhKy) || 'GIÁM ĐỐC', chuoi(d.nguoiKy) || undefined, ['- Chủ đầu tư;', '- Lưu: VT, QLHĐXD.']),
+    dong(`${p}4. Giấy tờ về quyền sử dụng đất và sở hữu công trình (nếu có): ${chuoi(d.soGiayToDat) || PH}`),
+    dong(`${p}5. Dự kiến thời gian hoàn thành công trình: ${tg == null ? PH : `${tg} tháng`}`),
   )
   return out
+}
+
+function mau04(d: DuLieuForm): Paragraph[] {
+  return [
+    ...dauGiayPhep(d, 'GIẤY PHÉP SỬA CHỮA, CẢI TẠO, DI DỜI', HAU_TO_04[chuoi(d.loaiCapPhep)] ?? 'GPSC'),
+    ...than04(d),
+    dong('6. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng kể từ ngày cấp; quá thời hạn trên thì phải đề nghị gia hạn giấy phép xây dựng.'),
+    ...kyGiayPhep(d),
+  ]
+}
+
+// ── Mẫu số 05 — Giấy phép xây dựng có thời hạn ──
+// Mục 1 của mẫu ghi "Nội dung tương ứng với nội dung của giấy phép xây dựng đối với các loại công trình…" → in nội
+// dung Mẫu 03 (xây dựng mới) hoặc Mẫu 04 (sửa chữa, cải tạo) đánh số lồng 1.1, 1.2… (cách trình bày do hệ thống
+// chọn — lãnh đạo duyệt thể thức). Mục 2–4 và hai khối cuối chép nguyên văn Mẫu 05.
+function mau05(d: DuLieuForm): Paragraph[] {
+  const den = chuoi(d.thoiHanTonTaiDen)
+  const suaCaiTao = ['sua_chua', 'cai_tao'].includes(chuoi(d.loaiCapPhep))
+  return [
+    ...dauGiayPhep(d, 'GIẤY PHÉP XÂY DỰNG CÓ THỜI HẠN', 'GPXD', undefined, '(Sử dụng cho công trình, công trình nhà ở riêng lẻ)'),
+    dong(`1. Nội dung giấy phép${suaCaiTao ? ' (sửa chữa, cải tạo công trình)' : ''}:`),
+    ...(suaCaiTao ? than04(d, '1.') : than03(d, '1.')),
+    dong(`2. Công trình được tồn tại đến: ${den ? ngayChu(den) : PH}`),
+    dong(`Mã định danh công trình xây dựng (theo quy định của Chính phủ về điều kiện năng lực hoạt động xây dựng, Hệ thống thông tin, Cơ sở dữ liệu quốc gia về hoạt động xây dựng): ${v(d, 'maDinhDanhCongTrinh')}`),
+    dong('3. Chủ đầu tư phải tự dỡ bỏ công trình, không được đòi hỏi bồi thường phần công trình xây dựng theo giấy phép xây dựng có thời hạn khi Nhà nước thực hiện quy hoạch theo thời hạn ghi trong giấy phép được cấp.'),
+    dong('4. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng kể từ ngày cấp; quá thời hạn trên thì phải đề nghị gia hạn giấy phép xây dựng.'),
+    ...kyGiayPhep(d),
+    ...khoiCuoi(true),
+  ]
 }
 
 export const TEN_TEP_MAU_GPXD: Record<MauXuatGpxd, string> = {
   'pl2-03': 'PL2_Mau03_Giay_phep_xay_dung_moi',
   'pl2-04': 'PL2_Mau04_Giay_phep_sua_chua_cai_tao_di_doi',
+  'pl2-05': 'PL2_Mau05_Giay_phep_xay_dung_co_thoi_han',
 }
 
 // ── Phụ lục điều chỉnh / gia hạn giấy phép (Đ63 k3 c) ──
@@ -254,9 +301,10 @@ export async function xuatMauGpxdDc(mau: MauXuatGpxdDc, duLieu: DuLieuForm): Pro
 }
 
 export async function xuatMauGpxd(mau: MauXuatGpxd, duLieu: DuLieuForm): Promise<Buffer> {
-  if (mau !== 'pl2-03' && mau !== 'pl2-04') throw new Error('Mẫu không hỗ trợ')
+  const DUNG: Record<MauXuatGpxd, (d: DuLieuForm) => Paragraph[]> = { 'pl2-03': mau03, 'pl2-04': mau04, 'pl2-05': mau05 }
+  if (!Object.hasOwn(DUNG, mau)) throw new Error('Mẫu không hỗ trợ')
   // Chỉ in trường đang áp dụng (trường bị ẩn vẫn giữ trong dữ liệu nhưng không lọt vào văn bản).
   const hien = new Set(cacTruongHien(FORM_HO_SO_GPXD, duLieu).map((t) => t.key))
   const d: DuLieuForm = Object.fromEntries(Object.entries(duLieu).filter(([k]) => hien.has(k)))
-  return Buffer.from(await Packer.toBuffer(wrap(mau === 'pl2-03' ? mau03(d) : mau04(d))))
+  return Buffer.from(await Packer.toBuffer(wrap(DUNG[mau](d))))
 }

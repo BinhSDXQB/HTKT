@@ -270,3 +270,99 @@ test('Codex M04 #6: Mẫu 04 in chi tiết diện tích sàn, chiều cao theo t
   assert.match(t, /- Tổng diện tích sàn: 5\.600 m2 \(tầng 1: 800 m2; tầng 2-7: 800 m2\/tầng\)/)
   assert.match(t, /- Chiều cao công trình: 28 m \(tầng 1 cao 4,5 m\)/)
 })
+
+// ── Mẫu số 05 PL II: giấy phép xây dựng có thời hạn (Luật Đ43 k1 c, Đ44 k2; NĐ 217 Đ52, Đ62) ──
+// Văn bản UBND tỉnh trong dữ liệu thử là GIẢ ĐỊNH (tỉnh chưa có quy định mới — cán bộ nhập tay).
+
+const CTH: DuLieuForm = {
+  ...DU, coThoiHan: true, loaiQuyHoach: undefined, dk_quyHoach: false,
+  qhChuaThucHien: 'Quy hoạch phân khu mẫu (QĐ giả định)', canCuUbndTinh: 'quy_dinh', vanBanUbndTinh: 'Văn bản giả định số 0/TEST',
+  quyMoTheoUbnd: 'Tối đa 10 tầng, cao không quá 40 m (giả định)', chieuCaoToiDaUbnd: 40, hanTonTaiToiDaUbnd: '2031-11-27', thoiHanTonTaiDen: '2030-12-31',
+  keHoachSdDatXa: 'khong', hs_donCoThoiHan: true, dk_chuaThuHoiDat: true, dk_quyMoThoiHan: true, dk_camKetPhaDo: true,
+}
+const ma = (d: DuLieuForm) => kiemTraForm(FORM_HO_SO_GPXD, d).loi.map((l) => l.ma)
+
+test('Mẫu 05: hồ sơ có thời hạn đủ điều kiện → xuất Mẫu 05, không xét quy hoạch (Luật Đ44 k1 b), hoàn thành', () => {
+  assert.equal(mauCuaHoSo(CTH), 'pl2-05')
+  assert.deepEqual(kiemTraForm(FORM_HO_SO_GPXD, CTH).loi.map((l) => l.noiDung), [])
+  assert.deepEqual(xuat(CTH, 'pl2-05'), [])
+  assert.ok(xuat(CTH, 'pl2-03').some((s) => /Mẫu số 05/.test(s)))
+  assert.ok(xuat(DU, 'pl2-05').some((s) => /Mẫu số 03/.test(s)))
+  assert.equal(trangThaiGpxd(CTH), 'HOAN_THANH')
+  assert.ok(!dieuKienChuaDat(CTH).includes('phù hợp quy hoạch'))
+  assert.deepEqual(dieuKienChuaDat({ ...CTH, dk_camKetPhaDo: false }), ['cam kết tự phá dỡ'])
+  assert.ok(xuat({ ...CTH, vanBanUbndTinh: '' }, 'pl2-05').length > 0)
+})
+
+test('Mẫu 05: chặn vượt chiều cao / thời hạn của UBND tỉnh, ngày tồn tại trước ngày cấp', () => {
+  assert.ok(ma({ ...CTH, chieuCao: 45 }).includes('co_thoi_han_chieu_cao'))
+  assert.ok(ma({ ...CTH, thoiHanTonTaiDen: '2031-11-28' }).includes('co_thoi_han_vuot_tran'))
+  assert.ok(!ma({ ...CTH, thoiHanTonTaiDen: '2031-11-27' }).includes('co_thoi_han_vuot_tran'))
+  assert.ok(ma({ ...CTH, thoiHanTonTaiDen: '2026-11-27' }).includes('thu_tu_ngay:thoiHanTonTaiDen'))
+  assert.ok(!ma({ ...CTH, hanTonTaiToiDaUbnd: undefined, thoiHanTonTaiDen: '2040-01-01' }).includes('co_thoi_han_vuot_tran'))
+  // Codex Mẫu 05 #5: thông báo không cấp không so với ngày tồn tại; hồ sơ vẫn đóng được (HUY).
+  const kc = { ...CTH, ketQua: 'khong_cap', lyDoKhongCap: 'Không đạt điều kiện', ngayKetQua: '2031-01-05' }
+  assert.ok(!ma(kc).includes('thu_tu_ngay:thoiHanTonTaiDen'))
+  assert.equal(trangThaiGpxd(kc), 'HUY')
+})
+
+test('Mẫu 05 Đ52 k4: đã có kế hoạch sử dụng đất cấp xã → chỉ cấp có thời hạn để sửa chữa, cải tạo (trừ quá 02 năm)', () => {
+  assert.ok(ma({ ...CTH, keHoachSdDatXa: 'co' }).includes('co_thoi_han_khsdd'))
+  const ngoaiLe = { ...CTH, keHoachSdDatXa: 'co', qua02NamKhsdd: true, ngayPheDuyetKhsdd: '2024-11-17' }
+  assert.ok(!ma(ngoaiLe).some((x) => x.startsWith('co_thoi_han_khsdd')))
+  // Codex Mẫu 05 #6: ngoại lệ 02 năm kiểm bằng ngày phê duyệt; thiếu ngày thì bắt buộc nhập.
+  assert.ok(ma({ ...ngoaiLe, ngayPheDuyetKhsdd: '2024-11-18' }).includes('co_thoi_han_khsdd_2nam'))
+  assert.ok(xuat({ ...ngoaiLe, ngayPheDuyetKhsdd: '' }, 'pl2-05').length > 0)
+  // Codex Mẫu 05 #1: chưa trả lời câu hỏi kế hoạch sử dụng đất → chưa xuất được.
+  assert.ok(xuat({ ...CTH, keHoachSdDatXa: undefined }, 'pl2-05').length > 0)
+  const scCth = { ...SC, ...CTH, loaiCapPhep: 'sua_chua', giuNguyenQuyMo: false, keHoachSdDatXa: 'co' }
+  assert.ok(!ma(scCth).includes('co_thoi_han_khsdd'))
+  assert.equal(mauCuaHoSo(scCth), 'pl2-05')
+})
+
+test('Mẫu 05 Đ52 k1 a, c: đã có quyết định thu hồi đất hoặc chỉ có văn bản chấp thuận tuyến → không cấp; di dời không cấp có thời hạn', () => {
+  assert.ok(ma({ ...CTH, giayToDat: 'thu_hoi_dat' }).includes('co_thoi_han_thu_hoi'))
+  assert.ok(ma({ ...CTH, giayToDat: 'chap_thuan_tuyen' }).includes('co_thoi_han_giay_to_dat'))
+  // Codex Mẫu 05 #3: di dời có thời hạn chỉ cảnh báo (không kết luận cấm), nhưng chưa hỗ trợ xuất.
+  const ddCth = { ...DD, ...CTH, loaiCapPhep: 'di_doi', hs_qdPheDuyetDuAn: false, hs_banVe: false, tenHoSoThietKe: '', chuNhiemThietKe: '' }
+  assert.ok(!ma(ddCth).includes('co_thoi_han_di_doi'))
+  assert.ok(kiemTraForm(FORM_HO_SO_GPXD, ddCth).canhBao.some((c) => c.ma === 'co_thoi_han_di_doi'))
+  assert.ok(xuat(ddCth, 'pl2-05').some((s) => /Di dời có thời hạn chưa được hỗ trợ/.test(s)))
+  // Codex Mẫu 05 #4: đơn phải đúng tiêu đề Điều 62 khoản 2.
+  assert.ok(xuat({ ...CTH, hs_donCoThoiHan: false }, 'pl2-05').some((s) => /Đơn đề nghị cấp giấy phép xây dựng có thời hạn/.test(s)))
+})
+
+test('Mẫu 05 thời hạn Đ54 k1 b: xây mới có thời hạn 10 ngày; sửa chữa có thời hạn lấy 09 ngày kèm ghi chú', () => {
+  assert.equal(tinhMocGp(CTH, LICH_TRONG).moc.find((x) => x.ma === 'han_cap')?.ngay, '2026-12-01')
+  const m = tinhMocGp({ ...SC, coThoiHan: true }, LICH_TRONG).moc.find((x) => x.ma === 'han_cap')
+  assert.equal(m?.ngay, '2026-11-30')
+  assert.match(m?.ghiChu ?? '', /mốc ngắn hơn \(09\)/)
+  assert.match(m?.nhan ?? '', /mốc quản lý thận trọng/)
+})
+
+test('Mẫu 05 văn bản: tiêu đề, số /GPXD, nội dung Mẫu 03 lồng 1.x, ngày tồn tại, mục 3–4 và khối điều chỉnh có mục 2', async () => {
+  const t = await chu(await xuatMauGpxd('pl2-05', CTH))
+  assert.match(t, /GIẤY PHÉP XÂY DỰNG CÓ THỜI HẠN/)
+  assert.match(t, /Số: 12\/GPXD/)
+  assert.match(t, /\(Sử dụng cho công trình, công trình nhà ở riêng lẻ\)/)
+  assert.match(t, /1\.1\. Cấp cho: Công ty CP Mẫu/)
+  assert.match(t, /1\.2\.1\. Đối với công trình không theo tuyến/)
+  assert.match(t, /2\. Công trình được tồn tại đến: ngày 31 tháng 12 năm 2030/)
+  assert.match(t, /3\. Chủ đầu tư phải tự dỡ bỏ công trình, không được đòi hỏi bồi thường/)
+  assert.match(t, /4\. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng/)
+  assert.match(t, /CHỦ ĐẦU TƯ PHẢI THỰC HIỆN/)
+  assert.match(t, /2\. Thời gian có hiệu lực của giấy phép:/)
+  assert.doesNotMatch(t, /GIẤY PHÉP XÂY DỰNG MỚI|5\. Giấy phép này|Văn bản giả định/)
+  // Codex Mẫu 05 #9: mã định danh in một lần (mục 2).
+  assert.equal(t.split('Mã định danh công trình xây dựng').length - 1, 1)
+  const sc = await chu(await xuatMauGpxd('pl2-05', { ...SC, ...CTH, loaiCapPhep: 'cai_tao', giuNguyenQuyMo: true }))
+  assert.match(sc, /1\.3\.1\. Được phép sửa chữa, cải tạo công trình/)
+  assert.match(sc, /1\.2\. Hiện trạng công trình/)
+})
+
+test('Mẫu 03 sau khi tách khối dùng chung: vẫn đủ mục 1–5, không có mục 2 thời gian hiệu lực của khối điều chỉnh', async () => {
+  const t = await chu(await xuatMauGpxd('pl2-03', DU))
+  assert.match(t, /2\.1\. Đối với công trình không theo tuyến/)
+  assert.match(t, /5\. Giấy phép này có hiệu lực khởi công/)
+  assert.doesNotMatch(t, /Thời gian có hiệu lực của giấy phép|1\.1\. Cấp cho/)
+})

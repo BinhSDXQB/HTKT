@@ -6,8 +6,11 @@
 //   - NĐ 217/2026/NĐ-CP: Đ49 (nội dung GPXD, hiệu lực khởi công 12 tháng), Đ50 (điều kiện cấp mới),
 //     Đ53 (thẩm quyền), Đ54 (trình tự, thời hạn), Đ55 (giấy tờ đất), Đ56, Đ57 (hồ sơ), Phụ lục II
 //     Mẫu số 01 (đơn), Mẫu số 03 (giấy phép).
-// Chưa làm: nhà ở riêng lẻ (đa số thuộc UBND cấp xã), có thời
-// hạn (Mẫu 05), theo giai đoạn, cấp cho dự án, công trình ngầm, điều chỉnh/gia hạn/cấp lại (Mẫu 02).
+// CÓ THỜI HẠN (Mẫu 05 PL II, thêm 24/11/2026): Luật Đ43 k1 c, Đ44 k2; NĐ 217 Đ52, Đ62, Đ54 k1 b. Quy mô, chiều cao,
+// thời hạn tồn tại do UBND tỉnh quy định (Đ52 k1 b, k5) — tra cứu web 24/11/2026 CHƯA thấy quy định mới của UBND
+// tỉnh Quảng Trị theo NĐ 217 → cán bộ NHẬP TAY văn bản căn cứ và giới hạn, hệ thống không tự điền (người dùng chốt).
+// Chưa làm: nhà ở riêng lẻ (đa số thuộc UBND cấp xã), theo giai đoạn, cấp cho dự án, công trình ngầm,
+// thông báo gia hạn thời gian tồn tại (Đ52 k3).
 // Không lưu số định danh cá nhân của chủ đầu tư là cá nhân, mã căn cước của người đại diện (dữ liệu nhạy cảm):
 // giấy phép in chỗ trống.
 
@@ -97,6 +100,12 @@ const CAP_THU_TU = ['IV', 'III', 'II', 'I', 'dac_biet']
 export const laCapMoi = (d: DuLieuForm) => rong(d.loaiCapPhep) || la(d, 'loaiCapPhep', 'moi')
 export const laSuaCaiTao = (d: DuLieuForm) => la(d, 'loaiCapPhep', 'sua_chua', 'cai_tao')
 export const laDiDoi = (d: DuLieuForm) => la(d, 'loaiCapPhep', 'di_doi')
+/** Giấy phép xây dựng có thời hạn (Luật Đ43 k1 c) — kết hợp với cấp mới hoặc sửa chữa, cải tạo (NĐ 217 Đ52 k5). */
+export const laCoThoiHan = (d: DuLieuForm) => co(d, 'coThoiHan')
+const CAN_CU_UBND = LC([
+  ['quy_dinh', 'Quy định của UBND tỉnh về quy mô, thời hạn tồn tại cho khu vực'],
+  ['chap_thuan', 'Văn bản UBND tỉnh chấp thuận đối với công trình cụ thể'],
+])
 // Nội dung thiết kế theo mục 2.1/2.3 Mẫu 03 dùng cho cấp mới và sửa chữa, cải tạo (Mẫu 04 mục 3.1 dẫn chiếu Mẫu 03);
 // di dời có mục 3.2 riêng.
 const coThietKe = (d: DuLieuForm) => !laDiDoi(d)
@@ -104,6 +113,9 @@ const khongTuyenTk = (d: DuLieuForm) => khongTuyen(d) && coThietKe(d)
 const theoTuyenTk = (d: DuLieuForm) => theoTuyen(d) && coThietKe(d)
 /** Đ51 k1: sửa chữa, cải tạo giữ nguyên quy mô, chức năng hiện hữu → không xét điều kiện quy hoạch (Đ50 k2). */
 const giuQuyMo = (d: DuLieuForm) => laSuaCaiTao(d) && co(d, 'giuNguyenQuyMo')
+/** Không xét điều kiện phù hợp quy hoạch (Đ50 k2): sửa chữa, cải tạo giữ nguyên quy mô (Đ51 k1); giấy phép có
+ *  thời hạn — Luật Đ44 k1 b "trừ trường hợp cấp giấy phép xây dựng có thời hạn", NĐ Đ52 k2 chỉ dẫn Đ50 k3, k4. */
+const khongXetQuyHoach = (d: DuLieuForm) => giuQuyMo(d) || laCoThoiHan(d)
 const dangNha = (d: DuLieuForm) => khongTuyenTk(d) && co(d, 'laDangNha')
 
 // ───────────────────────── Thẩm quyền (Đ53) ─────────────────────────
@@ -150,8 +162,13 @@ export function tinhMocGp(d: DuLieuForm, lich: LichNghi = LICH_NGHI_CO_DINH): { 
     moc.push({ ma: 'han_tham_dinh', nhan: `Hạn thẩm định hồ sơ, thông báo bổ sung một lần (${nhaO ? '03' : '05'} ngày làm việc)`, ngay: cong(goc, nhaO ? 3 : 5), canCu: C('Điều 54 khoản 2 điểm a, b'), ghiChu: tam })
     // Đ54 k1 b: nhà ở riêng lẻ 07; công trình còn lại: mới, di dời 10; sửa chữa, cải tạo 09 ngày làm việc.
     const soNgay = nhaO ? 7 : laSuaCaiTao(d) ? 9 : 10
-    moc.push({ ma: 'han_cap', nhan: `Hạn cấp giấy phép (${String(soNgay).padStart(2, '0')} ngày làm việc)`, ngay: cong(goc, soNgay), canCu: C('Điều 54 khoản 1 điểm b'),
-      ghiChu: [tam, 'NĐ không quy định tính lại thời hạn sau bổ sung — hệ thống không cộng thêm.'].filter(Boolean).join(' ') })
+    const thanTrong = !nhaO && laCoThoiHan(d) && laSuaCaiTao(d)
+    moc.push({ ma: 'han_cap', nhan: `Hạn cấp giấy phép (${String(soNgay).padStart(2, '0')} ngày làm việc${thanTrong ? ' — mốc quản lý thận trọng' : ''})`, ngay: cong(goc, soNgay), canCu: C('Điều 54 khoản 1 điểm b'),
+      ghiChu: [tam, 'NĐ không quy định tính lại thời hạn sau bổ sung — hệ thống không cộng thêm.',
+        // Đ54 k1 b xếp "có thời hạn" vào nhóm 10 ngày và "sửa chữa, cải tạo" vào nhóm 09 ngày — chưa rõ giấy phép
+        // sửa chữa, cải tạo CÓ THỜI HẠN theo nhóm nào (UNKNOWN) → lấy mốc ngắn hơn.
+        thanTrong ? 'Sửa chữa, cải tạo có thời hạn: NĐ ghi "có thời hạn" 10 ngày, "sửa chữa, cải tạo" 09 ngày — hệ thống lấy mốc ngắn hơn (09) để quản lý nội bộ; chưa có hướng dẫn thống nhất.' : '',
+      ].filter(Boolean).join(' ') })
   }
   const tb = chuoi(d.ngayThongBaoBoSung) || null
   if (tb) {
@@ -218,6 +235,9 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
       key: 'tham_quyen', tieuDe: '2. Loại công trình, miễn phép và thẩm quyền',
       truong: [
         { key: 'loaiCapPhep', label: 'Loại giấy phép đề nghị (để trống = cấp mới)', kieu: 'radio', luaChon: LOAI_CAP_PHEP, canCu: `${L('Điều 43 khoản 1 điểm a, b')}; ${C('Điều 51; Điều 61')}` },
+        { key: 'coThoiHan', label: 'Đề nghị cấp giấy phép xây dựng CÓ THỜI HẠN (Mẫu số 05)', kieu: 'checkbox', canCu: `${L('Điều 43 khoản 1 điểm c; Điều 44 khoản 2')}; ${C('Điều 52; Điều 62')}`,
+          hienKhi: (d) => !laDiDoi(d) || laCoThoiHan(d),
+          goiY: 'Khu vực có quy hoạch đã phê duyệt, công bố nhưng chưa thực hiện, chưa có quyết định thu hồi đất. Dùng cho xây dựng mới hoặc sửa chữa, cải tạo.' },
         { key: 'giuNguyenQuyMo', label: 'Sửa chữa, cải tạo giữ nguyên quy mô, chức năng hiện hữu của công trình', kieu: 'checkbox', canCu: C('Điều 51 khoản 1'), hienKhi: laSuaCaiTao,
           goiY: 'Khi đó không xét điều kiện phù hợp quy hoạch (khoản 2 Điều 50).' },
         { key: 'loaiCongTrinhGp', label: 'Loại công trình đề nghị cấp phép', kieu: 'radio', batBuoc: true, luaChon: LOAI_CONG_TRINH_GP, viTriMau: 'Mẫu 01 mục 4.1 / 4.2' },
@@ -249,6 +269,34 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
         { key: 'htChiTietChieuCao', label: 'Chi tiết chiều cao các tầng hầm, tầng trên mặt đất, tầng lửng, tum', kieu: 'textarea', doDaiToiDa: 1000, viTriMau: 'Mẫu 04 mục 2' },
         { key: 'htSoTang', label: 'Số tầng hiện trạng (ghi rõ tầng hầm, tầng lửng, tum...)', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 04 mục 2' },
         { key: 'htThongTinKhac', label: 'Thông tin khác: chiều dài, cốt xây dựng, tĩnh không, chiều sâu... (theo loại công trình)', kieu: 'textarea', doDaiToiDa: 2000, viTriMau: 'Mẫu 04 mục 2' },
+      ],
+    },
+    {
+      key: 'co_thoi_han', tieuDe: '2b. Điều kiện giấy phép có thời hạn (Điều 52)', hienKhi: laCoThoiHan,
+      moTa: 'Quy mô, chiều cao và thời hạn tồn tại do UBND tỉnh quy định cho từng khu vực hoặc chấp thuận cho công trình cụ thể. Hệ thống KHÔNG tự điền: nhập đúng văn bản căn cứ.',
+      truong: [
+        { key: 'qhChuaThucHien', label: 'Quy hoạch đã phê duyệt, công bố nhưng chưa thực hiện (tên quy hoạch; số, ngày quyết định phê duyệt)', kieu: 'textarea', batBuoc: true, doDaiToiDa: 1000,
+          canCu: `${C('Điều 52 khoản 1 điểm a')}; ${L('Điều 44 khoản 2')}` },
+        { key: 'canCuUbndTinh', label: 'Căn cứ của UBND tỉnh', kieu: 'radio', batBuoc: true, luaChon: CAN_CU_UBND, canCu: C('Điều 52 khoản 1 điểm b, khoản 5; Điều 62 khoản 1') },
+        { key: 'vanBanUbndTinh', label: 'Số, ngày, trích yếu văn bản của UBND tỉnh', kieu: 'text', batBuoc: true, doDaiToiDa: 500, canCu: C('Điều 52 khoản 1 điểm b'),
+          goiY: 'Tra cứu ngày 24/11/2026: chưa thấy quy định mới của UBND tỉnh Quảng Trị theo NĐ 217/2026. QĐ 30/2022/QĐ-UBND ban hành theo Luật Xây dựng 2014 — chỉ dùng khi đã xác nhận còn áp dụng.' },
+        { key: 'quyMoTheoUbnd', label: 'Quy mô, chiều cao cho phép theo văn bản trên (chép đúng nội dung áp dụng cho khu vực/công trình)', kieu: 'textarea', batBuoc: true, doDaiToiDa: 2000, canCu: C('Điều 52 khoản 1 điểm b, khoản 5') },
+        { key: 'chieuCaoToiDaUbnd', label: 'Chiều cao tối đa cho phép (nếu văn bản có quy định)', kieu: 'number', min: 0, donVi: 'm', canCu: C('Điều 52 khoản 5') },
+        // Codex Mẫu 05 #2: không tự quy "N năm" về ngày cấp — văn bản có thể tính từ mốc khác → cán bộ nhập NGÀY giới hạn.
+        { key: 'hanTonTaiToiDaUbnd', label: 'Ngày giới hạn tồn tại tối đa theo văn bản trên (nếu xác định được)', kieu: 'date', canCu: C('Điều 52 khoản 1 điểm b, khoản 5'),
+          goiY: 'Tự quy đổi theo đúng mốc tính trong văn bản (vd "05 năm kể từ ngày cấp" hay "đến hết kỳ quy hoạch"). Để trống nếu văn bản không quy định.' },
+        { key: 'thoiHanTonTaiDen', label: 'Công trình được tồn tại đến ngày', kieu: 'date', batBuoc: true, viTriMau: 'Mẫu 05 mục 2', canCu: C('Điều 52 khoản 1 điểm b'),
+          goiY: 'Phù hợp thời hạn do UBND tỉnh quy định và kế hoạch thực hiện quy hoạch.' },
+        // Codex Mẫu 05 #1: ô đánh dấu không phân biệt "chưa kiểm tra" với "không có" → lựa chọn bắt buộc.
+        { key: 'keHoachSdDatXa', label: 'Khu vực đã có kế hoạch sử dụng đất cấp xã chưa?', kieu: 'radio', batBuoc: true, canCu: C('Điều 52 khoản 4'),
+          luaChon: LC([['khong', 'Chưa có (đã kiểm tra)'], ['co', 'Đã có']]) },
+        { key: 'ngayPheDuyetKhsdd', label: 'Ngày phê duyệt kế hoạch sử dụng đất cấp xã', kieu: 'date', canCu: C('Điều 52 khoản 4'),
+          hienKhi: (d) => la(d, 'keHoachSdDatXa', 'co'), batBuocKhi: (d) => laCapMoi(d) && la(d, 'keHoachSdDatXa', 'co') && co(d, 'qua02NamKhsdd') },
+        { key: 'qua02NamKhsdd', label: 'Đã quá 02 năm liên tục kể từ ngày kế hoạch sử dụng đất cấp xã được phê duyệt mà chưa có quyết định thu hồi đất / chưa cho phép chuyển mục đích, và kế hoạch không được điều chỉnh, hủy bỏ (hoặc có nhưng không công bố)', kieu: 'checkbox', canCu: C('Điều 52 khoản 4'),
+          hienKhi: (d) => la(d, 'keHoachSdDatXa', 'co') },
+        { key: 'dk_chuaThuHoiDat', label: 'Đạt: thuộc khu vực có quy hoạch đã phê duyệt, công bố nhưng CHƯA thực hiện và CHƯA có quyết định thu hồi đất', kieu: 'checkbox', canCu: `${C('Điều 52 khoản 1 điểm a')}; ${L('Điều 44 khoản 2')}` },
+        { key: 'dk_quyMoThoiHan', label: 'Đạt: quy mô, chiều cao và thời hạn tồn tại phù hợp văn bản của UBND tỉnh và thời hạn quy hoạch', kieu: 'checkbox', canCu: C('Điều 52 khoản 1 điểm b') },
+        { key: 'dk_camKetPhaDo', label: 'Đạt: chủ đầu tư có cam kết tự phá dỡ công trình khi hết thời hạn tồn tại và có quyết định thu hồi đất', kieu: 'checkbox', canCu: C('Điều 52 khoản 1 điểm d') },
       ],
     },
     {
@@ -298,6 +346,7 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
       key: 'ho_so', tieuDe: '4. Thành phần hồ sơ (Điều 56, 57, 61)', moTa: 'Đánh dấu tài liệu đã có. Mục chỉ hiện khi công trình thuộc trường hợp phải nộp.',
       truong: [
         { key: 'hs_don', label: 'a) Đơn đề nghị cấp giấy phép xây dựng theo Mẫu số 01 Phụ lục II', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm a; Điều 61 khoản 1') },
+        { key: 'hs_donCoThoiHan', label: 'Đơn ghi đúng tiêu đề "Đơn đề nghị cấp giấy phép xây dựng có thời hạn"', kieu: 'checkbox', canCu: C('Điều 62 khoản 2'), hienKhi: laCoThoiHan },
         { key: 'giayToDat', label: 'b) Giấy tờ về đất đai (di dời: giấy tờ quyền sử dụng đất nơi công trình di dời đến)', kieu: 'select', batBuoc: true, luaChon: GIAY_TO_DAT, canCu: C('Điều 55; Điều 57 khoản 1 điểm b; Điều 61 khoản 2 điểm a, khoản 3 điểm a') },
         { key: 'soGiayToDat', label: 'Số, ngày, cơ quan cấp giấy tờ về đất đai, sở hữu công trình (in vào giấy phép)', kieu: 'text', doDaiToiDa: 300, viTriMau: 'Mẫu 03 mục 3; Mẫu 04 mục 4' },
         { key: 'datTrenCsdlQg', label: 'Giấy tờ đất đã có trên cơ sở dữ liệu quốc gia (chủ đầu tư không phải nộp)', kieu: 'checkbox', canCu: C('Điều 56 khoản 2'), hienKhi: laGiayToDat },
@@ -339,9 +388,9 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
         { key: 'ngayGuiLayYKien', label: 'Ngày gửi văn bản lấy ý kiến', kieu: 'date', hienKhi: (d) => co(d, 'coLayYKien'), batBuocKhi: (d) => co(d, 'coLayYKien') },
         { key: 'ngayCoQuanNhanYKien', label: 'Ngày cơ quan được hỏi nhận hồ sơ', kieu: 'date', hienKhi: (d) => co(d, 'coLayYKien'), canCu: C('Điều 54 khoản 2 điểm c'),
           goiY: 'Để trống thì hệ thống TẠM tính từ ngày gửi. Pháp luật chuyên ngành có thể quy định thời hạn khác.' },
-        { key: 'loaiQuyHoach', label: 'Quy hoạch đối chiếu (Điều 26 khoản 1)', kieu: 'select', luaChon: QUY_HOACH_D26, canCu: C('Điều 50 khoản 2 điểm a'), hienKhi: (d) => !giuQuyMo(d) },
+        { key: 'loaiQuyHoach', label: 'Quy hoạch đối chiếu (Điều 26 khoản 1)', kieu: 'select', luaChon: QUY_HOACH_D26, canCu: C('Điều 50 khoản 2 điểm a'), hienKhi: (d) => !khongXetQuyHoach(d) },
         { key: 'dk_datDai', label: 'Đạt: phù hợp mục đích sử dụng đất theo giấy tờ hợp pháp về đất đai', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 1')}; ${L('Điều 44 khoản 1 điểm a')}` },
-        { key: 'dk_quyHoach', label: 'Đạt: thiết kế phù hợp quy hoạch đã chọn', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 2')}; ${L('Điều 44 khoản 1 điểm b')}`, hienKhi: (d) => !giuQuyMo(d) },
+        { key: 'dk_quyHoach', label: 'Đạt: thiết kế phù hợp quy hoạch đã chọn', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 2')}; ${L('Điều 44 khoản 1 điểm b')}`, hienKhi: (d) => !khongXetQuyHoach(d) },
         { key: 'dk_anToan', label: 'Đạt: an toàn kết cấu công trình và công trình lân cận; môi trường; PCCC; hạ tầng kỹ thuật, hành lang bảo vệ, khoảng cách an toàn', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 3')}; ${L('Điều 44 khoản 1 điểm c')}` },
         { key: 'dk_thietKe', label: 'Đạt: thiết kế đã được lập, thẩm định, phê duyệt theo quy định', kieu: 'checkbox', canCu: C('Điều 50 khoản 4') },
         { key: 'doiChieuKhongApDung', label: 'Không có hồ sơ thiết kế đã thẩm định để đối chiếu (điểm a khoản 6 Điều 54 ghi "nếu có")', kieu: 'checkbox', canCu: C('Điều 54 khoản 6 điểm a') },
@@ -373,7 +422,10 @@ const ph = (ma: string, mucDo: PhatHien['mucDo'], noiDung: string, canCu?: strin
 export function dieuKienChuaDat(d: DuLieuForm): string[] {
   const ds: [string, string, boolean][] = [
     ['dk_datDai', 'phù hợp mục đích sử dụng đất', true],
-    ['dk_quyHoach', 'phù hợp quy hoạch', !giuQuyMo(d)],
+    ['dk_quyHoach', 'phù hợp quy hoạch', !khongXetQuyHoach(d)],
+    ['dk_chuaThuHoiDat', 'quy hoạch chưa thực hiện, chưa có quyết định thu hồi đất', laCoThoiHan(d)],
+    ['dk_quyMoThoiHan', 'quy mô, thời hạn tồn tại phù hợp văn bản UBND tỉnh', laCoThoiHan(d)],
+    ['dk_camKetPhaDo', 'cam kết tự phá dỡ', laCoThoiHan(d)],
     ['dk_anToan', 'an toàn, môi trường, PCCC, hạ tầng', true],
     ['dk_thietKe', 'thiết kế đã thẩm định, phê duyệt', true],
     ['dk_doiChieuBanVe', 'bản vẽ khớp hồ sơ đã thẩm định', !(co(d, 'doiChieuKhongApDung') && !rong(d.lyDoKhongDoiChieu))],
@@ -437,6 +489,39 @@ FORM_HO_SO_GPXD.quyTac.push(
       : null,
   },
   {
+    ma: 'co_thoi_han',
+    kiem: (d) => {
+      if (!laCoThoiHan(d)) return null
+      const out: PhatHien[] = []
+      // Codex Mẫu 05 #3: NĐ không cấm thẳng di dời có thời hạn, chỉ giao tỉnh quy định quy mô cho xây mới, sửa chữa,
+      // cải tạo → cảnh báo + đối chiếu thủ công; hệ thống chưa dựng nội dung di dời trong Mẫu 05 (chặn xuất).
+      if (laDiDoi(d)) out.push(ph('co_thoi_han_di_doi', 'canh_bao', 'Di dời có thời hạn: NĐ 217 chỉ giao UBND tỉnh quy định quy mô cho xây dựng mới và sửa chữa, cải tạo — cần đối chiếu pháp lý thủ công; hệ thống chưa hỗ trợ xuất Mẫu 05 cho di dời.', C('Điều 52 khoản 4, khoản 5'), 'coThoiHan'))
+      if (laCapMoi(d) && la(d, 'keHoachSdDatXa', 'co')) {
+        if (!co(d, 'qua02NamKhsdd')) out.push(ph('co_thoi_han_khsdd', 'loi', 'Khu vực đã có kế hoạch sử dụng đất cấp xã: không cấp giấy phép có thời hạn để xây dựng mới, chỉ cấp để sửa chữa, cải tạo (trừ trường hợp quá 02 năm nêu tại khoản 4).', C('Điều 52 khoản 4'), 'keHoachSdDatXa'))
+        else {
+          // Codex Mẫu 05 #6: ngoại lệ 02 năm phải kiểm được bằng ngày phê duyệt kế hoạch, không chỉ một ô xác nhận.
+          const pd = chuoi(d.ngayPheDuyetKhsdd); const tn = chuoi(d.ngayTiepNhan)
+          if (/^\d{4}-\d{2}-\d{2}$/.test(pd) && tn) {
+            const du2Nam = `${Number(pd.slice(0, 4)) + 2}${pd.slice(4) === '-02-29' ? '-02-28' : pd.slice(4)}`
+            if (tn < du2Nam) out.push(ph('co_thoi_han_khsdd_2nam', 'loi', `Kế hoạch sử dụng đất cấp xã phê duyệt ngày ${pd}: đến ngày tiếp nhận ${tn} chưa đủ 02 năm (${du2Nam}) — chưa thuộc trường hợp ngoại lệ.`, C('Điều 52 khoản 4'), 'qua02NamKhsdd'))
+          }
+        }
+      }
+      // Đ52 k1 a: chưa có quyết định thu hồi đất; k1 c: giấy tờ hợp pháp về đất đai theo Đ55.
+      if (la(d, 'giayToDat', 'thu_hoi_dat')) out.push(ph('co_thoi_han_thu_hoi', 'loi', 'Đã có quyết định thu hồi đất: không đủ điều kiện cấp giấy phép có thời hạn.', C('Điều 52 khoản 1 điểm a'), 'giayToDat'))
+      else if (!rong(d.giayToDat) && !laGiayToDat(d)) out.push(ph('co_thoi_han_giay_to_dat', 'loi', 'Giấy phép có thời hạn cần giấy tờ hợp pháp về đất đai theo Điều 55 (không dùng văn bản chấp thuận phương án tuyến thay thế).', C('Điều 52 khoản 1 điểm c; Điều 55'), 'giayToDat'))
+      const cc = soTu(d.chieuCao); const ccMax = soTu(d.chieuCaoToiDaUbnd)
+      if (dangNha(d) && cc != null && ccMax != null && cc > ccMax) out.push(ph('co_thoi_han_chieu_cao', 'loi', `Chiều cao công trình ${cc} m vượt chiều cao tối đa ${ccMax} m theo văn bản của UBND tỉnh.`, C('Điều 52 khoản 1 điểm b'), 'chieuCao'))
+      const den = chuoi(d.thoiHanTonTaiDen); const tran = chuoi(d.hanTonTaiToiDaUbnd)
+      // Codex Mẫu 05 #5: chỉ so với ngày CẤP — ngày thông báo không cấp không phải mốc của giấy phép.
+      const mocCap = la(d, 'ketQua', 'cap') ? chuoi(d.ngayKetQua) : ''
+      if (den && mocCap && den <= mocCap) out.push(ph('thu_tu_ngay:thoiHanTonTaiDen', 'loi', `Ngày được tồn tại đến (${den}) phải sau ngày cấp giấy phép (${mocCap}).`, 'Mẫu số 05 mục 2', 'thoiHanTonTaiDen'))
+      if (den && tran && den > tran) out.push(ph('co_thoi_han_vuot_tran', 'loi', `Công trình được tồn tại đến ${den}, quá ngày giới hạn ${tran} theo văn bản của UBND tỉnh.`, C('Điều 52 khoản 1 điểm b'), 'thoiHanTonTaiDen'))
+      out.push(ph('co_thoi_han_don', 'thong_tin', 'Hồ sơ như cấp phép từng loại công trình (Điều 57); tiêu đề đơn đổi thành "Đơn đề nghị cấp giấy phép xây dựng có thời hạn". Hết thời hạn tồn tại mà quy hoạch chưa thực hiện: cơ quan đã cấp phép thông báo gia hạn thời gian tồn tại.', C('Điều 62 khoản 2; Điều 52 khoản 3')))
+      return out
+    },
+  },
+  {
     ma: 'so_lieu',
     kiem: (d) => {
       const out: PhatHien[] = []
@@ -489,6 +574,7 @@ FORM_HO_SO_GPXD.quyTac.push(
       const thieu: string[] = []
       const can = (k: string, ten: string, dk = true) => { if (dk && !co(d, k)) thieu.push(ten) }
       can('hs_don', 'đơn Mẫu số 01')
+      can('hs_donCoThoiHan', 'đơn ghi đúng tiêu đề "Đơn đề nghị cấp giấy phép xây dựng có thời hạn"', laCoThoiHan(d))
       if (!(laGiayToDat(d) && co(d, 'datTrenCsdlQg'))) can('hs_datDai', 'giấy tờ về đất đai / văn bản chấp thuận tuyến / quyết định thu hồi đất')
       can('hs_qdPheDuyetDuAn', 'quyết định phê duyệt dự án', coThietKe(d))
       can('hs_baoCaoThamTra', 'báo cáo kết quả thẩm tra', coThamTra(d))
@@ -526,19 +612,25 @@ FORM_HO_SO_GPXD.quyTac.push(
 
 // ───────────────────────── Điều kiện xuất Mẫu 03 Phụ lục II ─────────────────────────
 
-export type MauXuatGpxd = 'pl2-03' | 'pl2-04'
+export type MauXuatGpxd = 'pl2-03' | 'pl2-04' | 'pl2-05'
+export const TEN_MAU_GPXD: Record<MauXuatGpxd, string> = {
+  'pl2-03': 'Mẫu 03 PL II — Giấy phép xây dựng mới',
+  'pl2-04': 'Mẫu 04 PL II — Giấy phép sửa chữa, cải tạo, di dời',
+  'pl2-05': 'Mẫu 05 PL II — Giấy phép xây dựng có thời hạn',
+}
 
-/** Mẫu giấy phép của hồ sơ: cấp mới → Mẫu 03; sửa chữa, cải tạo, di dời → Mẫu 04 Phụ lục II. */
-export function mauCuaHoSo(d: DuLieuForm): MauXuatGpxd { return laCapMoi(d) ? 'pl2-03' : 'pl2-04' }
+/** Mẫu giấy phép của hồ sơ: có thời hạn → Mẫu 05; cấp mới → Mẫu 03; sửa chữa, cải tạo, di dời → Mẫu 04 Phụ lục II. */
+export function mauCuaHoSo(d: DuLieuForm): MauXuatGpxd { return laCoThoiHan(d) ? 'pl2-05' : laCapMoi(d) ? 'pl2-03' : 'pl2-04' }
 
 export function dieuKienXuatGpxd(mau: MauXuatGpxd, d: DuLieuForm, loiForm: PhatHien[], canhBao: PhatHien[] = []): string[] {
-  if (mau !== 'pl2-03' && mau !== 'pl2-04') return ['Mẫu không hỗ trợ.']
+  if (!Object.hasOwn(TEN_MAU_GPXD, mau)) return ['Mẫu không hỗ trợ.']
   const chan: string[] = []
-  if (mau !== mauCuaHoSo(d)) chan.push(mau === 'pl2-03' ? 'Hồ sơ sửa chữa, cải tạo, di dời dùng Mẫu số 04, không dùng Mẫu số 03.' : 'Hồ sơ cấp mới dùng Mẫu số 03, không dùng Mẫu số 04.')
+  if (mau !== mauCuaHoSo(d)) chan.push(`Hồ sơ này dùng Mẫu số ${mauCuaHoSo(d).slice(-2)}, không dùng Mẫu số ${mau.slice(-2)} Phụ lục II.`)
   const tq = xacDinhThamQuyenGp(d)
   if (tq.coQuan !== 'so_xay_dung') chan.push(`Thẩm quyền: ${tq.noiDung}`)
   if (rong(d.tenCongTrinh) || rong(d.chuDauTu)) chan.push('Thiếu tên công trình hoặc chủ đầu tư.')
   if (!la(d, 'ketQua', 'cap')) chan.push('Chỉ xuất giấy phép khi kết quả là "Cấp giấy phép xây dựng".')
+  if (laCoThoiHan(d) && laDiDoi(d)) chan.push('Di dời có thời hạn chưa được hỗ trợ xuất Mẫu số 05 — đối chiếu pháp lý và lập giấy phép thủ công.')
   if (co(d, 'laNhaORiengLe')) chan.push('Nhà ở riêng lẻ (hồ sơ Điều 60, mục 2.7 Mẫu 03) chưa được hỗ trợ ở đợt này — lập giấy phép thủ công.')
   for (const l of loiForm) chan.push(l.noiDung)
   for (const c of canhBao) if (c.ma === 'ho_so_thieu') chan.push(c.noiDung)

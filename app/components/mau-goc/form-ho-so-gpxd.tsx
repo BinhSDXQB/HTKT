@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronRight, Save, FileDown, Scale, CalendarClock, AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react'
 import { kiemTraForm, cacTruongHien, type DinhNghiaForm, type DuLieuForm, type PhatHien, type GiaTri } from '@/lib/form-thong-minh/kiem-tra'
 import { hienNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, mauCuaHoSo } from '@/lib/mau-goc/nd217-gpxd'
+import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, mauCuaHoSo, TEN_MAU_GPXD, type MauXuatGpxd } from '@/lib/mau-goc/nd217-gpxd'
 import { FORM_HO_SO_GPXD_DC, xacDinhThamQuyenDc, tinhMocDc, dieuKienXuatDc } from '@/lib/mau-goc/nd217-gpxd-dc'
 import { saveHoSoGpxd, xoaHoSoGpxd } from '@/app/actions/ho-so-gpxd'
 import { saveHoSoGpxdDc, xoaHoSoGpxdDc } from '@/app/actions/ho-so-gpxd-dc'
@@ -29,11 +29,11 @@ type CauHinh = {
 const CAU_HINH: Record<'cap' | 'dc', CauHinh> = {
   cap: {
     base: '/dashboard/phong-qlhd-xd/ho-so-gpxd', ten: 'Hồ sơ cấp giấy phép xây dựng', form: FORM_HO_SO_GPXD,
-    moTa: 'Nhập theo đơn Mẫu số 01 Phụ lục II NĐ 217/2026: cấp mới, sửa chữa, cải tạo, di dời (công trình không theo tuyến / theo tuyến). Hệ thống kiểm thẩm quyền, miễn phép, hồ sơ, điều kiện, thời hạn và xuất giấy phép Mẫu số 03 hoặc 04.',
+    moTa: 'Nhập theo đơn Mẫu số 01 Phụ lục II NĐ 217/2026: cấp mới, sửa chữa, cải tạo, di dời, có thời hạn (công trình không theo tuyến / theo tuyến). Hệ thống kiểm thẩm quyền, miễn phép, hồ sơ, điều kiện, thời hạn và xuất giấy phép Mẫu số 03, 04 hoặc 05.',
     macDinh: { hinhThucNop: 'truc_tuyen', loaiCapPhep: 'moi', loaiCongTrinhGp: 'khong_theo_tuyen', nhomDacThu: 'thong_thuong', loaiChuDauTu: 'to_chuc', hs_don: true },
     thamQuyen: xacDinhThamQuyenGp, moc: tinhMocGp,
-    mau: (d) => (mauCuaHoSo(d) === 'pl2-03' ? { ma: 'pl2-03', ten: 'Mẫu 03 PL II — Giấy phép xây dựng mới' } : { ma: 'pl2-04', ten: 'Mẫu 04 PL II — Giấy phép sửa chữa, cải tạo, di dời' }),
-    chan: (ma, d, l, c) => dieuKienXuatGpxd(ma as 'pl2-03' | 'pl2-04', d, l, c),
+    mau: (d) => { const ma = mauCuaHoSo(d); return { ma, ten: TEN_MAU_GPXD[ma] } },
+    chan: (ma, d, l, c) => dieuKienXuatGpxd(ma as MauXuatGpxd, d, l, c),
     luu: saveHoSoGpxd, xoa: xoaHoSoGpxd,
   },
   dc: {

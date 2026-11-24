@@ -16,7 +16,7 @@ import { docBanGhi, LINH_VUC_BCNCKT, LINH_VUC_BCKTKT, LINH_VUC_GPXD, LINH_VUC_GP
 // Xuất văn bản theo mẫu NĐ 217/2026 từ hồ sơ ĐÃ LƯU (không nhận dữ liệu tự do từ client) → văn bản luôn khớp
 // hồ sơ trong CSDL. Kiểm tra lại toàn bộ quy tắc ở máy chủ trước khi xuất. Mỗi mẫu chỉ đọc đúng loại hồ sơ
 // của nó (linhVuc):
-//   03/08/15/16 — hồ sơ thẩm định BCNCKT (PL I) · 06 — hồ sơ thẩm định BCKTKT (PL I) · pl2-03, pl2-04 — hồ sơ GPXD (PL II)
+//   03/08/15/16 — hồ sơ thẩm định BCNCKT (PL I) · 06 — hồ sơ thẩm định BCKTKT (PL I) · pl2-03, pl2-04, pl2-05 — hồ sơ GPXD (PL II)
 //   · pl2-dc — phụ lục điều chỉnh/gia hạn của hồ sơ Mẫu 02 (PL II)
 // GET /api/mau-goc/nd217/03?id=<id hồ sơ>
 
@@ -50,6 +50,7 @@ const MAU: Record<string, CauHinhMau> = {
   },
   'pl2-03': gpxd('pl2-03', 'Mẫu số 03 PL II'),
   'pl2-04': gpxd('pl2-04', 'Mẫu số 04 PL II'),
+  'pl2-05': gpxd('pl2-05', 'Mẫu số 05 PL II'),
   'pl2-dc': {
     linhVuc: LINH_VUC_GPXD_DC, module: 'ho_so_gpxd_dc', form: FORM_HO_SO_GPXD_DC,
     chan: (d, l, c) => dieuKienXuatDc('pl2-dc', d, l, c), xuat: (d) => xuatMauGpxdDc('pl2-dc', d), tenTep: TEN_TEP_MAU_GPXD_DC['pl2-dc'], nhan: 'phụ lục điều chỉnh/gia hạn GPXD (Mẫu số 02 PL II)',
