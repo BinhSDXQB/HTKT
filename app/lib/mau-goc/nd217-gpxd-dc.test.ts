@@ -123,11 +123,22 @@ test('Phụ lục gia hạn: lần thứ mấy, 12 tháng kể từ ngày gia h�
 
 // ── Ca kiểm cho phát hiện Codex 24/11/2026 (Mẫu 02) ──
 
-test('Codex M02 #1: đổi cấp — trong khu → BQL; dự án nhiều công trình xét cấp cao nhất; giấy phép của xã lên cấp II → cán bộ xác minh', () => {
+test('Codex M02 #1: đổi cấp — trong khu → BQL; dự án nhiều công trình xét cấp cao nhất', () => {
   const doi = { ...DC, thayDoiCap: true, capSauDieuChinh: 'III' }
   assert.equal(xacDinhThamQuyenDc({ ...doi, trongKhuKinhTe: true }).coQuan, 'bql_khu')
   assert.equal(xacDinhThamQuyenDc({ ...doi, capCaoNhatDuAn: 'II' }).coQuan, 'so_xay_dung')
-  assert.equal(xacDinhThamQuyenDc({ ...doi, coQuanCapGp: 'ubnd_xa', capSauDieuChinh: 'II' }).coQuan, 'chua_du_thong_tin')
+})
+
+test('Chính quyền 2 cấp (người dùng chốt 24/11/2026): giấy phép của huyện cũ/xã, điều chỉnh lên cấp II+ → Sở; không đổi cấp → xã', () => {
+  const len = { ...DC, thayDoiCap: true, capSauDieuChinh: 'II' }
+  for (const cq of ['ubnd_xa', 'ubnd_huyen_cu']) {
+    const r = xacDinhThamQuyenDc({ ...len, coQuanCapGp: cq })
+    assert.equal(r.coQuan, 'so_xay_dung')
+    assert.match(r.canCu, /khoản 4 điểm d/)
+  }
+  assert.equal(xacDinhThamQuyenDc({ ...len, coQuanCapGp: 'ubnd_huyen_cu', capSauDieuChinh: 'III' }).coQuan, 'ubnd_xa')
+  assert.equal(xacDinhThamQuyenDc({ ...DC, coQuanCapGp: 'ubnd_huyen_cu' }).coQuan, 'ubnd_xa')
+  assert.deepEqual(xuat({ ...len, coQuanCapGp: 'ubnd_huyen_cu' }), [])
 })
 
 test('Codex M02 #2: hạn khởi công lấy theo giấy phép nếu có; vượt 12 tháng thì cảnh báo', () => {

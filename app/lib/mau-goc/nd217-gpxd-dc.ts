@@ -77,8 +77,11 @@ export function xacDinhThamQuyenDc(d: DuLieuForm): { coQuan: CoQuanDc; noiDung: 
     const iSau = THU_TU.indexOf(chuoi(d.capSauDieuChinh)); const iDuAn = THU_TU.indexOf(chuoi(d.capCaoNhatDuAn))
     const capXet = THU_TU[Math.max(iSau, iDuAn)]
     if (capXet === 'III' || capXet === 'IV') return { coQuan: 'ubnd_xa', noiDung: 'Sau điều chỉnh công trình (dự án) là cấp III/IV: thẩm quyền theo cấp sau điều chỉnh — UBND cấp xã.', canCu: C('Điều 53 khoản 1, khoản 4 điểm c, d') }
+    // Giấy phép do UBND huyện cũ/UBND xã cấp, sau điều chỉnh lên cấp II trở lên: người dùng chốt 24/11/2026 "theo chính
+    // quyền 2 cấp" — thẩm quyền theo cấp sau điều chỉnh (Đ53 k4 d): cấp II trở lên thuộc Sở (k3), không chuyển xã theo
+    // Đ76 k22 (k22 áp cho điều chỉnh, gia hạn, cấp lại KHÔNG làm thay đổi cấp lên mức thuộc Sở).
     if (la(d, 'coQuanCapGp', 'ubnd_huyen_cu', 'ubnd_xa')) {
-      return { coQuan: 'chua_du_thong_tin', noiDung: 'Giấy phép do UBND cấp huyện cũ/cấp xã cấp, sau điều chỉnh công trình lên cấp II trở lên: điểm d khoản 4 Điều 53 (theo cấp sau điều chỉnh → Sở) giao thoa với khoản 22 Điều 76 / điểm a khoản 4 Điều 53 — cán bộ xác minh, không tự kết luận.', canCu: C('Điều 53 khoản 4 điểm a, d; Điều 76 khoản 22') }
+      return { coQuan: 'so_xay_dung', noiDung: 'Giấy phép do UBND cấp huyện (trước đây)/cấp xã cấp, sau điều chỉnh công trình lên cấp II trở lên: thẩm quyền theo cấp sau điều chỉnh — Sở Xây dựng giải quyết.', canCu: C('Điều 53 khoản 3, khoản 4 điểm d') }
     }
     if (la(d, 'coQuanCapGp', 'so_xay_dung')) return { coQuan: 'so_xay_dung', noiDung: 'Sau điều chỉnh công trình vẫn thuộc cấp do Sở cấp phép.', canCu: C('Điều 53 khoản 3, khoản 4 điểm d') }
   }
