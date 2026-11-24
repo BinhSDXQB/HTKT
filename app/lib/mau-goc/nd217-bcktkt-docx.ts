@@ -29,7 +29,7 @@ function mau06(d: DuLieuForm): Paragraph[] {
 
   const phapLy = [
     d.hs_chuTruong === true ? '- Văn bản quyết định/chấp thuận chủ trương đầu tư;' : '',
-    d.hs_quyHoach === true ? '- Văn bản phê duyệt và bản vẽ quy hoạch làm căn cứ lập dự án;' : '',
+    d.hs_quyHoach === true ? '- Văn bản phê duyệt/chấp thuận và bản vẽ của quy hoạch (căn cứ) làm cơ sở lập dự án theo khoản 1 Điều 26 Nghị định số 217/2026/NĐ-CP;' : '',
     ...dongNoiDung(chuoi(d.vanBanPhapLyKhac)).map((x) => `- ${x.replace(/^[-–•]\s*/, '').replace(/[;.]$/, '')};`),
   ].filter(Boolean)
   const taiLieu = [
@@ -42,7 +42,7 @@ function mau06(d: DuLieuForm): Paragraph[] {
 
   const dienTich = soTu(d.dienTichDat)
   const out: Paragraph[] = [
-    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo kinh tế - kỹ thuật ${ten}`),
+    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo kinh tế - kỹ thuật ${ten}`, true),
     center([run(`Kính gửi: ${cqcb}.`)], 240),
     justify([run(`${CQ} đã nhận Văn bản số ${v(d, 'soVanBanDeNghi')} ${ngayChu(chuoi(d.ngayVanBanDeNghi))} của ${cqcb} đề nghị thẩm định Báo cáo kinh tế - kỹ thuật ${ten}.`)]),
     justify([run('Căn cứ Luật Xây dựng ngày 10 tháng 12 năm 2025;')], 40),
@@ -94,7 +94,12 @@ function mau06(d: DuLieuForm): Paragraph[] {
   nd(5, 'Sự phù hợp của thiết kế bản vẽ thi công với quy hoạch làm cơ sở lập dự án theo quy định tại khoản 1 Điều 26 Nghị định số 217/2026/NĐ-CP:', 'kq06_quyHoach')
   nd(6, 'Khả năng kết nối với hạ tầng kỹ thuật khu vực (nếu có):', 'kq06_haTang')
   nd(7, 'Sự tuân thủ quy chuẩn kỹ thuật và việc áp dụng tiêu chuẩn theo quy định của pháp luật về tiêu chuẩn, quy chuẩn kỹ thuật:', 'kq06_quyChuan')
-  nd(8, 'Sự đáp ứng yêu cầu của thiết kế bản vẽ thi công về bảo đảm an toàn công trình và biện pháp bảo đảm an toàn công trình lân cận; đánh giá giải pháp thiết kế về phòng cháy và chữa cháy theo quy định của pháp luật về phòng cháy, chữa cháy và cứu nạn, cứu hộ (nếu có):', 'kq06_anToanPccc')
+  // IV.8 nêu rõ nguồn kết quả (Codex #2): Đ31 k7 b giao chủ đầu tư thẩm định nội dung này, Sở tổng hợp (k8).
+  out.push(justify([run('8. Sự đáp ứng yêu cầu của thiết kế bản vẽ thi công về bảo đảm an toàn công trình và biện pháp bảo đảm an toàn công trình lân cận; đánh giá giải pháp thiết kế về phòng cháy và chữa cháy theo quy định của pháp luật về phòng cháy, chữa cháy và cứu nạn, cứu hộ (nếu có):')], 40))
+  const nguon = chuoi(d.nguonKqAnToan)
+  if (nguon === 'chu_dau_tu') out.push(justify([run(`Theo kết quả thẩm định của chủ đầu tư tại ${v(d, 'vanBanKqChuDauTu')} (điểm b khoản 7 Điều 31 Nghị định số 217/2026/NĐ-CP):`)], 40))
+  else if (nguon === 'khac') out.push(justify([run(`Căn cứ ${v(d, 'canCuKqAnToanKhac')}:`)], 40))
+  out.push(...doanTuDo(chuoi(d.kq06_anToanPccc)))
   // Ba trạng thái: để trống ≠ "không có" — chỉ khẳng định "không có" khi cán bộ chọn rõ.
   if (chuoi(d.thietKeCongNghe) === 'khong') out.push(justify([run('9. Sự phù hợp của thiết kế công nghệ với các yêu cầu của dự án (đối với dự án có thiết kế công nghệ): dự án không có thiết kế công nghệ.')], 40))
   else nd(9, 'Sự phù hợp của thiết kế công nghệ với các yêu cầu của dự án (đối với dự án có thiết kế công nghệ):', 'kq06_congNghe')

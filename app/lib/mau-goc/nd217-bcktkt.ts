@@ -51,28 +51,51 @@ export const NGUON_VON_BCKTKT = LC([
 const TY = 1_000_000_000
 const co = (d: DuLieuForm, k: string) => d[k] === true
 const la = (d: DuLieuForm, k: string, ...v: string[]) => v.includes(chuoi(d[k]))
-const hienTongMucKhongGpmb = (d: DuLieuForm) => la(d, 'truongHopBcktkt', 'duoi_40_ty')
-const hienChiPhiXayDung = (d: DuLieuForm) => la(d, 'truongHopBcktkt', 'mua_sam')
+/** Dự án có chọn điểm `v` của Đ27 k2 không (được chọn nhiều điểm — Codex 24/11/2026 #3). */
+export const coDiem = (d: DuLieuForm, v: string) => Array.isArray(d.truongHopBcktkt) && d.truongHopBcktkt.includes(v)
+const hienTongMucKhongGpmb = (d: DuLieuForm) => coDiem(d, 'duoi_40_ty')
+const hienChiPhiXayDung = (d: DuLieuForm) => coDiem(d, 'mua_sam')
+const laBaoTriKhongLapDuAn = (d: DuLieuForm) => coDiem(d, 'sua_chua_bao_tri') && co(d, 'baoTriKhongLapDuAn')
 const coThamTra = (d: DuLieuForm) => !rong(d.thuocDienThamTra) && !la(d, 'thuocDienThamTra', 'khong')
 
 // ───────────────────────── Diện lập BCKTKT (Đ27 k2) ─────────────────────────
 
 export type KetQuaDien = { hopLe: boolean | null; noiDung: string; canCu: string; truong?: string }
 
-/** Dự án có thuộc trường hợp chỉ cần lập BCKTKT không. null = chưa đủ dữ liệu để kết luận. */
+/**
+ * Dự án có thuộc trường hợp chỉ cần lập BCKTKT không. null = chưa đủ dữ liệu để kết luận.
+ * Chọn được nhiều điểm: đạt MỘT điểm là thuộc diện; không đạt điểm đang xét chỉ có nghĩa là không thuộc
+ * điểm đó, không tự kết luận "phải lập BCNCKT" (dự án tôn giáo trên 40 tỷ vẫn thuộc điểm a).
+ */
 export function xetDienBcktkt(d: DuLieuForm): KetQuaDien {
-  const k2 = (diem: string) => C(`Điều 27 khoản 2 điểm ${diem}`)
   if (la(d, 'phamViTrinh', 'thanh_phan_doc_lap')) {
     return { hopLe: false, noiDung: 'Dự án thành phần độc lập: quy mô không thuộc trường hợp được lập Báo cáo kinh tế - kỹ thuật → phải lập Báo cáo nghiên cứu khả thi.', canCu: C('Điều 28 khoản 3 điểm c'), truong: 'phamViTrinh' }
   }
-  const th = chuoi(d.truongHopBcktkt)
-  if (!th) return { hopLe: null, noiDung: 'Chưa chọn trường hợp dự án chỉ cần lập Báo cáo kinh tế - kỹ thuật.', canCu: C('Điều 27 khoản 2'), truong: 'truongHopBcktkt' }
+  if (laBaoTriKhongLapDuAn(d)) {
+    return { hopLe: false, noiDung: 'Công tác bảo trì thực hiện trên cơ sở thiết kế xây dựng của công trình hiện hữu hoặc không cần lập thiết kế: không phải lập dự án đầu tư xây dựng, nên không có BCKTKT để thẩm định.', canCu: C('Điều 27 khoản 4'), truong: 'baoTriKhongLapDuAn' }
+  }
+  const ds = Array.isArray(d.truongHopBcktkt) ? d.truongHopBcktkt : []
+  if (!ds.length) return { hopLe: null, noiDung: 'Chưa chọn trường hợp dự án chỉ cần lập Báo cáo kinh tế - kỹ thuật.', canCu: C('Điều 27 khoản 2'), truong: 'truongHopBcktkt' }
+  const kq = ds.map((th) => xetMotDiem(d, th))
+  const dat = kq.filter((x) => x.hopLe === true)
+  if (dat.length) return { hopLe: true, noiDung: dat.map((x) => x.noiDung).join(' '), canCu: dat.map((x) => x.canCu).join('; ') }
+  const chua = kq.find((x) => x.hopLe === null)
+  if (chua) return chua
+  return {
+    hopLe: false,
+    noiDung: `${kq.map((x) => x.noiDung).join(' ')} Nếu dự án không thuộc điểm nào khác của khoản 2 Điều 27 thì phải lập Báo cáo nghiên cứu khả thi.`,
+    canCu: kq.map((x) => x.canCu).join('; '), truong: kq[0].truong,
+  }
+}
+
+function xetMotDiem(d: DuLieuForm, th: string): KetQuaDien {
+  const k2 = (diem: string) => C(`Điều 27 khoản 2 điểm ${diem}`)
   if (th === 'ton_giao') return { hopLe: true, noiDung: 'Dự án sử dụng cho mục đích tôn giáo.', canCu: k2('a') }
   if (th === 'nao_vet') return { hopLe: true, noiDung: 'Dự án nạo vét duy tu luồng hàng hải công cộng, đường thủy nội địa.', canCu: k2('d') }
   if (th === 'duoi_40_ty') {
     const tm = soTu(d.tongMucKhongGpmb)
     if (tm == null) return { hopLe: null, noiDung: 'Nhập tổng mức đầu tư KHÔNG gồm chi phí bồi thường, giải phóng mặt bằng, tiền sử dụng đất để đối chiếu ngưỡng 40 tỷ đồng.', canCu: k2('b'), truong: 'tongMucKhongGpmb' }
-    if (tm > 40 * TY) return { hopLe: false, noiDung: `Tổng mức đầu tư (không gồm bồi thường, GPMB, tiền sử dụng đất) ${tm.toLocaleString('vi-VN')} đồng vượt 40 tỷ đồng → không thuộc điểm b, phải lập Báo cáo nghiên cứu khả thi.`, canCu: k2('b'), truong: 'tongMucKhongGpmb' }
+    if (tm > 40 * TY) return { hopLe: false, noiDung: `Tổng mức đầu tư (không gồm bồi thường, GPMB, tiền sử dụng đất) ${tm.toLocaleString('vi-VN')} đồng vượt 40 tỷ đồng → không thuộc điểm b.`, canCu: k2('b'), truong: 'tongMucKhongGpmb' }
     return { hopLe: true, noiDung: 'Tổng mức đầu tư (không gồm bồi thường, GPMB, tiền sử dụng đất) không quá 40 tỷ đồng.', canCu: k2('b') }
   }
   if (th === 'sua_chua_bao_tri') {
@@ -91,7 +114,13 @@ export function xetDienBcktkt(d: DuLieuForm): KetQuaDien {
     if (!(cp < 0.1 * tm)) return { hopLe: false, noiDung: 'Chi phí xây dựng không dưới 10% tổng mức đầu tư → không thuộc điểm đ.', canCu: k2('đ'), truong: 'chiPhiXayDung' }
     return { hopLe: true, noiDung: 'Chi phí xây dựng dưới 10% tổng mức đầu tư và không quá 20 tỷ đồng.', canCu: k2('đ') }
   }
-  return { hopLe: null, noiDung: 'Trường hợp không hợp lệ.', canCu: C('Điều 27 khoản 2'), truong: 'truongHopBcktkt' }
+  return { hopLe: null, noiDung: `Trường hợp "${th}" không hợp lệ.`, canCu: C('Điều 27 khoản 2'), truong: 'truongHopBcktkt' }
+}
+
+/** Người quyết định đầu tư ghi ở Mẫu 04 có giống UBND/Chủ tịch UBND tỉnh không (chỉ để cảnh báo, không kết luận). */
+export function nguoiQddtLaTinh(s: string): boolean {
+  const x = s.normalize('NFC').toLowerCase()
+  return /(ủy|uỷ) ban nhân dân tỉnh|ubnd tỉnh|chủ tịch (ủy|uỷ) ban nhân dân tỉnh|chủ tịch ubnd tỉnh/.test(x)
 }
 
 // ───────────────────────── Thẩm quyền ─────────────────────────
@@ -118,6 +147,10 @@ export function xacDinhThamQuyenBcktkt(d: DuLieuForm): KetQuaThamQuyenBcktkt {
   }
   if (rong(d.vanBanGiaoChuTri)) {
     return { coQuan: 'chua_du_thong_tin', noiDung: 'UBND tỉnh quyết định đầu tư: Sở chỉ thẩm định khi có văn bản của người quyết định đầu tư giao Sở chủ trì — nhập văn bản giao.', canCu: C('Điều 31 khoản 3') }
+  }
+  // Hệ thống không đọc được nội dung văn bản giao (Codex #1): cán bộ phải xác nhận đã đối chiếu.
+  if (!co(d, 'daDoiChieuVanBanGiao')) {
+    return { coQuan: 'chua_du_thong_tin', noiDung: 'Chưa xác nhận đã đối chiếu văn bản giao: do người quyết định đầu tư ban hành, giao Sở chủ trì thẩm định BCKTKT của chính dự án này.', canCu: C('Điều 31 khoản 3') }
   }
   return {
     coQuan: 'so_duoc_giao',
@@ -152,8 +185,12 @@ export const FORM_HO_SO_BCKTKT: DinhNghiaForm = {
         { key: 'capQuyetDinhDauTu', label: 'Cấp quyết định đầu tư', kieu: 'select', batBuoc: true, luaChon: CAP_QUYET_DINH_DAU_TU, canCu: C('Điều 31 khoản 3') },
         { key: 'vanBanGiaoChuTri', label: 'Văn bản giao Sở chủ trì thẩm định (số, ngày, cơ quan ban hành)', kieu: 'text', doDaiToiDa: 300, canCu: C('Điều 31 khoản 3'),
           hienKhi: (d) => la(d, 'capQuyetDinhDauTu', 'ubnd_tinh'), batBuocKhi: (d) => la(d, 'capQuyetDinhDauTu', 'ubnd_tinh') },
-        { key: 'truongHopBcktkt', label: 'Trường hợp chỉ cần lập Báo cáo kinh tế - kỹ thuật', kieu: 'select', batBuoc: true, luaChon: TRUONG_HOP_BCKTKT, canCu: C('Điều 27 khoản 2'),
-          goiY: 'Người quyết định đầu tư được yêu cầu lập BCNCKT thay cho BCKTKT (Điều 27 khoản 3) — khi đó dùng hồ sơ BCNCKT.' },
+        { key: 'daDoiChieuVanBanGiao', label: 'Đã đối chiếu: văn bản do người quyết định đầu tư ban hành, giao Sở chủ trì thẩm định BCKTKT của chính dự án này', kieu: 'checkbox', canCu: C('Điều 31 khoản 3'),
+          hienKhi: (d) => la(d, 'capQuyetDinhDauTu', 'ubnd_tinh') },
+        { key: 'truongHopBcktkt', label: 'Trường hợp chỉ cần lập Báo cáo kinh tế - kỹ thuật (chọn mọi điểm có thể áp dụng)', kieu: 'multiselect', batBuoc: true, luaChon: TRUONG_HOP_BCKTKT, canCu: C('Điều 27 khoản 2'),
+          goiY: 'Đạt một điểm là thuộc diện. Người quyết định đầu tư được yêu cầu lập BCNCKT thay cho BCKTKT (Điều 27 khoản 3) — khi đó dùng hồ sơ BCNCKT.' },
+        { key: 'baoTriKhongLapDuAn', label: 'Công tác bảo trì thực hiện trên cơ sở thiết kế xây dựng của công trình hiện hữu hoặc không cần lập thiết kế xây dựng', kieu: 'checkbox', canCu: C('Điều 27 khoản 4'),
+          hienKhi: (d) => coDiem(d, 'sua_chua_bao_tri') },
         { key: 'tongMucKhongGpmb', label: 'Tổng mức đầu tư không gồm bồi thường, GPMB, tiền sử dụng đất', kieu: 'number', min: 0, donVi: 'đồng', canCu: C('Điều 27 khoản 2 điểm b'),
           hienKhi: hienTongMucKhongGpmb, batBuocKhi: hienTongMucKhongGpmb },
         { key: 'chiPhiXayDung', label: 'Chi phí xây dựng (không gồm chi phí thiết bị)', kieu: 'number', min: 0, donVi: 'đồng', canCu: C('Điều 27 khoản 2 điểm đ'),
@@ -202,7 +239,7 @@ export const FORM_HO_SO_BCKTKT: DinhNghiaForm = {
         { key: 'hs_vanBanDeNghi', label: 'Văn bản đề nghị thẩm định theo Mẫu số 04', kieu: 'checkbox', canCu: 'Mẫu số 04 Phụ lục I' },
         { key: 'hs_chuTruong', label: 'Văn bản quyết định / chấp thuận chủ trương đầu tư (nếu có)', kieu: 'checkbox', canCu: C('Điều 30 khoản 1 điểm a') },
         { key: 'laCaiTaoGiuNguyen', label: 'Sửa chữa, cải tạo, nâng cấp hoặc xây thay thế công trình hiện có, GIỮ NGUYÊN mục tiêu, địa điểm, quy mô', kieu: 'checkbox', canCu: C('Điều 26 khoản 2') },
-        { key: 'hs_quyHoach', label: 'Văn bản phê duyệt và bản vẽ quy hoạch làm căn cứ lập dự án (hoặc mã số thông tin đồ án quy hoạch)', kieu: 'checkbox', canCu: C('Điều 26 khoản 1; Điều 31 khoản 6 điểm đ'),
+        { key: 'hs_quyHoach', label: 'Căn cứ quy hoạch lập dự án theo một trong các điểm a–i khoản 1 Điều 26 (quy hoạch đô thị và nông thôn, quy hoạch ngành, quy hoạch tỉnh, thiết kế đô thị/quy chế quản lý kiến trúc, phương án tuyến/vị trí/mặt bằng tổng thể được chấp thuận...) kèm văn bản và bản vẽ', kieu: 'checkbox', canCu: C('Điều 26 khoản 1; Điều 31 khoản 6 điểm đ'),
           hienKhi: (d) => !co(d, 'laCaiTaoGiuNguyen') },
         { key: 'vanBanPhapLyKhac', label: 'Văn bản pháp lý khác (mỗi dòng một văn bản: số, ngày, trích yếu)', kieu: 'textarea', doDaiToiDa: 5000, viTriMau: 'Mẫu 04 mục II.1' },
         { key: 'hs_khaoSat', label: 'Hồ sơ khảo sát xây dựng phục vụ lập dự án', kieu: 'checkbox', canCu: 'Mẫu số 04 mục II.2' },
@@ -241,9 +278,16 @@ export const FORM_HO_SO_BCKTKT: DinhNghiaForm = {
           goiY: 'Dự án cải tạo giữ nguyên mục tiêu, địa điểm, quy mô: ghi "không yêu cầu căn cứ quy hoạch (khoản 2 Điều 26 NĐ 217)".' },
         { key: 'kq06_haTang', label: 'IV.6 Khả năng kết nối hạ tầng kỹ thuật khu vực (nếu có)', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 06 mục IV.6' },
         { key: 'kq06_quyChuan', label: 'IV.7 Tuân thủ quy chuẩn kỹ thuật, áp dụng tiêu chuẩn', kieu: 'textarea', doDaiToiDa: 8000, canCu: 'Mẫu số 06 mục IV.7' },
-        { key: 'vanBanKqChuDauTu', label: 'Văn bản kết quả thẩm định của chủ đầu tư về an toàn công trình, PCCC của TKBVTC (số, ngày)', kieu: 'text', doDaiToiDa: 300,
+        // Codex #2: IV.8 phải nêu nguồn kết quả. Đ31 k7 b: người QĐĐT giao chủ đầu tư thẩm định nội dung
+        // điểm h k3 Đ26 Luật; k8: cơ quan chủ trì tổng hợp kết quả đó "(nếu có)".
+        { key: 'nguonKqAnToan', label: 'Nguồn kết quả đánh giá an toàn công trình, PCCC của TKBVTC (mục IV.8)', kieu: 'radio', canCu: C('Điều 31 khoản 7 điểm b, khoản 8'),
+          luaChon: LC([['chu_dau_tu', 'Kết quả thẩm định của chủ đầu tư (Sở tổng hợp)'], ['khac', 'Trường hợp khác — ghi rõ căn cứ']]),
+          batBuocKhi: (d) => !rong(d.ketLuan) },
+        { key: 'vanBanKqChuDauTu', label: 'Văn bản kết quả thẩm định của chủ đầu tư (số, ngày)', kieu: 'text', doDaiToiDa: 300,
           canCu: `${L('Điều 26 khoản 3 điểm h')}; ${C('Điều 31 khoản 7 điểm b, khoản 8')}`,
-          goiY: 'Người quyết định đầu tư giao chủ đầu tư thẩm định nội dung này; Sở tổng hợp vào mục IV.8.' },
+          hienKhi: (d) => la(d, 'nguonKqAnToan', 'chu_dau_tu'), batBuocKhi: (d) => la(d, 'nguonKqAnToan', 'chu_dau_tu') },
+        { key: 'canCuKqAnToanKhac', label: 'Căn cứ của trường hợp khác (vd văn bản giao ghi rõ Sở thẩm định cả nội dung này)', kieu: 'text', doDaiToiDa: 300,
+          hienKhi: (d) => la(d, 'nguonKqAnToan', 'khac'), batBuocKhi: (d) => la(d, 'nguonKqAnToan', 'khac') },
         { key: 'kq06_anToanPccc', label: 'IV.8 An toàn công trình, an toàn công trình lân cận; giải pháp PCCC (nếu có)', kieu: 'textarea', doDaiToiDa: 8000, canCu: L('Điều 26 khoản 3 điểm h') },
         { key: 'thietKeCongNghe', label: 'Dự án có thiết kế công nghệ không', kieu: 'radio', luaChon: LC([['co', 'Có'], ['khong', 'Không']]), canCu: L('Điều 26 khoản 3 điểm d'),
           batBuocKhi: (d) => !rong(d.ketLuan) },
@@ -283,7 +327,16 @@ FORM_HO_SO_BCKTKT.quyTac.push(
       const r = xacDinhThamQuyenBcktkt(d)
       if (r.coQuan === 'so_duoc_giao') return ph('tham_quyen', 'thong_tin', r.noiDung, r.canCu)
       if (r.coQuan === 'chua_du_thong_tin') return ph('tham_quyen', 'canh_bao', r.noiDung, r.canCu)
-      return ph('tham_quyen', 'loi', `${r.noiDung} Sở không thẩm định hồ sơ này → trả lại, nêu rõ lý do.`, r.canCu, 'loaiDuAn')
+      // Codex #6: không khẳng định "phải trả hồ sơ" — chỉ nói ngoài phạm vi chức năng này, cần kiểm tra.
+      return ph('tham_quyen', 'loi', `${r.noiDung} Hồ sơ nằm ngoài phạm vi chức năng này (Sở chủ trì khi UBND tỉnh quyết định đầu tư và giao) — kiểm tra văn bản giao, phân cấp trước khi trả lại.`, r.canCu, 'loaiDuAn')
+    },
+  },
+  {
+    ma: 'nguoi_qddt_khop',
+    kiem: (d) => {
+      const s = chuoi(d.nguoiQuyetDinhDauTu)
+      if (!s || !la(d, 'capQuyetDinhDauTu', 'ubnd_tinh') || nguoiQddtLaTinh(s)) return null
+      return ph('nguoi_qddt_khop', 'canh_bao', `"Người quyết định đầu tư" ghi "${s}" nhưng cấp quyết định đầu tư chọn UBND tỉnh — đối chiếu lại văn bản đề nghị.`, 'Mẫu số 04 mục I.6', 'nguoiQuyetDinhDauTu')
     },
   },
   {
@@ -322,7 +375,8 @@ FORM_HO_SO_BCKTKT.quyTac.push(
       const out: PhatHien[] = []
       const truoc = (a: string, b: string, nhanA: string, nhanB: string) => {
         const x = chuoi(d[a]); const y = chuoi(d[b])
-        if (x && y && y < x) out.push(ph(`ngay:${b}`, 'loi', `${nhanB} (${y}) không thể trước ${nhanA} (${x}).`, undefined, b))
+        // Mã riêng `thu_tu_ngay:` (Codex #11): `ngay:` là lỗi ĐỊNH DẠNG ở kiem-tra.ts, sẽ chặn lưu.
+        if (x && y && y < x) out.push(ph(`thu_tu_ngay:${b}`, 'loi', `${nhanB} (${y}) không thể trước ${nhanA} (${x}).`, undefined, b))
       }
       truoc('ngayVanBanDeNghi', 'ngayTiepNhan', 'ngày văn bản đề nghị', 'Ngày nhận hồ sơ')
       truoc('ngayTiepNhan', 'ngayYeuCauBoSung', 'ngày nhận hồ sơ', 'Ngày yêu cầu bổ sung')
@@ -371,7 +425,9 @@ FORM_HO_SO_BCKTKT.quyTac.push(
       if (!rong(d.ngayYeuCauBoSung) && rong(d.ngayNhanBoSung)) out.push(ph('ket_luan_chua_bo_sung', 'loi', 'Chưa nhận hồ sơ bổ sung theo yêu cầu thì chưa đủ căn cứ kết luận thẩm định.', undefined, 'ketLuan'))
       const thieu = mucThieuDanhGia(d)
       if (thieu.length) out.push(ph('ket_luan_thieu_danh_gia', 'loi', `Kết quả thẩm định phải đánh giá từng nội dung — còn trống ${thieu.length} mục ở phần IV.`, L('Điều 26 khoản 3'), thieu[0]))
-      if (rong(d.vanBanKqChuDauTu)) out.push(ph('chua_co_kq_chu_dau_tu', 'canh_bao', 'Chưa ghi văn bản kết quả thẩm định của chủ đầu tư về an toàn công trình, PCCC của TKBVTC — Sở tổng hợp kết quả này (khoản 8 Điều 31).', C('Điều 31 khoản 7 điểm b, khoản 8'), 'vanBanKqChuDauTu'))
+      if (rong(d.nguonKqAnToan)) out.push(ph('chua_co_nguon_iv8', 'loi', 'Chưa xác định nguồn kết quả an toàn công trình, PCCC của TKBVTC (mục IV.8): người quyết định đầu tư giao chủ đầu tư thẩm định nội dung này, Sở tổng hợp.', C('Điều 31 khoản 7 điểm b, khoản 8'), 'nguonKqAnToan'))
+      else if (la(d, 'nguonKqAnToan', 'chu_dau_tu') && rong(d.vanBanKqChuDauTu)) out.push(ph('chua_co_kq_chu_dau_tu', 'loi', 'Chưa ghi văn bản kết quả thẩm định của chủ đầu tư.', C('Điều 31 khoản 7 điểm b, khoản 8'), 'vanBanKqChuDauTu'))
+      else if (la(d, 'nguonKqAnToan', 'khac') && rong(d.canCuKqAnToanKhac)) out.push(ph('chua_co_can_cu_iv8', 'loi', 'Chưa ghi căn cứ của trường hợp khác cho mục IV.8.', C('Điều 31 khoản 7 điểm b'), 'canCuKqAnToanKhac'))
       if (la(d, 'ketLuan', 'du') && !rong(d.yeuCauHoanThien)) out.push(ph('ket_luan_mau_thuan', 'canh_bao', 'Kết luận "đủ điều kiện" nhưng vẫn ghi yêu cầu hoàn thiện — cân nhắc chọn "chỉ đủ điều kiện sau khi hoàn thiện".', 'Mẫu số 06 mục V', 'ketLuan'))
       return out
     },
@@ -393,6 +449,8 @@ export function dieuKienXuatBcktkt(mau: MauXuatBcktkt, d: DuLieuForm, loiForm: P
   if (co(d, 'dungThamDinh')) chan.push('Hồ sơ đã dừng thẩm định — không lập thông báo.')
   if (rong(d.ketLuan)) chan.push('Chưa chọn kết luận thẩm định.')
   for (const l of loiForm) chan.push(l.noiDung)
-  for (const c of canhBao) if (c.ma === 'ho_so_thieu') chan.push(c.noiDung)
+  // Hồ sơ thiếu chặn kết luận "đủ"/"đủ sau hoàn thiện"; vẫn cho thông báo "chưa đủ điều kiện" để nêu lý do
+  // (Codex #4). Đang chờ hồ sơ bổ sung thì vẫn chặn (quy tắc ket_luan_chua_bo_sung).
+  if (!la(d, 'ketLuan', 'chua_du')) for (const c of canhBao) if (c.ma === 'ho_so_thieu') chan.push(c.noiDung)
   return [...new Set(chan)]
 }

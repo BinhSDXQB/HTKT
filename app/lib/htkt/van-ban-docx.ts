@@ -39,7 +39,10 @@ export function dateLine(d?: Date | null): string {
 }
 
 // Khối quốc hiệu + tiêu ngữ (NĐ 30/2020). soPrefix vd "SXD-HTKT" (công văn) hoặc "QĐ-SXD".
-export function buildHeading(soVanBan: string | undefined, ngay: Date | null | undefined, trichYeuCongVan?: string): Paragraph[] {
+// `ngayTrongKhiThieu`: dự thảo chưa có ngày thì in "ngày … tháng … năm …" thay vì tự lấy ngày hôm nay
+// (mặc định false để giữ hành vi cũ của các văn bản khác).
+export function buildHeading(soVanBan: string | undefined, ngay: Date | null | undefined, trichYeuCongVan?: string, ngayTrongKhiThieu = false): Paragraph[] {
+  const dongNgay = !ngay && ngayTrongKhiThieu ? `${DIA_DANH}, ngày … tháng … năm …` : dateLine(ngay)
   const heading: Paragraph[] = [
     new Paragraph({
       tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after: 0 },
@@ -69,7 +72,7 @@ export function buildHeading(soVanBan: string | undefined, ngay: Date | null | u
     tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after: trichYeuCongVan ? 0 : 240 },
     children: [
       run(`Số: ${soVanBan || PH}`, { size: SIZE_XS }),
-      new TextRun({ text: `\t${dateLine(ngay)}`, font: FONT, size: SIZE_SM, italics: true }),
+      new TextRun({ text: `\t${dongNgay}`, font: FONT, size: SIZE_SM, italics: true }),
     ],
   }))
   // Công văn: dòng "V/v ..." nằm dưới Số (canh giữa cột trái)

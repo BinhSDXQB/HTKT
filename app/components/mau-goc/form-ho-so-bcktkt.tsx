@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronRight, Save, FileDown, Scale, ClipboardCheck, AlertTriangle, CheckCircle2, Trash2, CalendarClock } from 'lucide-react'
@@ -22,6 +22,9 @@ export function FormHoSoBcktkt({ banGhi }: { banGhi?: BanGhiBcnckt }) {
   const [daSua, setDaSua] = useState(false)
   const [thongBao, setThongBao] = useState<{ loai: 'ok' | 'loi'; text: string } | null>(null)
   const [dangLuu, startLuu] = useTransition()
+  // Bản đang hiển thị mới nhất: sửa tiếp trong lúc đang lưu thì không được đánh dấu "đã lưu" (Codex 24/11/2026).
+  const dMoiNhat = useRef(d)
+  useEffect(() => { dMoiNhat.current = d }, [d])
 
   const kq = useMemo(() => kiemTraForm(FORM_HO_SO_BCKTKT, d), [d])
   const tq = useMemo(() => xacDinhThamQuyenBcktkt(d), [d])
@@ -43,9 +46,10 @@ export function FormHoSoBcktkt({ banGhi }: { banGhi?: BanGhiBcnckt }) {
 
   const luu = () => startLuu(async () => {
     setHienHet(true)
-    const r = await saveHoSoBcktkt({ id, updatedAt, hoSo: d })
+    const guiDi = d
+    const r = await saveHoSoBcktkt({ id, updatedAt, hoSo: guiDi })
     if (!r.ok) { setThongBao({ loai: 'loi', text: r.error }); return }
-    setDaSua(false); setUpdatedAt(r.updatedAt)
+    setDaSua(dMoiNhat.current !== guiDi); setUpdatedAt(r.updatedAt)
     setThongBao({ loai: 'ok', text: 'Đã lưu hồ sơ.' })
     if (!id) { setId(r.id); router.replace(`${BASE}/${r.id}`) } else router.refresh()
   })
