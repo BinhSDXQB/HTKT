@@ -158,3 +158,14 @@ test('Codex M02 #6: thẩm định gia hạn tính từ ngày nhận hồ sơ, k
 test('Codex M02 #7: "bổ sung không đạt" bị ẩn (đã xoá ngày nhận bổ sung) thì không chặn', () => {
   assert.deepEqual(xuat({ ...DC, boSungKhongDat: true }), [])
 })
+
+test('Gia hạn sớm (người dùng chốt 24/11/2026): chỉ cảnh báo, không chặn; còn ≤ 30 ngày thì không cảnh báo', () => {
+  // GH: cấp 20/07/2026 → hết hiệu lực khởi công 20/07/2027; tiếp nhận 17/11/2026 còn 245 ngày
+  const kq = kiemTraForm(FORM_HO_SO_GPXD_DC, GH)
+  const cb = kq.canhBao.find((c) => c.ma === 'gia_han_som')
+  assert.ok(cb)
+  assert.match(cb!.noiDung, /còn 245 ngày/)
+  assert.deepEqual(xuat(GH), [])
+  const sat = kiemTraForm(FORM_HO_SO_GPXD_DC, { ...GH, hanKhoiCongTrenGp: '2026-12-10' })
+  assert.ok(!sat.canhBao.some((c) => c.ma === 'gia_han_som'))
+})

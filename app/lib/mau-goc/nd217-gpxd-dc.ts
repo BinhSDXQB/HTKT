@@ -53,6 +53,15 @@ export function congThang(iso: string, n: number): NgayISO | null {
   return isoNgay(new Date(Date.UTC(y, m, Math.min(ngay, cuoiThang))))
 }
 
+/** Ngưỡng nội bộ (không phải quy định): giấy phép còn hơn số ngày này mà đề nghị gia hạn thì cảnh báo "gia hạn sớm". */
+export const NGUONG_GIA_HAN_SOM = 30
+
+/** Số ngày lịch từ `tu` đến `den` (âm nếu `den` trước `tu`). */
+function soNgayGiua(tu: string, den: string): number | null {
+  const a = parseNgay(tu); const b = parseNgay(den)
+  return a && b ? Math.round((b.getTime() - a.getTime()) / 86400000) : null
+}
+
 // ───────────────────────── Thẩm quyền ─────────────────────────
 
 export type CoQuanDc = 'so_xay_dung' | 'ubnd_xa' | 'bql_khu' | 'khac' | 'chua_du_thong_tin'
@@ -301,6 +310,13 @@ FORM_HO_SO_GPXD_DC.quyTac.push(
       if (tren && max && tren > max) out.push(ph('han_gp_qua_12_thang', 'canh_bao', `Hạn khởi công ghi ${tren} vượt 12 tháng kể từ ngày cấp/gia hạn (${max}) — kiểm tra lại.`, C('Điều 49 khoản 10'), 'hanKhoiCongTrenGp'))
       const h = hanKhoiCongHienTai(d); const tn = chuoi(d.ngayTiepNhan)
       if (h && tn && tn > h) out.push(ph('gia_han_sau_het_hieu_luc', 'canh_bao', `Đề nghị gia hạn tiếp nhận ngày ${tn}, sau ngày giấy phép hết hiệu lực khởi công (${h}) — đối chiếu khoản 3 Điều 63 trước khi giải quyết.`, C('Điều 49 khoản 10; Điều 63 khoản 3 điểm a'), 'ngayTiepNhan'))
+      // Gia hạn SỚM (người dùng chốt 24/11/2026: chỉ cảnh báo, không chặn). Luật không cấm đề nghị trước hạn, nhưng
+      // hạn mới tính 12 tháng từ ngày gia hạn (Đ49 k10) nên phần hiệu lực còn lại bị "mất" và vẫn tính một lần gia hạn.
+      // Ngưỡng 30 ngày là quy ước nội bộ để tránh cảnh báo thừa, KHÔNG phải quy định pháp luật.
+      const conLai = h && tn ? soNgayGiua(tn, h) : null
+      if (conLai != null && conLai > NGUONG_GIA_HAN_SOM) {
+        out.push(ph('gia_han_som', 'canh_bao', `Giấy phép còn ${conLai} ngày hiệu lực khởi công (đến ${h}). Gia hạn bây giờ thì hạn mới chỉ tính 12 tháng kể từ ngày gia hạn — thực tế chỉ kéo dài thêm khoảng ${365 - conLai} ngày, và vẫn tính là một trong 02 lần gia hạn tối đa. Trao đổi với chủ đầu tư trước khi giải quyết.`, C('Điều 49 khoản 10; Điều 63 khoản 3 điểm a'), 'ngayTiepNhan'))
+      }
       return out
     },
   },
