@@ -41,6 +41,7 @@ const P_THAM_DINH = ['phong-qlhd-xd', 'phong-clct', 'phong-htkt']
 const HO_SO_BCNCKT = '/dashboard/phong-qlhd-xd/ho-so-bcnckt'
 const HO_SO_BCKTKT = '/dashboard/phong-qlhd-xd/ho-so-bcktkt'
 const HO_SO_GPXD = '/dashboard/phong-qlhd-xd/ho-so-gpxd'
+const HO_SO_GPXD_DC = '/dashboard/phong-qlhd-xd/ho-so-gpxd-dieu-chinh'
 
 export const DANH_MUC_MAU_GOC: MauGoc[] = [
   // ── NĐ 217/2026 — Phụ lục I ──
@@ -64,7 +65,7 @@ export const DANH_MUC_MAU_GOC: MauGoc[] = [
 
   // ── NĐ 217/2026 — Phụ lục II (giấy phép xây dựng) ──
   { ma: 'nd217-pl2-01', vanBan: ND217, phuLuc: 'II', so: '01', ten: 'Đơn đề nghị cấp giấy phép xây dựng mới (công trình không theo tuyến/theo tuyến trong đô thị/tín ngưỡng, tôn giáo/tượng đài, tranh hoành tráng/nhà ở riêng lẻ/sửa chữa, cải tạo/có thời hạn)', benLap: 'to_chuc_ca_nhan', canCu: 'Điều 57 khoản 1 điểm a', phong: ['phong-qlhd-xd'], trangThai: 'form', duongDan: HO_SO_GPXD },
-  { ma: 'nd217-pl2-02', vanBan: ND217, phuLuc: 'II', so: '02', ten: 'Đơn đề nghị điều chỉnh/gia hạn/cấp lại giấy phép xây dựng', benLap: 'to_chuc_ca_nhan', canCu: 'Phụ lục II', phong: ['phong-qlhd-xd'], trangThai: 'chua' },
+  { ma: 'nd217-pl2-02', vanBan: ND217, phuLuc: 'II', so: '02', ten: 'Đơn đề nghị điều chỉnh/gia hạn/cấp lại giấy phép xây dựng', benLap: 'to_chuc_ca_nhan', canCu: 'Điều 63; Điều 64', phong: ['phong-qlhd-xd'], trangThai: 'form', duongDan: HO_SO_GPXD_DC },
   { ma: 'nd217-pl2-03', vanBan: ND217, phuLuc: 'II', so: '03', ten: 'Giấy phép xây dựng mới/điều chỉnh/gia hạn', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 49; Điều 54', phong: ['phong-qlhd-xd'], trangThai: 'form', duongDan: HO_SO_GPXD },
   { ma: 'nd217-pl2-04', vanBan: ND217, phuLuc: 'II', so: '04', ten: 'Giấy phép sửa chữa, cải tạo, di dời công trình', benLap: 'co_quan_chuyen_mon', canCu: 'Điều 51; Điều 61', phong: ['phong-qlhd-xd'], trangThai: 'form', duongDan: HO_SO_GPXD },
   { ma: 'nd217-pl2-05', vanBan: ND217, phuLuc: 'II', so: '05', ten: 'Giấy phép xây dựng có thời hạn', benLap: 'co_quan_chuyen_mon', canCu: 'Phụ lục II', phong: ['phong-qlhd-xd'], trangThai: 'chua' },

@@ -10,6 +10,7 @@ import { chuanHoaDuLieu, kiemTraForm, chuoi, type DinhNghiaForm, type DuLieuForm
 export const LINH_VUC_BCNCKT = 'phong-qlhd-xd/ho-so-bcnckt'
 export const LINH_VUC_BCKTKT = 'phong-qlhd-xd/ho-so-bcktkt'
 export const LINH_VUC_GPXD = 'phong-qlhd-xd/ho-so-gpxd'
+export const LINH_VUC_GPXD_DC = 'phong-qlhd-xd/ho-so-gpxd-dieu-chinh'
 export const PHIEN_BAN_FORM = 1
 
 export type BanGhiBcnckt = {

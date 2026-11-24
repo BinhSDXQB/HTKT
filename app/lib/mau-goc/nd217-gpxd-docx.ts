@@ -5,9 +5,12 @@ import { chuoi, soTu, cacTruongHien, type DuLieuForm } from '@/lib/form-thong-mi
 import { parseNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
 import { CAP_CONG_TRINH } from './nd217-bcnckt'
 import { FORM_HO_SO_GPXD, laDiDoi, type MauXuatGpxd } from './nd217-gpxd'
+import { FORM_HO_SO_GPXD_DC, laGiaHan, congThang, type MauXuatGpxdDc } from './nd217-gpxd-dc'
+import { hienNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
 
 // Mẫu số 03 Phụ lục II NĐ 217/2026/NĐ-CP — GIẤY PHÉP XÂY DỰNG MỚI, phần 2.1 (không theo tuyến) và 2.3 (theo
-// tuyến); Mẫu số 04 — GIẤY PHÉP SỬA CHỮA, CẢI TẠO, DI DỜI (thêm 24/11/2026). Câu chữ từng dòng chép nguyên văn bản Công báo trong kho VBPL (đọc 24/11/2026); thiếu dữ liệu in
+// tuyến); Mẫu số 04 — GIẤY PHÉP SỬA CHỮA, CẢI TẠO, DI DỜI; phụ lục "ĐIỀU CHỈNH/GIA HẠN GIẤY PHÉP" (khối cuối
+// Mẫu 03, Đ63 k3 c) cho hồ sơ Mẫu 02 (thêm 24/11/2026). Câu chữ từng dòng chép nguyên văn bản Công báo trong kho VBPL (đọc 24/11/2026); thiếu dữ liệu in
 // "…………" để cán bộ điền tay. Bố cục theo mẫu: cơ quan cấp phép trái, quốc hiệu và ngày phải, "Số: …/GPXD"
 // dưới tiêu đề. Số định danh cá nhân của chủ đầu tư là cá nhân KHÔNG lưu trong hệ thống → để trống.
 
@@ -25,7 +28,7 @@ function ngayChu(iso: string): string {
   return d ? `ngày ${d.getUTCDate()} tháng ${d.getUTCMonth() + 1} năm ${d.getUTCFullYear()}` : 'ngày … tháng … năm …'
 }
 
-function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string, loai?: string): Paragraph[] {
+function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string | null, loai?: string): Paragraph[] {
   const tab = (trai: TextRun, phai: TextRun, after = 0) => new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: RIGHT_TAB }], spacing: { after }, children: [trai, phai] })
   return [
     tab(run('UBND TỈNH QUẢNG TRỊ', { size: 24 }), new TextRun({ text: '\tCỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', font: FONT, size: 24, bold: true })),
@@ -33,9 +36,9 @@ function dauGiayPhep(d: DuLieuForm, tieuDe: string, hauToSo: string, loai?: stri
     tab(run('________', { size: 24 }), new TextRun({ text: '\t_______________________', font: FONT, size: 24 }), 60),
     tab(run(''), new TextRun({ text: `\tQuảng Trị, ${ngayChu(chuoi(d.ngayKetQua))}`, font: FONT, size: 26, italics: true }), 240),
     // Chưa có số hoặc ngày cấp → ghi rõ là dự thảo ngay trong tệp (Codex #4).
-    ...(!chuoi(d.soGiayPhep) || !chuoi(d.ngayKetQua) ? [center([run('DỰ THẢO', { bold: true, italics: true })], 120)] : []),
+    ...((hauToSo && !chuoi(d.soGiayPhep)) || !chuoi(d.ngayKetQua) ? [center([run('DỰ THẢO', { bold: true, italics: true })], 120)] : []),
     center([run(tieuDe, { bold: true })], 60),
-    center([run(`Số: ${chuoi(d.soGiayPhep) || '…'}/${hauToSo}`)], loai ? 60 : 240),
+    ...(hauToSo ? [center([run(`Số: ${chuoi(d.soGiayPhep) || '…'}/${hauToSo}`)], loai ? 60 : 240)] : []),
     ...(loai ? [center([run(`(Sử dụng cho công trình: ${loai})`, { italics: true })], 240)] : []),
   ]
 }
@@ -207,6 +210,47 @@ function mau04(d: DuLieuForm): Paragraph[] {
 export const TEN_TEP_MAU_GPXD: Record<MauXuatGpxd, string> = {
   'pl2-03': 'PL2_Mau03_Giay_phep_xay_dung_moi',
   'pl2-04': 'PL2_Mau04_Giay_phep_sua_chua_cai_tao_di_doi',
+}
+
+// ── Phụ lục điều chỉnh / gia hạn giấy phép (Đ63 k3 c) ──
+// Nội dung lấy khối "ĐIỀU CHỈNH/GIA HẠN GIẤY PHÉP" cuối Mẫu 03 (và tiêu đề biến thể "GIẤY PHÉP XÂY DỰNG ĐIỀU
+// CHỈNH/GIA HẠN"); dòng "Kèm theo Giấy phép…" thêm vào vì đây là bản phụ lục rời (Đ63 k3 c: "cấp dưới dạng bản phụ
+// lục bổ sung kèm theo giấy phép xây dựng đã cấp"). Gia hạn: thời hạn khởi công 12 tháng kể từ ngày gia hạn (Đ49 k10).
+// Các dòng "Kèm theo…", "Công trình", "Địa điểm", thời gian hoàn thành, "Các nội dung khác… giữ nguyên" là nội dung
+// BỔ SUNG ngoài khối mẫu để phụ lục rời nhận diện được giấy phép — người ký duyệt lại trước khi phát hành.
+function phuLucDc(d: DuLieuForm): Paragraph[] {
+  const giaHan = laGiaHan(d)
+  const tg = soTu(d.thoiGianHoanThanh)
+  const out: Paragraph[] = [
+    ...dauGiayPhep(d, giaHan ? 'GIA HẠN GIẤY PHÉP' : 'ĐIỀU CHỈNH GIẤY PHÉP', null),
+    center([run(`(Phụ lục kèm theo Giấy phép xây dựng số ${v(d, 'soGpDaCap')} ngày ${hienNgay(chuoi(d.ngayGpDaCap))} cấp cho ${v(d, 'chuDauTu')})`, { italics: true })], 240),
+    dong(`Công trình: ${v(d, 'tenCongTrinh')}`),
+    dong(`Địa điểm xây dựng: ${chuoi(d.loDatSo) ? `Lô đất số ${chuoi(d.loDatSo)}, ` : ''}${v(d, 'viTriXayDung')}`),
+  ]
+  if (giaHan) {
+    const lan = (soTu(d.soLanDaGiaHan) ?? 0) + 1
+    const hanMoi = chuoi(d.ngayKetQua) ? congThang(chuoi(d.ngayKetQua), 12) : null
+    out.push(dong(`1. Nội dung điều chỉnh/gia hạn: Gia hạn lần thứ ${lan} Giấy phép xây dựng nêu trên. Thời hạn khởi công xây dựng đến ngày ${hanMoi ? hienNgay(hanMoi) : PH} (12 tháng kể từ ngày gia hạn — khoản 10 Điều 49, điểm a khoản 3 Điều 63 Nghị định số 217/2026/NĐ-CP).`))
+  } else {
+    const dongDc = chuoi(d.noiDungDieuChinh).split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+    out.push(dong('1. Nội dung điều chỉnh/gia hạn:'))
+    for (const x of dongDc.length ? dongDc : [PH]) out.push(dong(`- ${x.replace(/^[-–•]\s*/, '')}`))
+  }
+  out.push(
+    dong(`Dự kiến thời gian hoàn thành công trình theo thiết kế điều chỉnh/gia hạn: ${tg == null ? PH : tg} tháng.`),
+    dong('Các nội dung khác của Giấy phép xây dựng nêu trên giữ nguyên.'),
+    ...buildSigning(chuoi(d.chucDanhKy) || 'GIÁM ĐỐC', chuoi(d.nguoiKy) || undefined, ['- Chủ đầu tư;', '- Lưu: VT, QLHĐXD.']),
+  )
+  return out
+}
+
+export const TEN_TEP_MAU_GPXD_DC: Record<MauXuatGpxdDc, string> = { 'pl2-dc': 'PL2_Phu_luc_dieu_chinh_gia_han_GPXD' }
+
+export async function xuatMauGpxdDc(mau: MauXuatGpxdDc, duLieu: DuLieuForm): Promise<Buffer> {
+  if (mau !== 'pl2-dc') throw new Error('Mẫu không hỗ trợ')
+  const hien = new Set(cacTruongHien(FORM_HO_SO_GPXD_DC, duLieu).map((t) => t.key))
+  const d: DuLieuForm = Object.fromEntries(Object.entries(duLieu).filter(([k]) => hien.has(k)))
+  return Buffer.from(await Packer.toBuffer(wrap(phuLucDc(d))))
 }
 
 export async function xuatMauGpxd(mau: MauXuatGpxd, duLieu: DuLieuForm): Promise<Buffer> {

@@ -19,6 +19,10 @@ import { type LichNghi, type NgayISO, congNgayLamViec, LICH_NGHI_CO_DINH } from 
 import { CAN_CU_ND217, CAP_CONG_TRINH } from './nd217-bcnckt'
 
 const C = (s: string) => `${s} ${CAN_CU_ND217}`
+
+/** Ngày NĐ 217/2026 có hiệu lực (Đ75 k1). Hồ sơ cấp, điều chỉnh, gia hạn, cấp lại GPXD nộp trước ngày này theo
+ *  NĐ 175/2024 thì tiếp tục xử lý theo NĐ 175/2024 (Đ76 k19). */
+export const NGAY_HIEU_LUC_ND217 = '2026-07-01'
 const L = (s: string) => `${s} Luật Xây dựng năm 2025`
 const LC = (pairs: [string, string][]): LuaChon[] => pairs.map(([value, label]) => ({ value, label }))
 
@@ -155,7 +159,7 @@ export function tinhMocGp(d: DuLieuForm, lich: LichNghi = LICH_NGHI_CO_DINH): { 
     moc.push({ ma: 'han_bo_sung', nhan: 'Hạn chủ đầu tư bổ sung hồ sơ (02 ngày làm việc)', ngay: cong(nhan || tb, 2), canCu: C('Điều 54 khoản 2 điểm b'),
       ghiChu: nhan ? 'Tính từ ngày nhận thông báo.' : 'TẠM tính từ ngày gửi thông báo.' })
   }
-  if (co(d, 'boSungKhongDat') && !rong(d.ngayNhanBoSung)) {
+  if (boSungKhongDatHieuLuc(d)) {
     moc.push({ ma: 'han_bao_khong_cap', nhan: 'Hạn thông báo lý do không cấp (01 ngày làm việc)', ngay: cong(chuoi(d.ngayNhanBoSung), 1), canCu: C('Điều 54 khoản 2 điểm b') })
   }
   if (co(d, 'coLayYKien') && !rong(d.ngayGuiLayYKien)) {
@@ -170,9 +174,11 @@ export function tinhMocGp(d: DuLieuForm, lich: LichNghi = LICH_NGHI_CO_DINH): { 
 // Codex 24/11/2026 #1: "Đã cấp" chỉ khi có số, ngày và hồ sơ đủ điều kiện xuất giấy phép; "Không cấp" chỉ khi
 // có ngày và lý do. Thiếu một điều kiện thì vẫn là "Đang xử lý".
 export function trangThaiGpxd(d: DuLieuForm): 'MOI' | 'DANG_XU_LY' | 'HOAN_THANH' | 'HUY' {
-  if (la(d, 'ketQua', 'khong_cap') && !rong(d.ngayKetQua) && !rong(d.lyDoKhongCap)) return 'HUY'
+  const kq = kiemTraForm(FORM_HO_SO_GPXD, d)
+  // "Không cấp" chỉ đóng hồ sơ khi ngày tháng hợp lệ, đúng thứ tự (Codex Mẫu 02 #5).
+  const ngaySai = kq.loi.some((l) => /^(ngay|thu_tu_ngay):/.test(l.ma))
+  if (la(d, 'ketQua', 'khong_cap') && !rong(d.ngayKetQua) && !rong(d.lyDoKhongCap) && !ngaySai) return 'HUY'
   if (la(d, 'ketQua', 'cap') && !rong(d.soGiayPhep) && !rong(d.ngayKetQua)) {
-    const kq = kiemTraForm(FORM_HO_SO_GPXD, d)
     if (dieuKienXuatGpxd(mauCuaHoSo(d), d, kq.loi, kq.canhBao).length === 0) return 'HOAN_THANH'
   }
   if (!rong(d.ngayThongBaoBoSung) || co(d, 'coLayYKien') || !rong(d.ketQua)) return 'DANG_XU_LY'
@@ -200,6 +206,8 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
         { key: 'dienThoai', label: 'Số điện thoại liên hệ', kieu: 'text', doDaiToiDa: 30, viTriMau: 'Mẫu 01 mục 1' },
         { key: 'ngayDon', label: 'Ngày đơn', kieu: 'date', batBuoc: true },
         { key: 'ngayTiepNhan', label: 'Ngày tiếp nhận hồ sơ', kieu: 'date', batBuoc: true, canCu: C('Điều 54 khoản 1 điểm a') },
+        { key: 'apDungNd175', label: 'Xác nhận: hồ sơ đã nộp theo NĐ 175/2024 trước 01/7/2026 và chưa được giải quyết (xử lý theo NĐ 175)', kieu: 'checkbox', canCu: C('Điều 76 khoản 19'),
+          hienKhi: (d) => { const tn = chuoi(d.ngayTiepNhan); return !!tn && tn < NGAY_HIEU_LUC_ND217 } },
         { key: 'hinhThucNop', label: 'Hình thức nộp', kieu: 'radio', batBuoc: true, canCu: C('Điều 54 khoản 1; Điều 56 khoản 1'),
           luaChon: LC([['truc_tuyen', 'Trực tuyến (Cổng DVC quốc gia)'], ['truc_tiep', 'Trực tiếp tại Bộ phận Một cửa'], ['buu_chinh', 'Bưu chính công ích']]) },
         { key: 'lyDoKhongTrucTuyen', label: 'Sự cố khách quan, đột xuất khiến không thực hiện được trực tuyến', kieu: 'text', doDaiToiDa: 300, canCu: C('Điều 54 khoản 1'),
@@ -376,6 +384,27 @@ export function dieuKienChuaDat(d: DuLieuForm): string[] {
   return ds.filter(([k, , ap]) => ap && !co(d, k)).map(([, t]) => t)
 }
 
+/** Bổ sung không đạt chỉ có hiệu lực khi đã nhập ngày nhận hồ sơ bổ sung (ô bị ẩn khi xoá ngày đó). */
+export const boSungKhongDatHieuLuc = (d: DuLieuForm) => co(d, 'boSungKhongDat') && !rong(d.ngayNhanBoSung)
+
+/**
+ * Đ76 k19: hồ sơ ĐÃ NỘP THEO NĐ 175/2024 trước 01/7/2026 mà CHƯA được cấp thì tiếp tục xử lý theo NĐ 175. Hệ thống
+ * không tự kết luận từ ngày tiếp nhận (Codex 24/11/2026 Mẫu 02 #9): cảnh báo để cán bộ kiểm tra; khi cán bộ xác nhận
+ * (ô apDungNd175) thì chặn xuất mẫu NĐ 217. Dùng chung cho hồ sơ cấp và hồ sơ điều chỉnh/gia hạn/cấp lại.
+ */
+export const QUY_TAC_ND175: QuyTac = {
+  ma: 'nd175',
+  kiem: (d) => {
+    const tn = chuoi(d.ngayTiepNhan)
+    if (!tn || tn >= NGAY_HIEU_LUC_ND217) return null
+    return co(d, 'apDungNd175')
+      ? ph('nd175', 'loi', 'Đã xác nhận hồ sơ nộp theo NĐ 175/2024 trước 01/7/2026 và chưa được giải quyết: tiếp tục xử lý theo NĐ 175/2024/NĐ-CP — không dùng mẫu, thời hạn của NĐ 217.', C('Điều 75 khoản 1; Điều 76 khoản 19'), 'apDungNd175')
+      : ph('nd175_kiem_tra', 'canh_bao', `Hồ sơ tiếp nhận ngày ${tn}, trước 01/7/2026: nếu đã nộp theo NĐ 175/2024 và chưa được giải quyết thì tiếp tục xử lý theo NĐ 175 — kiểm tra và đánh dấu ô xác nhận.`, C('Điều 76 khoản 19'), 'ngayTiepNhan')
+  },
+}
+export const TRUONG_ND175 = { key: 'apDungNd175', label: 'Xác nhận: hồ sơ đã nộp theo NĐ 175/2024 trước 01/7/2026 và chưa được giải quyết (xử lý theo NĐ 175)', kieu: 'checkbox' as const,
+  canCu: C('Điều 76 khoản 19'), hienKhi: (d: DuLieuForm) => { const tn = chuoi(d.ngayTiepNhan); return !!tn && tn < NGAY_HIEU_LUC_ND217 } }
+
 FORM_HO_SO_GPXD.quyTac.push(
   {
     ma: 'tham_quyen',
@@ -386,6 +415,7 @@ FORM_HO_SO_GPXD.quyTac.push(
       return ph('tham_quyen', 'loi', `${r.noiDung} Sở không cấp giấy phép cho hồ sơ này — hướng dẫn chủ đầu tư, nêu rõ lý do.`, r.canCu, r.coQuan === 'mien' ? 'mienGiayPhep' : 'capCongTrinh')
     },
   },
+  QUY_TAC_ND175,
   {
     ma: 'truc_tuyen',
     kiem: (d) => !rong(d.hinhThucNop) && !la(d, 'hinhThucNop', 'truc_tuyen')
@@ -486,9 +516,9 @@ FORM_HO_SO_GPXD.quyTac.push(
         const dk = dieuKienChuaDat(d)
         if (dk.length) out.push(ph('cap_chua_du_dieu_kien', 'loi', `Chưa xác nhận đủ điều kiện cấp phép: ${dk.join('; ')}.`, `${C('Điều 50; Điều 54 khoản 6')}; ${L('Điều 44 khoản 1')}`, 'dk_datDai'))
         if (choBoSung(d)) out.push(ph('cap_khi_cho_bo_sung', 'loi', 'Đang chờ hồ sơ bổ sung — chưa đủ căn cứ cấp phép.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
-        if (co(d, 'boSungKhongDat')) out.push(ph('cap_khi_bo_sung_khong_dat', 'loi', 'Hồ sơ bổ sung không đáp ứng: phải thông báo lý do không cấp.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
+        if (boSungKhongDatHieuLuc(d)) out.push(ph('cap_khi_bo_sung_khong_dat', 'loi', 'Hồ sơ bổ sung không đáp ứng: phải thông báo lý do không cấp.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
       }
-      if (co(d, 'boSungKhongDat') && !la(d, 'ketQua', 'khong_cap')) out.push(ph('phai_bao_khong_cap', 'canh_bao', 'Hồ sơ bổ sung không đáp ứng: thông báo lý do không cấp trong 01 ngày làm việc.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
+      if (boSungKhongDatHieuLuc(d) && !la(d, 'ketQua', 'khong_cap')) out.push(ph('phai_bao_khong_cap', 'canh_bao', 'Hồ sơ bổ sung không đáp ứng: thông báo lý do không cấp trong 01 ngày làm việc.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
       return out
     },
   },
