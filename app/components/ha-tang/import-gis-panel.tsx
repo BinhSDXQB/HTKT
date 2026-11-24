@@ -258,12 +258,19 @@ export function ImportGISPanel({ wards, streets }: { wards: Ward[]; streets: Str
         <Button onClick={handleParse} disabled={!file || loading || missingMeta} className="gap-2">
           {loading ? <><Loader2 className="w-4 h-4 animate-spin"/>Đang phân tích...</> : <><Eye className="w-4 h-4"/>Phân tích & Preview</>}
         </Button>
+        {/* API /api/import-gis chỉ phân tích + xem trước, CHƯA lưu và CHƯA chuyển hệ tọa độ (Codex rà việc Gemini #3,
+            24/11/2026) → khoá nút lưu, không để người dùng tưởng đã lưu. */}
         {result && result.totalFeatures > 0 && !saveResult && (
-          <Button onClick={handleSave} disabled={saving} variant="outline" className="gap-2 text-green-700 border-green-300 hover:bg-green-50">
-            {saving ? <><Loader2 className="w-4 h-4 animate-spin"/>Đang lưu...</> : <><Save className="w-4 h-4"/>Lưu {result.totalFeatures} đối tượng</>}
+          <Button onClick={handleSave} disabled title="Chức năng lưu vào CSDL chưa được xây dựng — hiện chỉ xem trước" variant="outline" className="gap-2 text-slate-500">
+            {saving ? <><Loader2 className="w-4 h-4 animate-spin"/>Đang lưu...</> : <><Save className="w-4 h-4"/>Lưu vào CSDL (chưa hỗ trợ)</>}
           </Button>
         )}
       </div>
+      {result && result.totalFeatures > 0 && (
+        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+          Chỉ xem trước {Math.min(100, result.totalFeatures)}/{result.totalFeatures} đối tượng. Hệ tọa độ đã chọn chỉ dùng để ghi nhận và cảnh báo — tọa độ CHƯA được chuyển đổi, dữ liệu CHƯA được lưu.
+        </p>
+      )}
 
       {/* Kết quả save */}
       {saveResult && (

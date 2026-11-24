@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { laVungLoi } from '@/lib/htkt/vung-loi'
 import { FileSpreadsheet, Plus, Upload, ChevronRight, BarChart3, Filter, Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -68,17 +69,13 @@ export default async function DuLieuPhuongXaPage({ searchParams }: { searchParam
     filteredReports = reports.filter(r => {
       const w = r.ward
       if (!w) return false
-      return w.name.startsWith('Phường') ||
-        !!(w.trungTamHc && (w.trungTamHc.toLowerCase().includes('thị trấn') || w.trungTamHc.toLowerCase().includes('thị xã'))) ||
-        !!(w.truocSapNhap && (w.truocSapNhap.toLowerCase().includes('thị trấn') || w.truocSapNhap.toLowerCase().includes('thị xã')))
+      return laVungLoi(w)
     })
   } else if (sp.vungClass === 'other') {
     filteredReports = reports.filter(r => {
       const w = r.ward
       if (!w) return false
-      const isCore = w.name.startsWith('Phường') ||
-        !!(w.trungTamHc && (w.trungTamHc.toLowerCase().includes('thị trấn') || w.trungTamHc.toLowerCase().includes('thị xã'))) ||
-        !!(w.truocSapNhap && (w.truocSapNhap.toLowerCase().includes('thị trấn') || w.truocSapNhap.toLowerCase().includes('thị xã')))
+      const isCore = laVungLoi(w)
       return !isCore
     })
   }
@@ -200,9 +197,7 @@ export default async function DuLieuPhuongXaPage({ searchParams }: { searchParam
               const colCount = Array.isArray(r.columns) ? (r.columns as unknown[]).length : 0
               
               const w = r.ward
-              const isCore = w && (w.name.startsWith('Phường') ||
-                !!(w.trungTamHc && (w.trungTamHc.toLowerCase().includes('thị trấn') || w.trungTamHc.toLowerCase().includes('thị xã'))) ||
-                !!(w.truocSapNhap && (w.truocSapNhap.toLowerCase().includes('thị trấn') || w.truocSapNhap.toLowerCase().includes('thị xã'))))
+              const isCore = w && laVungLoi(w)
 
               return (
                 <Link key={r.id} href={`/dashboard/bao-cao/du-lieu-phuong-xa/${r.id}`}

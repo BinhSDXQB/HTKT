@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { laVungLoi } from '@/lib/htkt/vung-loi'
 import { ChevronRight, BookOpen, MapPin } from 'lucide-react'
 
 export default async function DonViHanhChinhPage() {
@@ -32,11 +33,7 @@ export default async function DonViHanhChinhPage() {
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {units.map((u) => {
-              const isCore = u.type === 'PHUONG_XA' && (
-                u.name.startsWith('Phường') ||
-                !!(u.trungTamHc && (u.trungTamHc.toLowerCase().includes('thị trấn') || u.trungTamHc.toLowerCase().includes('thị xã'))) ||
-                !!(u.truocSapNhap && (u.truocSapNhap.toLowerCase().includes('thị trấn') || u.truocSapNhap.toLowerCase().includes('thị xã')))
-              )
+              const isCore = u.type === 'PHUONG_XA' && laVungLoi(u)
               return (
                 <tr key={u.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{u.code}</td>

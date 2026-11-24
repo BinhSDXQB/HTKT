@@ -5,6 +5,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DOMAIN_LABEL } from '@/lib/constants/tai-san'
 import { ASSET_TYPE_SPECS } from '@/lib/tech-specs/config'
+import { HE_TOA_DO_NHAP, chuyenHinhHoc, nhanDangHeToaDo, toaDoDau, trongKhungTinh, type HeToaDo } from '@/lib/gis/he-toa-do'
 
 const DOMAIN_COLORS: Record<string, string> = {
   GIAO_THONG:  '#3b82f6',
@@ -94,159 +95,39 @@ function renderTechSpecs(typeCode: string, specs: Record<string, unknown>): stri
 }
 
 // ── CRS & SPATIAL HELPERS FOR GIS IMPORT & RAIL IMPACT ANALYSIS ──
-function toDegrees(radians: number) { return (radians * 180) / Math.PI }
+// Chuyển hệ tọa độ: dùng lib/gis/he-toa-do.ts (có chuyển datum VN-2000 → WGS84, hai KTT 106°00' / 106°15').
 
-function inverseWebMercator(x: number, y: number): [number, number] {
-  const radius = 6378137
-  const lon = toDegrees(x / radius)
-  const lat = toDegrees(2 * Math.atan(Math.exp(y / radius)) - Math.PI / 2)
-  return [lon, lat]
+type TepPhanTich = { ten: string; fc: { type: 'FeatureCollection'; features: any[] }; he: HeToaDo; tong: number }
+
+/**
+ * Phản hồi /api/import-gis ({ preview, totalFeatures, crs }) → FeatureCollection WGS84 (Codex rà việc Gemini #1, #4, #7).
+ * Trả lỗi khi chưa xác định được hệ tọa độ (tọa độ mét phải do người dùng chọn) hoặc khi kết quả rơi ngoài tỉnh.
+ */
+function phanHoiSangFc(data: any, heChon: string): { fc?: TepPhanTich['fc']; he?: HeToaDo; loi?: string; ngoaiTinh: number } {
+  const preview: any[] = Array.isArray(data?.preview) ? data.preview : []
+  const dau = preview.map((f) => toaDoDau(f.geometry)).find(Boolean) ?? null
+  const he = heChon === 'auto' ? nhanDangHeToaDo(dau, data?.crs) : (heChon as HeToaDo)
+  if (!he) return { loi: 'Tọa độ trong file dạng mét, không khai báo hệ tọa độ: chọn đúng hệ (VN-2000 KTT 106°15\' hoặc 106°00\', Web Mercator) rồi nạp lại.', ngoaiTinh: 0 }
+  let ngoaiTinh = 0
+  const features = preview.map((f, i) => {
+    const geometry = chuyenHinhHoc(f.geometry, he)
+    const c = toaDoDau(geometry)
+    if (c && !trongKhungTinh(c)) ngoaiTinh += 1
+    return { type: 'Feature' as const, properties: { _idx: i, _label: f.label || `#${i + 1}`, _layer: f.layer || '', ...f.properties }, geometry }
+  })
+  return { fc: { type: 'FeatureCollection', features }, he, ngoaiTinh }
 }
 
-function inverseTransverseMercator(x: number, y: number, options: { lon0: number; k0: number; x0: number; y0: number }): [number, number] {
-  const a = 6378137
-  const f = 1 / 298.257223563
-  const e2 = 2 * f - f * f
-  const ePrime2 = e2 / (1 - e2)
-  const x0 = options.x0 ?? 500000
-  const y0 = options.y0 ?? 0
-  const k0 = options.k0 ?? 0.9999
-  const lon0 = (options.lon0 * Math.PI) / 180
-  const m = (y - y0) / k0
-  const mu = m / (a * (1 - e2 / 4 - (3 * e2 * e2) / 64 - (5 * e2 ** 3) / 256))
-  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2))
-  const fp =
-    mu +
-    (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) +
-    (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) +
-    (151 * e1 ** 3 / 96) * Math.sin(6 * mu) +
-    (1097 * e1 ** 4 / 512) * Math.sin(8 * mu)
-
-  const sinFp = Math.sin(fp)
-  const cosFp = Math.cos(fp)
-  const tanFp = Math.tan(fp)
-  const c1 = ePrime2 * cosFp ** 2
-  const t1 = tanFp ** 2
-  const n1 = a / Math.sqrt(1 - e2 * sinFp ** 2)
-  const r1 = (a * (1 - e2)) / (1 - e2 * sinFp ** 2) ** 1.5
-  const d = (x - x0) / (n1 * k0)
-
-  const lat =
-    fp -
-    (n1 * tanFp) /
-      r1 *
-      (d ** 2 / 2 -
-        (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ePrime2) * d ** 4 / 24 +
-        (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ePrime2 - 3 * c1 ** 2) *
-          d ** 6 /
-          720)
-  const lon =
-    lon0 +
-    (d -
-      (1 + 2 * t1 + c1) * d ** 3 / 6 +
-      (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ePrime2 + 24 * t1 ** 2) *
-        d ** 5 /
-        120) /
-      cosFp
-
-  return [toDegrees(lon), toDegrees(lat)]
+/** Diện tích đa giác (vòng ngoài trừ các lỗ), m². */
+function dienTichDaGiacM2(geometry: any): number {
+  if (!geometry) return 0
+  const mot = (poly: [number, number][][]) => (poly.length ? ringAreaSquareMeters(poly[0]) - poly.slice(1).reduce((s, r) => s + ringAreaSquareMeters(r), 0) : 0)
+  if (geometry.type === 'Polygon') return Math.max(0, mot(geometry.coordinates))
+  if (geometry.type === 'MultiPolygon') return geometry.coordinates.reduce((s: number, p: any) => s + Math.max(0, mot(p)), 0)
+  if (geometry.type === 'GeometryCollection') return geometry.geometries.reduce((s: number, g: any) => s + dienTichDaGiacM2(g), 0)
+  return 0
 }
 
-function convertPairToWgs84(coordinate: [number, number], sourceCrs: string): [number, number] {
-  const x = Number(coordinate[0])
-  const y = Number(coordinate[1])
-  if (sourceCrs === 'EPSG:4326') return [x, y]
-  if (sourceCrs === 'EPSG:3857') return inverseWebMercator(x, y)
-  if (sourceCrs === 'VN2000_QUANGTRI_TM3') {
-    return inverseTransverseMercator(x, y, {
-      lon0: 106.25,
-      k0: 0.9999,
-      x0: 500000,
-      y0: 0,
-    })
-  }
-  return [x, y]
-}
-
-function getFirstCoordinate(geometry: any): [number, number] | null {
-  if (!geometry) return null
-  if (geometry.type === 'GeometryCollection') {
-    for (const child of geometry.geometries || []) {
-      const coord = getFirstCoordinate(child)
-      if (coord) return coord
-    }
-    return null
-  }
-  let coordinates = geometry.coordinates
-  while (Array.isArray(coordinates) && Array.isArray(coordinates[0])) {
-    coordinates = coordinates[0]
-  }
-  return Array.isArray(coordinates) && coordinates.length >= 2 ? [coordinates[0], coordinates[1]] : null
-}
-
-function detectCrs(geojson: any): string {
-  if (geojson.crs?.properties?.name || geojson.crs?.name) {
-    const declared = String(geojson.crs?.properties?.name || geojson.crs?.name).toUpperCase()
-    if (declared.includes('4326') || declared.includes('WGS84') || declared.includes('WGS 84')) {
-      return 'EPSG:4326'
-    }
-    if (declared.includes('3857') || declared.includes('WEB MERCATOR')) {
-      return 'EPSG:3857'
-    }
-  }
-  let coordinate: [number, number] | null = null
-  if (geojson.type === 'FeatureCollection') {
-    for (const f of geojson.features || []) {
-      coordinate = getFirstCoordinate(f.geometry)
-      if (coordinate) break
-    }
-  } else if (geojson.type === 'Feature') {
-    coordinate = getFirstCoordinate(geojson.geometry)
-  } else {
-    coordinate = getFirstCoordinate(geojson)
-  }
-
-  if (!coordinate) return 'EPSG:4326'
-  const [x, y] = coordinate.map(Number)
-  if (Math.abs(x) <= 180 && Math.abs(y) <= 90) {
-    return 'EPSG:4326'
-  }
-  if (Math.abs(x) <= 20037508 && Math.abs(y) <= 20037508 && Math.abs(x) > 1000000) {
-    return 'EPSG:3857'
-  }
-  return 'VN2000_QUANGTRI_TM3'
-}
-
-function transformCoordinates(coordinates: any, sourceCrs: string): any {
-  if (!Array.isArray(coordinates)) return coordinates
-  if (typeof coordinates[0] === 'number' && typeof coordinates[1] === 'number') {
-    return convertPairToWgs84([coordinates[0], coordinates[1]], sourceCrs)
-  }
-  return coordinates.map((item) => transformCoordinates(item, sourceCrs))
-}
-
-function transformGeometryToWgs84(geometry: any, sourceCrs: string): any {
-  if (!geometry) return geometry
-  if (geometry.type === 'GeometryCollection') {
-    return {
-      ...geometry,
-      geometries: geometry.geometries.map((child: any) =>
-        transformGeometryToWgs84(child, sourceCrs)
-      )
-    }
-  }
-  return {
-    ...geometry,
-    coordinates: transformCoordinates(geometry.coordinates, sourceCrs)
-  }
-}
-
-function toFeatureCollection(geojson: any): any {
-  if (!geojson) return { type: 'FeatureCollection', features: [] }
-  if (geojson.type === 'FeatureCollection') return geojson
-  if (geojson.type === 'Feature') return { type: 'FeatureCollection', features: [geojson] }
-  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: geojson }] }
-}
 
 function pointInRing(point: [number, number], ring: [number, number][]): boolean {
   let inside = false
@@ -320,6 +201,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
 
   // Các state cho tính năng nâng cấp GIS từ Bando_QT
   const [showBoundaries, setShowBoundaries] = useState(false)
+  const showBoundariesRef = useRef(false)
+  useEffect(() => { showBoundariesRef.current = showBoundaries }, [showBoundaries])
   // Lop (a): canh bao so hoa - to mau ranh don vi theo muc do doi soat GIS
   const [showSoHoa, setShowSoHoa] = useState(false)
   const [soHoaLoaded, setSoHoaLoaded] = useState(false)
@@ -336,8 +219,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const [railCorridorWidth, setRailCorridorWidth] = useState<number>(60)
   const [railImpactRows, setRailImpactRows] = useState<any[] | null>(null)
   const [railImpactSummary, setRailImpactSummary] = useState<string>('')
-  const [customRailFile, setCustomRailFile] = useState<any>(null)
-  const [customResettlementFile, setCustomResettlementFile] = useState<any>(null)
+  const [customRailFile, setCustomRailFile] = useState<TepPhanTich | null>(null)
+  const [customResettlementFile, setCustomResettlementFile] = useState<TepPhanTich | null>(null)
   const [resettlementStatusText, setResettlementStatusText] = useState<string>('Chưa nạp')
   const [railFileLoading, setRailFileLoading] = useState(false)
   const [resetFileLoading, setResetFileLoading] = useState(false)
@@ -369,6 +252,9 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const [isZoomedOut, setIsZoomedOut] = useState(zoom < 10)
   const selectedDomainRef = useRef(domain ?? '')
   const hasFetchedAssetsRef = useRef(false)
+  // Số thứ tự lần tải tài sản: kết quả của lần cũ (đổi lĩnh vực, thu nhỏ, huỷ bản đồ) bị bỏ — Codex rà việc Gemini #14
+  const assetReqRef = useRef(0)
+  const [assetTruncated, setAssetTruncated] = useState(false)
 
   useEffect(() => {
     selectedDomainRef.current = selectedDomain
@@ -970,6 +856,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const loadAssets = useCallback(async (m: maplibregl.Map, domainFilter: string, force = false, fitAfterLoad = false) => {
     const currentMapZoom = m.getZoom()
     if (currentMapZoom < 10 && !fitAfterLoad) {
+      assetReqRef.current += 1 // vô hiệu request đang bay
       const source = m.getSource('assets') as maplibregl.GeoJSONSource | undefined
       if (source) {
         source.setData({ type: 'FeatureCollection', features: [] })
@@ -984,6 +871,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       return
     }
 
+    const reqId = ++assetReqRef.current
+    const conHieuLuc = () => reqId === assetReqRef.current && map.current === m
     setLoading(true)
     try {
       const params = new URLSearchParams()
@@ -992,7 +881,10 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
 
       const res = await fetch(`/api/gis/assets?${params}`)
       const geojson = await res.json()
+      if (!conHieuLuc()) return
+      if (!fitAfterLoad && m.getZoom() < 10) { hasFetchedAssetsRef.current = false; return } // đã thu nhỏ trong lúc chờ
       setAssetCount(geojson.features?.length ?? 0)
+      setAssetTruncated(geojson.truncated === true)
 
       const source = m.getSource('assets') as maplibregl.GeoJSONSource | undefined
       if (source) {
@@ -1178,7 +1070,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     } catch (err) {
       console.error(err)
     } finally {
-      setLoading(false)
+      if (reqId === assetReqRef.current) setLoading(false)
     }
   }, [assetTypeId])
 
@@ -1248,8 +1140,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     try {
       const res = await fetch('/api/streets/by-ward')
       const data: WardData[] = await res.json()
+      // Không tự thêm marker: effect đồng bộ showStreets quyết định (tắt lớp khi đang tải thì không hiện lại) — Codex #18
       setWardsData(data)
-      if (map.current) addWardMarkers(data, map.current) // marker DOM không cần chờ style load
     } finally {
       setLoadingStreets(false)
     }
@@ -1360,10 +1252,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   }, [mapReady, showRoads, roadSub, showRail, showGpmb, showAirport, showPort, showRailway, ensureInfra])
 
   // Syncing incoming filter props (domain, assetTypeId)
+  const filterSyncedRef = useRef(false)
   useEffect(() => {
     setSelectedDomain(domain ?? '')
     const m = map.current
     if (m && mapReady) {
+      if (!filterSyncedRef.current) { filterSyncedRef.current = true; return }
       loadAssets(m, domain ?? '', true, true)
     }
   }, [domain, assetTypeId, mapReady, loadAssets])
@@ -1530,9 +1424,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const ensureBoundaries = useCallback((m: maplibregl.Map, then: () => void) => {
     if (m.getSource('admin-boundaries')) { then(); return }
     if (!boundariesPromise.current) {
-      boundariesPromise.current = loadAdminBoundaries(m)
+      const p = loadAdminBoundaries(m)
+      boundariesPromise.current = p
+      // Tải lỗi (không tạo được nguồn) → xoá promise để lần bật sau thử lại — Codex #17
+      p.then(() => { if (boundariesPromise.current === p && !m.getSource('admin-boundaries')) boundariesPromise.current = null })
     }
-    boundariesPromise.current.then(then)
+    boundariesPromise.current.then(() => { if (map.current === m && m.getSource('admin-boundaries')) then() })
   }, [loadAdminBoundaries])
 
   useEffect(() => {
@@ -1542,6 +1439,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     if (showBoundaries) {
       ensureBoundaries(m, () => {
         setBoundariesLoaded(true)
+        if (!showBoundariesRef.current) return // người dùng đã tắt trong lúc tải
         BOUNDARY_LAYERS.forEach(id => {
           if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'visible')
         })
@@ -1656,7 +1554,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
 
     let lineFeatures: any[] = []
     if (customRailFile) {
-      lineFeatures = toFeatureCollection(customRailFile).features || []
+      lineFeatures = customRailFile.fc.features
     } else {
       let infra = infraGeojsonRef.current
       if (!infra) {
@@ -1769,15 +1667,14 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
 
     const resettlementSummary = new Map<string, { count: number; areaM2: number }>()
     if (customResettlementFile) {
-      const resetFeatures = toFeatureCollection(customResettlementFile).features || []
+      const resetFeatures = customResettlementFile.fc.features
       for (const feature of resetFeatures) {
-        const first = getFirstCoordinate(feature.geometry)
+        const first = toaDoDau(feature.geometry)
         if (!first) continue
         const boundary = findBoundaryForCoordinate(first)
         if (!boundary) continue
         const key = boundary.properties.code || boundary.properties.fullName || boundary.properties.name
-        const rings = extractPolygonRings(feature.geometry)
-        const areaM2 = rings.reduce((sum, ring) => sum + ringAreaSquareMeters(ring), 0)
+        const areaM2 = dienTichDaGiacM2(feature.geometry)
         const current = resettlementSummary.get(key) || { count: 0, areaM2: 0 }
         current.count += 1
         current.areaM2 += areaM2
@@ -1800,7 +1697,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     setRailImpactRows(rows)
 
     const totalAreaHa = rows.reduce((sum, row) => sum + row.areaM2 / 10000, 0)
-    let summaryText = `Đi qua ${rows.length} xã/phường, tổng ${formatLength(totalLength)}, GPMB ước tính ${totalAreaHa.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ha với bề rộng hành lang ${corridorWidth}m.`
+    let summaryText = `Đi qua ${rows.length} xã/phường, tổng ${formatLength(totalLength)}, GPMB ước tính ${totalAreaHa.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ha với bề rộng hành lang ${corridorWidth}m (chiều dài × bề rộng, lấy mẫu 50 m — chưa xử lý chồng lấn khúc cua, phần hành lang lấn sang xã bên cạnh). *Khu TĐC: đếm theo xã có tuyến đi qua, CHƯA xét giao với hành lang.`
     if (outsideLength > 0) {
       summaryText += ` Có ${formatLength(outsideLength)} nằm ngoài ranh giới Quảng Trị.`
     }
@@ -1824,7 +1721,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       const res = await fetch('/api/import-gis', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
-      setCustomRailFile(data)
+      const tong = Number(data.totalFeatures) || 0
+      if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
+      const kq = phanHoiSangFc(data, importCrs)
+      if (!kq.fc || !kq.he) { alert(kq.loi); return }
+      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
+      setCustomRailFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
     } catch (err) {
       console.error(err)
     } finally {
@@ -1840,7 +1742,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       const res = await fetch('/api/import-gis', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) { alert(data.error || 'Lỗi parse file'); return }
-      setCustomResettlementFile(data)
+      const tong = Number(data.totalFeatures) || 0
+      if (tong > (data.preview?.length ?? 0)) { alert(`File có ${tong} đối tượng; hệ thống chỉ nhận ${data.preview?.length ?? 0} đối tượng đầu để xem trước nên KHÔNG phân tích được đầy đủ — tách file nhỏ hơn.`); return }
+      const kq = phanHoiSangFc(data, importCrs)
+      if (!kq.fc || !kq.he) { alert(kq.loi); return }
+      if (kq.ngoaiTinh > 0) alert(`Cảnh báo: ${kq.ngoaiTinh} đối tượng sau chuyển đổi nằm ngoài địa bàn tỉnh — kiểm tra lại hệ tọa độ đã chọn.`)
+      setCustomResettlementFile({ ten: file.name, fc: kq.fc, he: kq.he, tong })
       setResettlementStatusText(`Đã nạp ${data.totalFeatures} đối tượng khu TĐC`)
     } catch (err) {
       console.error(err)
@@ -1972,20 +1879,12 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       if (!res.ok) { setImportError(data.error ?? 'Lỗi parse file'); return }
       if (data.totalFeatures === 0) { setImportError('File không chứa đối tượng GIS nào'); return }
 
-      // Chuyển đổi hệ tọa độ bản vẽ gốc
-      const detected = detectCrs(data)
-      setDetectedCrsInfo(`Nhận dạng: ${detected === 'EPSG:4326' ? 'WGS84' : detected === 'EPSG:3857' ? 'Web Mercator' : 'VN-2000 Quảng Trị'}`)
-      const selectedCrs = importCrs === 'auto' ? detected : importCrs
-
-      const convertedFeatures = data.preview.map((f: any, i: number) => {
-        const wgs84Geom = transformGeometryToWgs84(f.geometry, selectedCrs)
-        return {
-          type: 'Feature' as const,
-          properties: { _idx: i, _label: f.label || `#${i + 1}`, _layer: f.layer || '', ...f.properties },
-          geometry: wgs84Geom
-        }
-      })
-
+      // Chuyển đổi hệ tọa độ bản vẽ gốc (không tự đoán hệ dạng mét — Codex rà việc Gemini #1)
+      const kq = phanHoiSangFc(data, importCrs)
+      if (!kq.fc || !kq.he) { setImportError(kq.loi ?? 'Không xác định được hệ tọa độ'); return }
+      setDetectedCrsInfo(`Hệ tọa độ áp dụng: ${HE_TOA_DO_NHAP.find((h) => h.value === kq.he)?.label ?? kq.he}${importCrs === 'auto' ? ' (tự nhận dạng)' : ''}`)
+      const convertedFeatures = kq.fc.features
+      if (kq.ngoaiTinh > 0) setImportError(`${kq.ngoaiTinh}/${convertedFeatures.length} đối tượng nằm ngoài địa bàn tỉnh sau chuyển đổi — kiểm tra lại hệ tọa độ đã chọn.`)
       const geojson = { type: 'FeatureCollection' as const, features: convertedFeatures }
       const srcId = `import-${Date.now()}`
 
@@ -2069,7 +1968,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       })
       if (hasBounds) m.fitBounds(bounds, { padding: 60, maxZoom: 16, duration: 1000 })
 
-      setImportInfo(`${data.format} · ${data.totalFeatures} đối tượng${data.layers?.length ? ` · ${data.layers.length} layer` : ''}`)
+      setImportInfo(`${data.format} · hiển thị ${convertedFeatures.length}/${data.totalFeatures} đối tượng${convertedFeatures.length < data.totalFeatures ? ' (chỉ xem trước)' : ''}${data.layers?.length ? ` · ${data.layers.length} layer` : ''}`)
       if (data.warnings?.length) setImportError(data.warnings[0])
     } catch (e) {
       setImportError(String(e))
@@ -2379,10 +2278,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                     onChange={e => setImportCrs(e.target.value)}
                     className="border rounded px-2 py-1 outline-none text-[11px] bg-slate-50"
                   >
-                    <option value="auto">Tự nhận dạng</option>
-                    <option value="EPSG:4326">WGS84 / EPSG:4326</option>
-                    <option value="EPSG:3857">Web Mercator / EPSG:3857</option>
-                    <option value="VN2000_QUANGTRI_TM3">VN-2000 TM-3 Quảng Trị</option>
+                    <option value="auto">Tự nhận dạng (chỉ nhận WGS84 dạng độ)</option>
+                    {HE_TOA_DO_NHAP.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
                   </select>
                 </div>
                 {detectedCrsInfo && (
@@ -2586,6 +2483,11 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
           </div>
         )}
 
+        {!loading && assetTruncated && !isZoomedOut && (
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 bg-amber-50 border border-amber-300 text-amber-800 text-xs px-3 py-1.5 rounded-lg shadow">
+            Bản đồ chỉ nhận 5.000 tài sản đầu tiên — lọc theo lĩnh vực/loại để xem đủ.
+          </div>
+        )}
         {!loading && isZoomedOut && (
           <div className="absolute top-3 right-16 z-10 bg-amber-50/95 backdrop-blur-sm rounded-xl shadow-lg border border-amber-200 px-3.5 py-2 text-xs text-amber-800 flex items-center gap-2 font-medium">
             <span className="text-sm">🔍</span>
@@ -2670,7 +2572,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                     disabled={railFileLoading}
                     className="flex-1 py-1.5 px-2 bg-slate-100 hover:bg-slate-200 border rounded text-slate-700 font-medium truncate disabled:opacity-50"
                   >
-                    {railFileLoading ? 'Đang nạp...' : customRailFile ? `📂 Tuyến: ${customRailFile.fileName || 'Đã nạp'}` : '📂 Chọn file tuyến (.kml, .kmz, .geojson)'}
+                    {railFileLoading ? 'Đang nạp...' : customRailFile ? `📂 Tuyến: ${customRailFile.ten}` : '📂 Chọn file tuyến (.kml, .kmz, .geojson)'}
                   </button>
                   {customRailFile && (
                     <button
@@ -2709,7 +2611,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                     disabled={resetFileLoading}
                     className="flex-1 py-1.5 px-2 bg-slate-100 hover:bg-slate-200 border rounded text-slate-700 font-medium truncate disabled:opacity-50"
                   >
-                    {resetFileLoading ? 'Đang nạp...' : customResettlementFile ? `📂 TĐC: ${customResettlementFile.fileName || 'Đã nạp'}` : '📂 Chọn file TĐC (.kml, .kmz, .geojson)'}
+                    {resetFileLoading ? 'Đang nạp...' : customResettlementFile ? `📂 TĐC: ${customResettlementFile.ten}` : '📂 Chọn file TĐC (.kml, .kmz, .geojson)'}
                   </button>
                   {customResettlementFile && (
                     <button
@@ -2742,8 +2644,8 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                       <tr className="bg-slate-100 border-b text-slate-700 font-semibold">
                         <th className="p-2">Xã/Phường</th>
                         <th className="p-2">Chiều dài</th>
-                        <th className="p-2">Diện tích GPMB</th>
-                        <th className="p-2">Khu TĐC</th>
+                        <th className="p-2">GPMB (ước tính)</th>
+                        <th className="p-2" title="Đếm khu TĐC có điểm đầu nằm trong xã mà tuyến đi qua — CHƯA xét giao với hành lang">Khu TĐC trong xã*</th>
                       </tr>
                     </thead>
                     <tbody>
