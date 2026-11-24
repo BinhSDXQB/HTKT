@@ -6,7 +6,7 @@ import { streamDocx } from '@/lib/office-doc-store'
 import { kiemTraForm, type DinhNghiaForm, type DuLieuForm, type PhatHien } from '@/lib/form-thong-minh/kiem-tra'
 import { FORM_HO_SO_BCNCKT, dieuKienXuat, type MauXuat } from '@/lib/mau-goc/nd217-bcnckt'
 import { FORM_HO_SO_BCKTKT, dieuKienXuatBcktkt } from '@/lib/mau-goc/nd217-bcktkt'
-import { FORM_HO_SO_GPXD, dieuKienXuatGpxd } from '@/lib/mau-goc/nd217-gpxd'
+import { FORM_HO_SO_GPXD, dieuKienXuatGpxd, type MauXuatGpxd } from '@/lib/mau-goc/nd217-gpxd'
 import { xuatMauNd217, TEN_TEP_MAU } from '@/lib/mau-goc/nd217-docx'
 import { xuatMauBcktkt, TEN_TEP_MAU_BCKTKT } from '@/lib/mau-goc/nd217-bcktkt-docx'
 import { xuatMauGpxd, TEN_TEP_MAU_GPXD } from '@/lib/mau-goc/nd217-gpxd-docx'
@@ -15,7 +15,7 @@ import { docBanGhi, LINH_VUC_BCNCKT, LINH_VUC_BCKTKT, LINH_VUC_GPXD } from '@/li
 // Xuất văn bản theo mẫu NĐ 217/2026 từ hồ sơ ĐÃ LƯU (không nhận dữ liệu tự do từ client) → văn bản luôn khớp
 // hồ sơ trong CSDL. Kiểm tra lại toàn bộ quy tắc ở máy chủ trước khi xuất. Mỗi mẫu chỉ đọc đúng loại hồ sơ
 // của nó (linhVuc):
-//   03/08/15/16 — hồ sơ thẩm định BCNCKT (PL I) · 06 — hồ sơ thẩm định BCKTKT (PL I) · pl2-03 — hồ sơ GPXD (PL II)
+//   03/08/15/16 — hồ sơ thẩm định BCNCKT (PL I) · 06 — hồ sơ thẩm định BCKTKT (PL I) · pl2-03, pl2-04 — hồ sơ GPXD (PL II)
 // GET /api/mau-goc/nd217/03?id=<id hồ sơ>
 
 type CauHinhMau = {
@@ -33,16 +33,21 @@ const bcnckt = (m: MauXuat): CauHinhMau => ({
   chan: (d, l, c) => dieuKienXuat(m, d, l, c), xuat: (d) => xuatMauNd217(m, d), tenTep: TEN_TEP_MAU[m], nhan: `Mẫu số ${m} PL I`,
 })
 
+function gpxd(m: MauXuatGpxd, nhan: string): CauHinhMau {
+  return {
+    linhVuc: LINH_VUC_GPXD, module: 'ho_so_gpxd', form: FORM_HO_SO_GPXD,
+    chan: (d, l, c) => dieuKienXuatGpxd(m, d, l, c), xuat: (d) => xuatMauGpxd(m, d), tenTep: TEN_TEP_MAU_GPXD[m], nhan,
+  }
+}
+
 const MAU: Record<string, CauHinhMau> = {
   '03': bcnckt('03'), '08': bcnckt('08'), '15': bcnckt('15'), '16': bcnckt('16'),
   '06': {
     linhVuc: LINH_VUC_BCKTKT, module: 'ho_so_bcktkt', form: FORM_HO_SO_BCKTKT,
     chan: (d, l, c) => dieuKienXuatBcktkt('06', d, l, c), xuat: (d) => xuatMauBcktkt('06', d), tenTep: TEN_TEP_MAU_BCKTKT['06'], nhan: 'Mẫu số 06 PL I',
   },
-  'pl2-03': {
-    linhVuc: LINH_VUC_GPXD, module: 'ho_so_gpxd', form: FORM_HO_SO_GPXD,
-    chan: (d, l, c) => dieuKienXuatGpxd('pl2-03', d, l, c), xuat: (d) => xuatMauGpxd('pl2-03', d), tenTep: TEN_TEP_MAU_GPXD['pl2-03'], nhan: 'Mẫu số 03 PL II',
-  },
+  'pl2-03': gpxd('pl2-03', 'Mẫu số 03 PL II'),
+  'pl2-04': gpxd('pl2-04', 'Mẫu số 04 PL II'),
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ mau: string }> }) {

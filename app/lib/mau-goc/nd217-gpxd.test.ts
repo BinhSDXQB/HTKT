@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 import { kiemTraForm, type DuLieuForm } from '../form-thong-minh/kiem-tra'
 import type { LichNghi } from '../form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, dieuKienChuaDat, trangThaiGpxd } from './nd217-gpxd'
+import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, dieuKienChuaDat, trangThaiGpxd, mauCuaHoSo, type MauXuatGpxd } from './nd217-gpxd'
 import { xuatMauGpxd } from './nd217-gpxd-docx'
 
 const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
@@ -12,7 +12,7 @@ const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
 const DU: DuLieuForm = {
   tenCongTrinh: 'Khách sạn mẫu 9 tầng', loaiChuDauTu: 'to_chuc', chuDauTu: 'Công ty CP Mẫu', maSoDoanhNghiep: '3200123456',
   diaChiChuDauTu: 'Số 1 đường A, phường B, tỉnh Quảng Trị', ngayDon: '2026-11-16', ngayTiepNhan: '2026-11-17', hinhThucNop: 'truc_tuyen',
-  loaiCongTrinhGp: 'khong_theo_tuyen', nhomDacThu: 'thong_thuong', loaiCongTrinh: 'Công trình dân dụng - khách sạn', capCongTrinh: 'II', capCongTrinhGp: 'II',
+  loaiCapPhep: 'moi', loaiCongTrinhGp: 'khong_theo_tuyen', nhomDacThu: 'thong_thuong', loaiCongTrinh: 'Công trình dân dụng - khách sạn', capCongTrinh: 'II', capCongTrinhGp: 'II',
   tenHoSoThietKe: 'Hồ sơ TKXD khách sạn mẫu', toChucThietKe: 'Công ty TV X', chuNhiemThietKe: 'Chủ nhiệm A (CCHN mẫu)',
   thuocDienThamTra: 'co', donViThamDinhThamTra: 'Công ty TT Y', chuTriThamTra: 'Chủ trì B (CCHN mẫu)',
   viTriXayDung: 'Lô 5, phường B, tỉnh Quảng Trị', dienTichLoDat: 1500, dienTichXayDung: 800, cotXayDung: '+0,45',
@@ -25,9 +25,9 @@ const DU: DuLieuForm = {
   ketQua: 'cap', soGiayPhep: '12', ngayKetQua: '2026-11-27',
 }
 
-function xuat(d: DuLieuForm) {
+function xuat(d: DuLieuForm, mau: MauXuatGpxd = 'pl2-03') {
   const kq = kiemTraForm(FORM_HO_SO_GPXD, d)
-  return dieuKienXuatGpxd('pl2-03', d, kq.loi, kq.canhBao)
+  return dieuKienXuatGpxd(mau, d, kq.loi, kq.canhBao)
 }
 
 test('GPXD: hồ sơ đủ thì không lỗi, được xuất Mẫu 03 PL II, trạng thái hoàn thành', () => {
@@ -171,4 +171,102 @@ test('Codex #7: văn bản chấp thuận tuyến không có lối tắt CSDL đ
 test('Codex #8: hạn trả lời ý kiến tính từ ngày cơ quan được hỏi nhận hồ sơ khi đã có', () => {
   const m = tinhMocGp({ ...DU, coLayYKien: true, coQuanLayYKien: 'PC07', ngayGuiLayYKien: '2026-11-18', ngayCoQuanNhanYKien: '2026-11-20' }, LICH_TRONG).moc
   assert.equal(m.find((x) => x.ma === 'han_y_kien')?.ngay, '2026-11-24')
+})
+
+// ── Mẫu số 04 PL II: sửa chữa, cải tạo, di dời (Điều 51, 54 khoản 1 điểm b, 61) ──
+
+const SC: DuLieuForm = {
+  ...DU, loaiCapPhep: 'cai_tao', giuNguyenQuyMo: true, dk_quyHoach: false, loaiQuyHoach: undefined,
+  hienTrang: 'Khách sạn 7 tầng xây năm 2010', loDatSo: '5', htCapCongTrinh: 'II', htDienTichXayDung: 800, htTongDienTichSan: 5600, htChieuCao: 28, htSoTang: '7 tầng nổi',
+  noiDungSuaChua: 'Cải tạo mặt đứng, thay hệ thống thang máy', hs_banVeHienTrang: true, hs_anhHienTrang: true,
+  nguoiDaiDien: 'Nguyễn Văn Mẫu', chucVuDaiDien: 'Giám đốc', dienThoai: '0233 000 000',
+}
+const DD: DuLieuForm = {
+  ...DU, loaiCapPhep: 'di_doi', hienTrang: 'Nhà kho 1 tầng', htCapCongTrinh: 'II', diaDiemDiDoiDen: 'Lô 9, phường C', quyMoDiDoi: 'Mặt bằng 300 m2, cao 9 m',
+  thoiGianDiDoiTu: '2026-12-10', thoiGianDiDoiDen: '2027-01-20', cotNoiDen: '+0,30',
+  hs_soHuuCongTrinh: true, hs_banVeHoanCong: true, hs_khaoSatChatLuong: true, hs_phuongAnDiDoi: true, dk_diDoiAnToan: true,
+  hs_qdPheDuyetDuAn: false, hs_banVe: false, tenHoSoThietKe: '', chuNhiemThietKe: '',
+}
+
+test('Mẫu 04: hồ sơ cải tạo giữ nguyên quy mô không xét quy hoạch (Đ51 k1); hạn cấp 09 ngày làm việc; xuất đúng Mẫu 04', () => {
+  assert.equal(mauCuaHoSo(SC), 'pl2-04')
+  assert.deepEqual(kiemTraForm(FORM_HO_SO_GPXD, SC).loi.map((l) => l.noiDung), [])
+  assert.deepEqual(xuat(SC, 'pl2-04'), [])
+  assert.ok(xuat(SC, 'pl2-03').some((s) => /Mẫu số 04/.test(s)))
+  assert.ok(xuat(DU, 'pl2-04').some((s) => /Mẫu số 03/.test(s)))
+  assert.deepEqual(dieuKienChuaDat({ ...SC, giuNguyenQuyMo: false }), ['phù hợp quy hoạch'])
+  // 17/11/2026 + 9 ngày làm việc = 30/11/2026
+  assert.equal(tinhMocGp(SC, LICH_TRONG).moc.find((x) => x.ma === 'han_cap')?.ngay, '2026-11-30')
+  assert.equal(trangThaiGpxd(SC), 'HOAN_THANH')
+})
+
+test('Mẫu 04: sửa chữa, cải tạo đòi bản vẽ hiện trạng và ảnh chụp (Đ61 k2 b)', () => {
+  assert.ok(xuat({ ...SC, hs_anhHienTrang: false }, 'pl2-04').some((s) => /ảnh chụp hiện trạng/.test(s)))
+  assert.ok(xuat({ ...SC, noiDungSuaChua: '' }, 'pl2-04').length > 0)
+})
+
+test('Mẫu 04 di dời: hồ sơ Đ61 k3, điều kiện Đ51 k2, không đòi bản vẽ thiết kế mới; hạn 10 ngày; ngày di dời đúng thứ tự', () => {
+  assert.deepEqual(kiemTraForm(FORM_HO_SO_GPXD, DD).loi.map((l) => l.noiDung), [])
+  assert.deepEqual(xuat(DD, 'pl2-04'), [])
+  assert.ok(xuat({ ...DD, hs_phuongAnDiDoi: false }, 'pl2-04').some((s) => /phương án di dời/.test(s)))
+  assert.ok(xuat({ ...DD, dk_diDoiAnToan: false }, 'pl2-04').some((s) => /di dời bảo đảm an toàn/.test(s)))
+  assert.equal(tinhMocGp(DD, LICH_TRONG).moc.find((x) => x.ma === 'han_cap')?.ngay, '2026-12-01')
+  assert.ok(kiemTraForm(FORM_HO_SO_GPXD, { ...DD, thoiGianDiDoiDen: '2026-12-01' }).loi.some((l) => l.ma.startsWith('thu_tu_ngay:')))
+})
+
+test('Mẫu 04 văn bản (cải tạo): tiêu đề, số /GPCT, hiện trạng, mục 3.1 kèm chi tiết 2.1, mã căn cước để trống', async () => {
+  const t = await chu(await xuatMauGpxd('pl2-04', SC))
+  assert.match(t, /GIẤY PHÉP SỬA CHỮA, CẢI TẠO, DI DỜI/)
+  assert.match(t, /Số: 12\/GPCT/)
+  assert.match(t, /- Người đại diện: Nguyễn Văn Mẫu; Chức vụ: Giám đốc; Mã căn cước: …………/)
+  assert.match(t, /2\. Hiện trạng công trình: Khách sạn 7 tầng xây năm 2010/)
+  assert.match(t, /- Tổng diện tích sàn: 5\.600 m2/)
+  assert.match(t, /3\.1\. Được phép sửa chữa, cải tạo công trình với nội dung sau: Cải tạo mặt đứng/)
+  assert.match(t, /\+ Tổng diện tích sàn \(bao gồm cả tầng hầm và tầng lửng\): 7\.200 m2/)
+  assert.match(t, /6\. Giấy phép này có hiệu lực khởi công xây dựng trong thời hạn 12 tháng/)
+  assert.doesNotMatch(t, /3\.2\. Được phép di dời|GIẤY PHÉP XÂY DỰNG MỚI|CHỦ ĐẦU TƯ PHẢI THỰC HIỆN/)
+})
+
+test('Mẫu 04 văn bản (di dời): số /GPDD, mục 3.2, thời gian di dời; trường thiết kế bị ẩn không lọt', async () => {
+  const t = await chu(await xuatMauGpxd('pl2-04', { ...DD, matDoXayDung: 'AN_MATDO', noiDungSuaChua: 'AN_SUACHUA' }))
+  assert.match(t, /Số: 12\/GPDD/)
+  assert.match(t, /3\.2\. Được phép di dời công trình:/)
+  assert.match(t, /- Tới địa điểm: Lô 9, phường C/)
+  assert.match(t, /- Thời gian di dời: Từ ngày 10 tháng 12 năm 2026 đến ngày 20 tháng 1 năm 2027/)
+  assert.doesNotMatch(t, /AN_MATDO|AN_SUACHUA|3\.1\. Được phép sửa chữa/)
+})
+
+// ── Ca kiểm cho phát hiện Codex 24/11/2026 (Mẫu 04) ──
+
+test('Codex M04 #1: hồ sơ cũ KHÔNG có khoá loaiCapPhep vẫn là cấp mới, xuất Mẫu 03, trạng thái hoàn thành', () => {
+  const cu: DuLieuForm = { ...DU }
+  delete cu.loaiCapPhep
+  assert.ok(!('loaiCapPhep' in cu))
+  assert.equal(mauCuaHoSo(cu), 'pl2-03')
+  assert.deepEqual(xuat(cu, 'pl2-03'), [])
+  assert.equal(trangThaiGpxd(cu), 'HOAN_THANH')
+})
+
+test('Codex M04 #2, #5: chuyển sang di dời thì điều kiện PCCC và quy tắc ẩn không còn chặn', () => {
+  assert.deepEqual(xuat({ ...DD, yeuCauPccc: true, dk_pccc: false }, 'pl2-04'), [])
+  assert.deepEqual(xuat({ ...SC, thoiGianDiDoiTu: '2026-12-10', thoiGianDiDoiDen: '2026-12-01' }, 'pl2-04'), [])
+})
+
+test('Codex M04 #3: sửa chữa, di dời không nhận văn bản chấp thuận tuyến / quyết định thu hồi đất thay giấy tờ Điều 55', () => {
+  assert.ok(xuat({ ...SC, giayToDat: 'chap_thuan_tuyen' }, 'pl2-04').some((s) => /Điều 55/.test(s)))
+  assert.ok(xuat({ ...DD, giayToDat: 'thu_hoi_dat' }, 'pl2-04').some((s) => /nơi công trình di dời đến/.test(s)))
+  assert.deepEqual(xuat({ ...DU, giayToDat: 'chap_thuan_tuyen' }), [])
+})
+
+test('Codex M04 #4: sửa chữa, cải tạo xác định thẩm quyền theo cấp của chính công trình (Đ53 k4 d)', () => {
+  const r = xacDinhThamQuyenGp({ ...SC, capCongTrinh: 'II', capCongTrinhGp: 'III' })
+  assert.equal(r.coQuan, 'ubnd_xa')
+  assert.equal(xacDinhThamQuyenGp({ ...SC, capCongTrinh: 'III', capCongTrinhGp: 'II' }).coQuan, 'so_xay_dung')
+  assert.match(xacDinhThamQuyenGp(SC).canCu, /điểm d/)
+})
+
+test('Codex M04 #6: Mẫu 04 in chi tiết diện tích sàn, chiều cao theo tầng', async () => {
+  const t = await chu(await xuatMauGpxd('pl2-04', { ...SC, htChiTietSan: 'tầng 1: 800 m2; tầng 2-7: 800 m2/tầng', htChiTietChieuCao: 'tầng 1 cao 4,5 m' }))
+  assert.match(t, /- Tổng diện tích sàn: 5\.600 m2 \(tầng 1: 800 m2; tầng 2-7: 800 m2\/tầng\)/)
+  assert.match(t, /- Chiều cao công trình: 28 m \(tầng 1 cao 4,5 m\)/)
 })

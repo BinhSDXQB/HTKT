@@ -6,14 +6,14 @@ import { useRouter } from 'next/navigation'
 import { ChevronRight, Save, FileDown, Scale, CalendarClock, AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react'
 import { kiemTraForm, cacTruongHien, type DuLieuForm, type PhatHien, type GiaTri } from '@/lib/form-thong-minh/kiem-tra'
 import { hienNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd } from '@/lib/mau-goc/nd217-gpxd'
+import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, mauCuaHoSo } from '@/lib/mau-goc/nd217-gpxd'
 import { saveHoSoGpxd, xoaHoSoGpxd } from '@/app/actions/ho-so-gpxd'
 import type { BanGhiBcnckt } from '@/lib/mau-goc/may-chu-bcnckt'
 import { TruongNhap, DongPhatHien } from './truong-nhap'
 
 const BASE = '/dashboard/phong-qlhd-xd/ho-so-gpxd'
-const MAC_DINH: DuLieuForm = { hinhThucNop: 'truc_tuyen', loaiCongTrinhGp: 'khong_theo_tuyen', nhomDacThu: 'thong_thuong', loaiChuDauTu: 'to_chuc', hs_don: true }
-const TEN_XUAT = 'Mẫu 03 PL II — Giấy phép xây dựng mới'
+const MAC_DINH: DuLieuForm = { hinhThucNop: 'truc_tuyen', loaiCapPhep: 'moi', loaiCongTrinhGp: 'khong_theo_tuyen', nhomDacThu: 'thong_thuong', loaiChuDauTu: 'to_chuc', hs_don: true }
+const TEN_XUAT = { 'pl2-03': 'Mẫu 03 PL II — Giấy phép xây dựng mới', 'pl2-04': 'Mẫu 04 PL II — Giấy phép sửa chữa, cải tạo, di dời' } as const
 
 export function FormHoSoGpxd({ banGhi }: { banGhi?: BanGhiBcnckt }) {
   const router = useRouter()
@@ -64,7 +64,8 @@ export function FormHoSoGpxd({ banGhi }: { banGhi?: BanGhiBcnckt }) {
   }
 
   const tqMau = tq.coQuan === 'so_xay_dung' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : tq.coQuan === 'chua_du_thong_tin' ? 'border-slate-300 bg-slate-50 text-slate-700' : 'border-rose-300 bg-rose-50 text-rose-900'
-  const chanXuat = !id ? ['Lưu hồ sơ trước.'] : daSua ? ['Có thay đổi chưa lưu — lưu trước để giấy phép khớp hồ sơ.'] : dieuKienXuatGpxd('pl2-03', d, kq.loi, kq.canhBao)
+  const mau = mauCuaHoSo(d)
+  const chanXuat = !id ? ['Lưu hồ sơ trước.'] : daSua ? ['Có thay đổi chưa lưu — lưu trước để giấy phép khớp hồ sơ.'] : dieuKienXuatGpxd(mau, d, kq.loi, kq.canhBao)
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto">
@@ -75,8 +76,8 @@ export function FormHoSoGpxd({ banGhi }: { banGhi?: BanGhiBcnckt }) {
         <ChevronRight className="w-3.5 h-3.5" />
         <span className="text-slate-700 font-medium">{banGhi ? banGhi.maBanGhi : 'Tiếp nhận mới'}</span>
       </nav>
-      <h1 className="text-xl font-bold text-slate-900 mb-1">{(d.tenCongTrinh as string) || 'Hồ sơ cấp giấy phép xây dựng mới'}</h1>
-      <p className="text-sm text-slate-500 mb-4">Nhập theo đơn Mẫu số 01 Phụ lục II NĐ 217/2026 (công trình không theo tuyến / theo tuyến). Hệ thống kiểm thẩm quyền, trường hợp miễn phép, hồ sơ, điều kiện cấp, thời hạn và xuất giấy phép Mẫu số 03.</p>
+      <h1 className="text-xl font-bold text-slate-900 mb-1">{(d.tenCongTrinh as string) || 'Hồ sơ cấp giấy phép xây dựng'}</h1>
+      <p className="text-sm text-slate-500 mb-4">Nhập theo đơn Mẫu số 01 Phụ lục II NĐ 217/2026: cấp mới, sửa chữa, cải tạo, di dời (công trình không theo tuyến / theo tuyến). Hệ thống kiểm thẩm quyền, miễn phép, hồ sơ, điều kiện, thời hạn và xuất giấy phép Mẫu số 03 hoặc 04.</p>
 
       <div className="grid lg:grid-cols-[1fr_360px] gap-5 items-start">
         <div className="space-y-4 min-w-0">
@@ -137,8 +138,8 @@ export function FormHoSoGpxd({ banGhi }: { banGhi?: BanGhiBcnckt }) {
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <h3 className="font-semibold text-sm flex items-center gap-1.5"><FileDown className="w-4 h-4" /> Xuất văn bản (.docx)</h3>
             {chanXuat.length === 0
-              ? <a href={`/api/mau-goc/nd217/pl2-03?id=${id}`} className="block w-full px-3 py-1.5 rounded-lg border border-indigo-300 text-indigo-700 text-xs hover:bg-indigo-50 text-center">{TEN_XUAT}</a>
-              : <span title={chanXuat.join('\n')} className="block w-full px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400 text-xs text-center cursor-not-allowed">{TEN_XUAT}</span>}
+              ? <a href={`/api/mau-goc/nd217/${mau}?id=${id}`} className="block w-full px-3 py-1.5 rounded-lg border border-indigo-300 text-indigo-700 text-xs hover:bg-indigo-50 text-center">{TEN_XUAT[mau]}</a>
+              : <span title={chanXuat.join('\n')} className="block w-full px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400 text-xs text-center cursor-not-allowed">{TEN_XUAT[mau]}</span>}
             {chanXuat.length > 0 && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{chanXuat[0]}{chanXuat.length > 1 ? ` (+${chanXuat.length - 1})` : ''}</p>}
             <p className="text-[11px] text-slate-500">Giấy phép là DỰ THẢO theo mẫu gốc; người ký kiểm tra, đóng dấu bản vẽ (Mẫu 06) trước khi phát hành.</p>
           </div>

@@ -40,8 +40,8 @@ export default async function DanhSachHoSoGpxdPage() {
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0"><FileCheck2 className="w-6 h-6" /></div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Hồ sơ cấp giấy phép xây dựng mới</h1>
-            <p className="text-sm text-slate-500">Công trình không theo tuyến / theo tuyến thuộc thẩm quyền Sở (Điều 53 khoản 3 NĐ 217/2026): tiếp nhận theo Mẫu số 01, kiểm miễn phép, hồ sơ, điều kiện, thời hạn, xuất giấy phép Mẫu số 03 Phụ lục II.</p>
+            <h1 className="text-xl font-bold text-slate-900">Hồ sơ cấp giấy phép xây dựng</h1>
+            <p className="text-sm text-slate-500">Công trình không theo tuyến / theo tuyến thuộc thẩm quyền Sở (Điều 53 khoản 3 NĐ 217/2026): cấp mới, sửa chữa, cải tạo, di dời — tiếp nhận theo Mẫu số 01, kiểm miễn phép, hồ sơ, điều kiện, thời hạn, xuất giấy phép Mẫu số 03 / 04 Phụ lục II.</p>
           </div>
         </div>
         <Link href={`${BASE}/moi`} className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700 flex items-center gap-1.5">
@@ -83,7 +83,7 @@ export default async function DanhSachHoSoGpxdPage() {
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-500">Hạn cấp phép 10 ngày làm việc (nhà ở riêng lẻ 07) kể từ ngày nhận đủ hồ sơ hợp lệ (Điều 54 khoản 1 điểm b); đã trừ thứ Bảy, Chủ nhật, lễ dương lịch cố định — Tết Âm lịch và nghỉ bù CHƯA trừ.</p>
+      <p className="mt-3 text-xs text-slate-500">Hạn cấp phép: mới, di dời 10 ngày làm việc; sửa chữa, cải tạo 09; nhà ở riêng lẻ 07 — kể từ ngày nhận đủ hồ sơ hợp lệ (Điều 54 khoản 1 điểm b); đã trừ thứ Bảy, Chủ nhật, lễ dương lịch cố định — Tết Âm lịch và nghỉ bù CHƯA trừ.</p>
     </div>
   )
 }
