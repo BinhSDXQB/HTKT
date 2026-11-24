@@ -1,0 +1,434 @@
+// HỒ SƠ CẤP GIẤY PHÉP XÂY DỰNG MỚI tại Sở (công trình không theo tuyến / theo tuyến, kể cả tôn giáo,
+// tượng đài). Đọc NGUYÊN VĂN ngày 24/11/2026 từ kho VBPL:
+//   - Luật Xây dựng số 135/2025/QH15: Đ43 k1, k2 (trường hợp miễn GPXD), k3 (thông báo khởi công), Đ44 k1
+//     (điều kiện), Đ45 (trách nhiệm cơ quan cấp phép).
+//   - NĐ 217/2026/NĐ-CP: Đ49 (nội dung GPXD, hiệu lực khởi công 12 tháng), Đ50 (điều kiện cấp mới),
+//     Đ53 (thẩm quyền), Đ54 (trình tự, thời hạn), Đ55 (giấy tờ đất), Đ56, Đ57 (hồ sơ), Phụ lục II
+//     Mẫu số 01 (đơn), Mẫu số 03 (giấy phép).
+// Chưa làm ở đợt này: nhà ở riêng lẻ (đa số thuộc UBND cấp xã), sửa chữa/cải tạo/di dời (Mẫu 04), có thời
+// hạn (Mẫu 05), theo giai đoạn, cấp cho dự án, công trình ngầm, điều chỉnh/gia hạn/cấp lại (Mẫu 02).
+// Không lưu số định danh cá nhân của chủ đầu tư là cá nhân (dữ liệu nhạy cảm): giấy phép in chỗ trống.
+
+import {
+  type DinhNghiaForm, type DuLieuForm, type PhatHien, type QuyTac, type LuaChon,
+  chuoi, rong, soTu, kiemTraForm,
+} from '@/lib/form-thong-minh/kiem-tra'
+import { type LichNghi, type NgayISO, congNgayLamViec, LICH_NGHI_CO_DINH } from '@/lib/form-thong-minh/ngay-lam-viec'
+import { CAN_CU_ND217, CAP_CONG_TRINH } from './nd217-bcnckt'
+
+const C = (s: string) => `${s} ${CAN_CU_ND217}`
+const L = (s: string) => `${s} Luật Xây dựng năm 2025`
+const LC = (pairs: [string, string][]): LuaChon[] => pairs.map(([value, label]) => ({ value, label }))
+
+export const LOAI_CONG_TRINH_GP = LC([['khong_theo_tuyen', 'Công trình không theo tuyến'], ['theo_tuyen', 'Công trình theo tuyến']])
+export const NHOM_DAC_THU = LC([
+  ['thong_thuong', 'Công trình thông thường'],
+  ['ton_giao', 'Công trình tôn giáo (chưa hỗ trợ công trình tín ngưỡng — Điều 57 khoản 2 điểm b)'],
+  ['tuong_dai', 'Tượng đài, tranh hoành tráng'],
+])
+// Luật Đ43 k2 — nhãn rút gọn, giữ ký hiệu điểm để cán bộ đối chiếu nguyên văn.
+export const MIEN_GPXD = LC([
+  ['a', 'a) Công trình bí mật nhà nước; khẩn cấp, cấp bách; dự án đầu tư công đặc biệt; thủ tục đầu tư đặc biệt; công trình tạm; đất quốc phòng, an ninh'],
+  ['b', 'b) Công trình thuộc dự án đầu tư công do Thủ tướng, người đứng đầu cơ quan trung ương, Bộ, Chủ tịch UBND các cấp quyết định đầu tư'],
+  ['c', 'c) Công trình theo tuyến qua từ hai tỉnh trở lên; theo tuyến ngoài khu vực định hướng phát triển đô thị'],
+  ['d', 'd) Công trình trên biển ngoài khơi đã được giao khu vực biển; cảng hàng không, công trình bảo đảm hoạt động bay'],
+  ['dd', 'đ) Công trình quảng cáo không phải cấp phép theo pháp luật quảng cáo; hạ tầng kỹ thuật viễn thông thụ động'],
+  ['e', 'e) Công trình thuộc dự án đã được cơ quan chuyên môn về xây dựng thẩm định BCNCKT (điều chỉnh) và đã được phê duyệt'],
+  ['g', 'g) Công trình cấp IV, nhà ở riêng lẻ dưới 07 tầng, tổng diện tích sàn dưới 500 m2, ngoài các khu vực nêu tại điểm g'],
+  ['h', 'h) Sửa chữa, cải tạo bên trong hoặc mặt ngoài không tiếp giáp đường đô thị có yêu cầu quản lý kiến trúc, không đổi công năng, không ảnh hưởng kết cấu'],
+])
+// NĐ 217 Đ55 — khoản 1..16 (nhãn rút gọn) + hai giấy tờ thay thế của Đ57 k1 b.
+export const GIAY_TO_DAT = LC([
+  ['k1', 'Khoản 1: Giấy chứng nhận QSDĐ, quyền sở hữu nhà ở và tài sản khác gắn liền với đất'],
+  ['k2', 'Khoản 2: Giấy chứng nhận QSDĐ (và tài sản gắn liền) cấp qua các thời kỳ'],
+  ['k3', 'Khoản 3: Giấy chứng nhận quyền sở hữu nhà ở và QSDĐ ở'],
+  ['k4', 'Khoản 4: Giấy chứng nhận quyền sở hữu nhà ở / công trình xây dựng'],
+  ['k5', 'Khoản 5: Giấy tờ đủ điều kiện cấp giấy chứng nhận (Điều 137 Luật Đất đai 2024...)'],
+  ['k6', 'Khoản 6: Quyết định giao đất, cho thuê đất, chuyển mục đích (sau 01/7/2004); trúng đấu giá, đấu thầu'],
+  ['k7', 'Khoản 7: Báo cáo hiện trạng sử dụng đất của tổ chức tôn giáo'],
+  ['k8', 'Khoản 8: Giấy tờ xếp hạng, kiểm kê di tích (bảo quản, tu bổ, phục hồi)'],
+  ['k9', 'Khoản 9: Văn bản chấp thuận địa điểm (quảng cáo, viễn thông, cột điện, trạm biến áp...)'],
+  ['k10', 'Khoản 10: Giấy tờ đất của chủ rừng + hợp đồng thuê môi trường rừng'],
+  ['k11', 'Khoản 11: Giấy tờ đất + phương án sử dụng đất đa mục đích (Điều 218 Luật Đất đai)'],
+  ['k12', 'Khoản 12: Hợp đồng thuê đất / chấp thuận xây dựng trong phạm vi đất giao thông'],
+  ['k13', 'Khoản 13: Văn bản xác định diện tích các loại đất'],
+  ['k14', 'Khoản 14: Giấy tờ đất + hợp đồng thuê đất / thuê công trình'],
+  ['k15', 'Khoản 15: Công trình phục vụ sản xuất nông nghiệp trên đất trồng lúa (quy định của UBND tỉnh)'],
+  ['k16', 'Khoản 16: Giấy tờ hợp pháp khác theo pháp luật đất đai'],
+  ['chap_thuan_tuyen', 'Văn bản chấp thuận vị trí và phương án tuyến (Điều 57 khoản 1 điểm b)'],
+  ['thu_hoi_dat', 'Quyết định thu hồi đất của cơ quan có thẩm quyền (Điều 57 khoản 1 điểm b)'],
+])
+export const QUY_HOACH_D26 = LC([
+  ['a', 'a) Quy hoạch chung / phân khu / chuyên ngành HTKT (dự án HTKT khung)'],
+  ['b', 'b) Quy hoạch không gian ngầm / chuyên ngành HTKT / quy hoạch chung đô thị (công trình ngầm)'],
+  ['c', 'c) Quy hoạch chi tiết ngành về kết cấu hạ tầng'],
+  ['d', 'd) Quy hoạch tỉnh (phát triển kết cấu hạ tầng)'],
+  ['dd', 'đ) Quy hoạch bảo quản, tu bổ, phục hồi di tích'],
+  ['e', 'e) Quy hoạch hệ thống du lịch / lâm nghiệp (du lịch sinh thái trong rừng)'],
+  ['g', 'g) Thiết kế đô thị riêng / quy chế quản lý kiến trúc'],
+  ['h', 'h) Phương án tuyến, vị trí, mặt bằng tổng thể được chấp thuận'],
+  ['i', 'i) Quy hoạch chi tiết / quy hoạch tổng mặt bằng'],
+])
+export const KET_QUA_GP = LC([['cap', 'Cấp giấy phép xây dựng'], ['khong_cap', 'Không cấp (thông báo lý do)']])
+
+const co = (d: DuLieuForm, k: string) => d[k] === true
+const la = (d: DuLieuForm, k: string, ...v: string[]) => v.includes(chuoi(d[k]))
+const khongTuyen = (d: DuLieuForm) => la(d, 'loaiCongTrinhGp', 'khong_theo_tuyen')
+const theoTuyen = (d: DuLieuForm) => la(d, 'loaiCongTrinhGp', 'theo_tuyen')
+const laToChuc = (d: DuLieuForm) => la(d, 'loaiChuDauTu', 'to_chuc')
+const coThamTra = (d: DuLieuForm) => !rong(d.thuocDienThamTra) && !la(d, 'thuocDienThamTra', 'khong')
+const dangNha = (d: DuLieuForm) => khongTuyen(d) && co(d, 'laDangNha')
+const choBoSung = (d: DuLieuForm) => !rong(d.ngayThongBaoBoSung) && rong(d.ngayNhanBoSung)
+const laGiayToDat = (d: DuLieuForm) => /^k\d+$/.test(chuoi(d.giayToDat))
+const CAP_THU_TU = ['IV', 'III', 'II', 'I', 'dac_biet']
+
+// ───────────────────────── Thẩm quyền (Đ53) ─────────────────────────
+
+export type CoQuanGp = 'so_xay_dung' | 'ubnd_xa' | 'bql_khu' | 'mien' | 'chua_du_thong_tin'
+export type KetQuaThamQuyenGp = { coQuan: CoQuanGp; noiDung: string; canCu: string }
+
+export function xacDinhThamQuyenGp(d: DuLieuForm): KetQuaThamQuyenGp {
+  const mien = Array.isArray(d.mienGiayPhep) ? d.mienGiayPhep : []
+  if (mien.length) {
+    return { coQuan: 'mien', noiDung: `Công trình thuộc trường hợp được miễn giấy phép xây dựng (điểm ${mien.map((x) => (x === 'dd' ? 'đ' : x)).join(', ')}). Trước khi khởi công, chủ đầu tư gửi thông báo khởi công (điểm b, c: chỉ thông báo; các điểm còn lại: kèm hồ sơ tương ứng) — TRỪ công trình bí mật nhà nước, khẩn cấp, cấp bách, công trình tạm tại điểm a và nhà ở riêng lẻ của hộ gia đình, cá nhân.`, canCu: L('Điều 43 khoản 2, 3') }
+  }
+  if (co(d, 'trongKhuKinhTe')) return { coQuan: 'bql_khu', noiDung: 'Công trình trong khu công nghiệp, khu chế xuất, khu công nghệ cao, khu kinh tế được giao quản lý: Ban Quản lý cấp giấy phép.', canCu: C('Điều 53 khoản 2') }
+  if (rong(d.loaiChuDauTu)) return { coQuan: 'chua_du_thong_tin', noiDung: 'Chưa chọn chủ đầu tư là tổ chức hay hộ gia đình, cá nhân.', canCu: C('Điều 53 khoản 1') }
+  if (co(d, 'laNhaORiengLe') && !laToChuc(d)) return { coQuan: 'ubnd_xa', noiDung: 'Nhà ở riêng lẻ của hộ gia đình, cá nhân: UBND cấp xã cấp giấy phép.', canCu: C('Điều 53 khoản 1') }
+  if (rong(d.capCongTrinh)) return { coQuan: 'chua_du_thong_tin', noiDung: 'Chưa chọn cấp công trình (dự án nhiều công trình: lấy công trình có cấp cao nhất).', canCu: C('Điều 53 khoản 4 điểm c') }
+  if (la(d, 'capCongTrinh', 'III', 'IV')) return { coQuan: 'ubnd_xa', noiDung: 'Công trình cấp III, cấp IV: UBND cấp xã nơi có công trình cấp giấy phép.', canCu: C('Điều 53 khoản 1') }
+  return { coQuan: 'so_xay_dung', noiDung: 'Thuộc thẩm quyền cấp giấy phép xây dựng của Sở Xây dựng.', canCu: C('Điều 53 khoản 3, khoản 4 điểm c') }
+}
+
+// ───────────────────────── Thời hạn (Đ54) ─────────────────────────
+
+export type MocGp = { ma: string; nhan: string; ngay: NgayISO | null; canCu: string; ghiChu?: string }
+
+/**
+ * Đ54 k1 b: thời gian cấp GPXD mới tính từ ngày nhận đủ hồ sơ hợp lệ — 10 ngày làm việc (07 với nhà ở
+ * riêng lẻ). Đ54 k2: thẩm định hồ sơ trong 05 (03) ngày làm việc, thông báo bổ sung MỘT lần; người đề nghị
+ * bổ sung trong 02 ngày làm việc kể từ ngày nhận thông báo; bổ sung không đạt → 01 ngày làm việc thông báo
+ * lý do không cấp; cơ quan được hỏi ý kiến trả lời trong 02 ngày làm việc. NĐ không nói thời hạn 10 ngày có
+ * tính lại sau bổ sung hay không (UNKNOWN) → hệ thống KHÔNG cộng thêm, chỉ ghi chú.
+ */
+export function tinhMocGp(d: DuLieuForm, lich: LichNghi = LICH_NGHI_CO_DINH): { moc: MocGp[]; thieuLichNghi: boolean } {
+  const moc: MocGp[] = []
+  let thieu = false
+  const cong = (tu: string, n: number) => { const r = congNgayLamViec(tu, n, lich); if (r?.thieuLichNghi) thieu = true; return r?.han ?? null }
+  const nhaO = co(d, 'laNhaORiengLe')
+  const hopLe = chuoi(d.ngayHoSoHopLe) || null
+  const goc = hopLe || chuoi(d.ngayTiepNhan) || null
+  if (goc) {
+    const tam = hopLe ? undefined : 'TẠM tính từ ngày tiếp nhận — nhập ngày nhận đủ hồ sơ hợp lệ để tính đúng.'
+    moc.push({ ma: 'han_tham_dinh', nhan: `Hạn thẩm định hồ sơ, thông báo bổ sung một lần (${nhaO ? '03' : '05'} ngày làm việc)`, ngay: cong(goc, nhaO ? 3 : 5), canCu: C('Điều 54 khoản 2 điểm a, b'), ghiChu: tam })
+    moc.push({ ma: 'han_cap', nhan: `Hạn cấp giấy phép (${nhaO ? '07' : '10'} ngày làm việc)`, ngay: cong(goc, nhaO ? 7 : 10), canCu: C('Điều 54 khoản 1 điểm b'),
+      ghiChu: [tam, 'NĐ không quy định tính lại thời hạn sau bổ sung — hệ thống không cộng thêm.'].filter(Boolean).join(' ') })
+  }
+  const tb = chuoi(d.ngayThongBaoBoSung) || null
+  if (tb) {
+    const nhan = chuoi(d.ngayCdtNhanThongBao) || null
+    moc.push({ ma: 'han_bo_sung', nhan: 'Hạn chủ đầu tư bổ sung hồ sơ (02 ngày làm việc)', ngay: cong(nhan || tb, 2), canCu: C('Điều 54 khoản 2 điểm b'),
+      ghiChu: nhan ? 'Tính từ ngày nhận thông báo.' : 'TẠM tính từ ngày gửi thông báo.' })
+  }
+  if (co(d, 'boSungKhongDat') && !rong(d.ngayNhanBoSung)) {
+    moc.push({ ma: 'han_bao_khong_cap', nhan: 'Hạn thông báo lý do không cấp (01 ngày làm việc)', ngay: cong(chuoi(d.ngayNhanBoSung), 1), canCu: C('Điều 54 khoản 2 điểm b') })
+  }
+  if (co(d, 'coLayYKien') && !rong(d.ngayGuiLayYKien)) {
+    const nhanYK = chuoi(d.ngayCoQuanNhanYKien) || null
+    moc.push({ ma: 'han_y_kien', nhan: 'Hạn cơ quan được hỏi trả lời (02 ngày làm việc, trừ khi pháp luật quy định khác)', ngay: cong(nhanYK || chuoi(d.ngayGuiLayYKien), 2), canCu: C('Điều 54 khoản 2 điểm c'),
+      ghiChu: nhanYK ? 'Tính từ ngày cơ quan được hỏi nhận hồ sơ.' : 'TẠM tính từ ngày gửi — luật tính từ ngày cơ quan đó nhận hồ sơ.' })
+  }
+  return { moc, thieuLichNghi: thieu }
+}
+
+/** Trạng thái suy ra từ dữ liệu hồ sơ GPXD (không phải cờ tự đặt). */
+// Codex 24/11/2026 #1: "Đã cấp" chỉ khi có số, ngày và hồ sơ đủ điều kiện xuất giấy phép; "Không cấp" chỉ khi
+// có ngày và lý do. Thiếu một điều kiện thì vẫn là "Đang xử lý".
+export function trangThaiGpxd(d: DuLieuForm): 'MOI' | 'DANG_XU_LY' | 'HOAN_THANH' | 'HUY' {
+  if (la(d, 'ketQua', 'khong_cap') && !rong(d.ngayKetQua) && !rong(d.lyDoKhongCap)) return 'HUY'
+  if (la(d, 'ketQua', 'cap') && !rong(d.soGiayPhep) && !rong(d.ngayKetQua)) {
+    const kq = kiemTraForm(FORM_HO_SO_GPXD, d)
+    if (dieuKienXuatGpxd('pl2-03', d, kq.loi, kq.canhBao).length === 0) return 'HOAN_THANH'
+  }
+  if (!rong(d.ngayThongBaoBoSung) || co(d, 'coLayYKien') || !rong(d.ketQua)) return 'DANG_XU_LY'
+  return 'MOI'
+}
+
+// ───────────────────────── Định nghĩa form ─────────────────────────
+
+export const FORM_HO_SO_GPXD: DinhNghiaForm = {
+  ma: 'nd217-ho-so-gpxd',
+  ten: 'Hồ sơ cấp giấy phép xây dựng mới',
+  nhom: [
+    {
+      key: 'tiep_nhan', tieuDe: '1. Tiếp nhận đơn (Mẫu số 01 Phụ lục II)',
+      moTa: 'Hồ sơ nộp trực tuyến tại Cổng Dịch vụ công quốc gia; chỉ nhận trực tiếp/bưu chính khi có sự cố khách quan, đột xuất (Điều 54 khoản 1, Điều 56 khoản 1).',
+      truong: [
+        { key: 'tenCongTrinh', label: 'Tên công trình', kieu: 'text', batBuoc: true, doDaiToiDa: 500, viTriMau: 'Mẫu 03 mục 2' },
+        { key: 'loaiChuDauTu', label: 'Chủ đầu tư là', kieu: 'radio', batBuoc: true, luaChon: LC([['to_chuc', 'Tổ chức'], ['ca_nhan', 'Hộ gia đình, cá nhân']]), canCu: C('Điều 53 khoản 1') },
+        { key: 'chuDauTu', label: 'Tên chủ đầu tư', kieu: 'text', batBuoc: true, doDaiToiDa: 300, viTriMau: 'Mẫu 01 mục 1; Mẫu 03 mục 1' },
+        { key: 'maSoDoanhNghiep', label: 'Mã số doanh nghiệp', kieu: 'mst', viTriMau: 'Mẫu 03 mục 1', hienKhi: laToChuc, batBuocKhi: laToChuc },
+        { key: 'diaChiChuDauTu', label: 'Địa chỉ chủ đầu tư (số nhà, đường/phố, phường/xã, tỉnh/thành phố)', kieu: 'text', batBuoc: true, doDaiToiDa: 300, viTriMau: 'Mẫu 03 mục 1' },
+        { key: 'nguoiDaiDien', label: 'Người đại diện, chức vụ', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 01 mục 1', hienKhi: laToChuc,
+          goiY: 'Không nhập số định danh cá nhân vào hệ thống.' },
+        { key: 'dienThoai', label: 'Số điện thoại liên hệ', kieu: 'text', doDaiToiDa: 30, viTriMau: 'Mẫu 01 mục 1' },
+        { key: 'ngayDon', label: 'Ngày đơn', kieu: 'date', batBuoc: true },
+        { key: 'ngayTiepNhan', label: 'Ngày tiếp nhận hồ sơ', kieu: 'date', batBuoc: true, canCu: C('Điều 54 khoản 1 điểm a') },
+        { key: 'hinhThucNop', label: 'Hình thức nộp', kieu: 'radio', batBuoc: true, canCu: C('Điều 54 khoản 1; Điều 56 khoản 1'),
+          luaChon: LC([['truc_tuyen', 'Trực tuyến (Cổng DVC quốc gia)'], ['truc_tiep', 'Trực tiếp tại Bộ phận Một cửa'], ['buu_chinh', 'Bưu chính công ích']]) },
+        { key: 'lyDoKhongTrucTuyen', label: 'Sự cố khách quan, đột xuất khiến không thực hiện được trực tuyến', kieu: 'text', doDaiToiDa: 300, canCu: C('Điều 54 khoản 1'),
+          hienKhi: (d) => !rong(d.hinhThucNop) && !la(d, 'hinhThucNop', 'truc_tuyen'), batBuocKhi: (d) => !rong(d.hinhThucNop) && !la(d, 'hinhThucNop', 'truc_tuyen') },
+      ],
+    },
+    {
+      key: 'tham_quyen', tieuDe: '2. Loại công trình, miễn phép và thẩm quyền',
+      truong: [
+        { key: 'loaiCongTrinhGp', label: 'Loại công trình đề nghị cấp phép', kieu: 'radio', batBuoc: true, luaChon: LOAI_CONG_TRINH_GP, viTriMau: 'Mẫu 01 mục 4.1 / 4.2' },
+        { key: 'nhomDacThu', label: 'Nhóm công trình', kieu: 'select', batBuoc: true, luaChon: NHOM_DAC_THU, canCu: C('Điều 57 khoản 1, 2, 3') },
+        { key: 'laNhaORiengLe', label: 'Công trình nhà ở riêng lẻ', kieu: 'checkbox', canCu: C('Điều 53 khoản 1; Điều 54 khoản 1 điểm b'),
+          goiY: 'Hồ sơ nhà ở riêng lẻ theo Điều 60 chưa dựng ở đợt này; hệ thống chỉ dùng ô này để xác định thẩm quyền và thời hạn.' },
+        { key: 'loaiCongTrinh', label: 'Loại công trình (theo phân loại)', kieu: 'text', batBuoc: true, doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1/2.3' },
+        { key: 'capCongTrinh', label: 'Cấp công trình cao nhất của dự án (để xác định thẩm quyền)', kieu: 'select', batBuoc: true, luaChon: CAP_CONG_TRINH, canCu: C('Điều 53 khoản 4 điểm c, d, đ') },
+        { key: 'capCongTrinhGp', label: 'Cấp của công trình đề nghị cấp phép (in trên giấy phép)', kieu: 'select', batBuoc: true, luaChon: CAP_CONG_TRINH, canCu: C('Điều 49 khoản 4'), viTriMau: 'Mẫu 03 mục 2' },
+        { key: 'trongKhuKinhTe', label: 'Nằm trong KCN, KCX, khu công nghệ cao, khu kinh tế được giao Ban Quản lý', kieu: 'checkbox', canCu: C('Điều 53 khoản 2') },
+        { key: 'mienGiayPhep', label: 'Thuộc trường hợp miễn giấy phép xây dựng (nếu có)', kieu: 'multiselect', luaChon: MIEN_GPXD, canCu: L('Điều 43 khoản 2'),
+          goiY: 'Đối chiếu nguyên văn khoản 2 Điều 43 Luật Xây dựng 2025 trước khi chọn.' },
+        { key: 'maDinhDanhCongTrinh', label: 'Mã định danh công trình xây dựng', kieu: 'text', doDaiToiDa: 60, viTriMau: 'Mẫu 03 mục 2' },
+      ],
+    },
+    {
+      key: 'thiet_ke', tieuDe: '3. Thiết kế và nội dung đề nghị cấp phép (Mẫu số 01 mục 3, 4)',
+      truong: [
+        { key: 'tenHoSoThietKe', label: 'Theo thiết kế (tên, ký hiệu hồ sơ thiết kế)', kieu: 'text', batBuoc: true, doDaiToiDa: 300, viTriMau: 'Mẫu 03 mục 2' },
+        { key: 'toChucThietKe', label: 'Tổ chức/cá nhân lập thiết kế', kieu: 'text', batBuoc: true, doDaiToiDa: 300, viTriMau: 'Mẫu 01 mục 3.1; Mẫu 03 "Do… lập"' },
+        { key: 'maCcnlThietKe', label: 'Mã số chứng chỉ năng lực/hành nghề của tổ chức/cá nhân thiết kế', kieu: 'text', doDaiToiDa: 60, viTriMau: 'Mẫu 01 mục 3.1' },
+        { key: 'chuNhiemThietKe', label: 'Chủ nhiệm, chủ trì thiết kế (tên, mã số chứng chỉ hành nghề)', kieu: 'textarea', batBuoc: true, doDaiToiDa: 1000, viTriMau: 'Mẫu 01 mục 3.1; Mẫu 03 mục 2' },
+        { key: 'thuocDienThamTra', label: 'Công trình thuộc đối tượng phải thẩm tra thiết kế', kieu: 'radio', batBuoc: true, canCu: `${C('Điều 50 khoản 3')}; ${L('Điều 26 khoản 5')}`,
+          luaChon: LC([['co', 'Có'], ['khong', 'Không'], ['khong_bat_buoc_co_tham_tra', 'Không bắt buộc nhưng có thẩm tra']]) },
+        { key: 'donViThamDinhThamTra', label: 'Đơn vị thẩm định, thẩm tra', kieu: 'text', doDaiToiDa: 300, viTriMau: 'Mẫu 03 mục 2', batBuocKhi: coThamTra },
+        { key: 'chuTriThamTra', label: 'Chủ trì thẩm tra thiết kế (tên, mã số chứng chỉ hành nghề)', kieu: 'textarea', doDaiToiDa: 1000, viTriMau: 'Mẫu 01 mục 3.2; Mẫu 03 mục 2', hienKhi: coThamTra, batBuocKhi: coThamTra },
+        { key: 'viTriXayDung', label: 'Vị trí xây dựng (lô đất, địa chỉ; phường/xã, tỉnh)', kieu: 'textarea', batBuoc: true, doDaiToiDa: 1000, viTriMau: 'Mẫu 01 mục 2; Mẫu 03 mục 2' },
+        { key: 'dienTichLoDat', label: 'Diện tích lô đất', kieu: 'number', min: 0, donVi: 'm2', viTriMau: 'Mẫu 01 mục 2' },
+        // Không theo tuyến — Mẫu 01 mục 4.1; Mẫu 03 mục 2.1
+        { key: 'dienTichXayDung', label: 'Diện tích xây dựng', kieu: 'number', min: 0, donVi: 'm2', viTriMau: 'Mẫu 01 mục 4.1', hienKhi: khongTuyen, batBuocKhi: khongTuyen },
+        { key: 'cotXayDung', label: 'Cốt xây dựng (công trình theo tuyến: ghi rõ cốt qua từng khu vực)', kieu: 'text', doDaiToiDa: 300, donVi: 'm', viTriMau: 'Mẫu 03 mục 2.1/2.3', batBuoc: true },
+        { key: 'khoangLui', label: 'Khoảng lùi (nếu có)', kieu: 'text', doDaiToiDa: 100, donVi: 'm', viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen },
+        { key: 'matDoXayDung', label: 'Mật độ xây dựng', kieu: 'text', doDaiToiDa: 60, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen, canCu: C('Điều 49 khoản 7') },
+        { key: 'heSoSuDungDat', label: 'Hệ số sử dụng đất', kieu: 'text', doDaiToiDa: 60, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen, canCu: C('Điều 49 khoản 8') },
+        { key: 'chiGioiDuongDo', label: 'Chỉ giới đường đỏ', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen, canCu: C('Điều 49 khoản 6') },
+        { key: 'chiGioiXayDung', label: 'Chỉ giới xây dựng', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen, canCu: C('Điều 49 khoản 6') },
+        { key: 'mauSac', label: 'Màu sắc công trình (nếu có)', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: khongTuyen },
+        { key: 'chieuSau', label: 'Chiều sâu công trình (công trình có tầng hầm / công trình ngầm theo tuyến)', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1/2.3' },
+        { key: 'laDangNha', label: 'Công trình dân dụng / có kết cấu dạng nhà', kieu: 'checkbox', canCu: C('Điều 49 khoản 9'), hienKhi: khongTuyen },
+        { key: 'dienTichTang1', label: 'Diện tích xây dựng tầng 1 (tầng trệt)', kieu: 'number', min: 0, donVi: 'm2', viTriMau: 'Mẫu 03 mục 2.1', hienKhi: dangNha, batBuocKhi: dangNha },
+        { key: 'tongDienTichSan', label: 'Tổng diện tích sàn (gồm tầng hầm, tầng lửng)', kieu: 'number', min: 0, donVi: 'm2', viTriMau: 'Mẫu 03 mục 2.1', hienKhi: dangNha, batBuocKhi: dangNha },
+        { key: 'chieuCao', label: 'Chiều cao công trình (chiều cao tối đa toàn công trình)', kieu: 'number', min: 0, donVi: 'm', viTriMau: 'Mẫu 03 mục 2.1', hienKhi: dangNha, batBuocKhi: dangNha },
+        { key: 'soTang', label: 'Số tầng (ghi rõ số tầng hầm, tầng lửng, tầng kỹ thuật, tum)', kieu: 'text', doDaiToiDa: 200, viTriMau: 'Mẫu 03 mục 2.1', hienKhi: dangNha, batBuocKhi: dangNha },
+        // Theo tuyến — Mẫu 01 mục 4.2; Mẫu 03 mục 2.3
+        { key: 'huongTuyen', label: 'Hướng tuyến công trình', kieu: 'textarea', doDaiToiDa: 2000, viTriMau: 'Mẫu 03 mục 2.3', hienKhi: theoTuyen, batBuocKhi: theoTuyen },
+        { key: 'tongChieuDai', label: 'Tổng chiều dài công trình (ghi rõ qua từng khu vực, địa giới hành chính)', kieu: 'text', doDaiToiDa: 500, donVi: 'm', viTriMau: 'Mẫu 01 mục 4.2', hienKhi: theoTuyen, batBuocKhi: theoTuyen },
+        { key: 'tinhKhong', label: 'Chiều cao tĩnh không của tuyến', kieu: 'text', doDaiToiDa: 300, donVi: 'm', viTriMau: 'Mẫu 01 mục 4.2', hienKhi: theoTuyen },
+        { key: 'thoiGianHoanThanh', label: 'Dự kiến thời gian hoàn thành công trình', kieu: 'number', min: 1, soNguyen: true, donVi: 'tháng', batBuoc: true, viTriMau: 'Mẫu 01 mục 5; Mẫu 03 mục 4' },
+      ],
+    },
+    {
+      key: 'ho_so', tieuDe: '4. Thành phần hồ sơ (Điều 56, Điều 57)', moTa: 'Đánh dấu tài liệu đã có. Mục chỉ hiện khi công trình thuộc trường hợp phải nộp.',
+      truong: [
+        { key: 'hs_don', label: 'a) Đơn đề nghị cấp giấy phép xây dựng theo Mẫu số 01 Phụ lục II', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm a') },
+        { key: 'giayToDat', label: 'b) Giấy tờ về đất đai', kieu: 'select', batBuoc: true, luaChon: GIAY_TO_DAT, canCu: C('Điều 55; Điều 57 khoản 1 điểm b') },
+        { key: 'soGiayToDat', label: 'Số, ngày, cơ quan cấp giấy tờ về đất đai (in vào mục 3 giấy phép)', kieu: 'text', doDaiToiDa: 300, viTriMau: 'Mẫu 03 mục 3' },
+        { key: 'datTrenCsdlQg', label: 'Giấy tờ đất đã có trên cơ sở dữ liệu quốc gia (chủ đầu tư không phải nộp)', kieu: 'checkbox', canCu: C('Điều 56 khoản 2'), hienKhi: laGiayToDat },
+        { key: 'hs_datDai', label: 'Đã có trong hồ sơ bản tài liệu đã chọn ở trên (giấy tờ đất / văn bản chấp thuận vị trí, phương án tuyến / quyết định thu hồi đất)', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm b'), hienKhi: (d) => !(laGiayToDat(d) && co(d, 'datTrenCsdlQg')) },
+        { key: 'hs_qdPheDuyetDuAn', label: 'c) Quyết định phê duyệt dự án', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c') },
+        { key: 'hs_baoCaoThamTra', label: 'c) Báo cáo kết quả thẩm tra thiết kế xây dựng (bắt buộc khi có thẩm tra, kể cả thẩm tra không bắt buộc)', kieu: 'checkbox', canCu: C('Điều 56 khoản 4; Điều 57 khoản 1 điểm c'), hienKhi: coThamTra },
+        { key: 'yeuCauPccc', label: 'Công trình có yêu cầu thủ tục hành chính về PCCC và CNCH', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c') },
+        { key: 'hs_pccc', label: 'c) Kết quả thủ tục hành chính về PCCC và CNCH đối với hồ sơ thiết kế', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c'), hienKhi: (d) => co(d, 'yeuCauPccc') },
+        { key: 'yeuCauMoiTruong', label: 'Công trình có yêu cầu thủ tục hành chính về bảo vệ môi trường', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c') },
+        { key: 'hs_moiTruong', label: 'c) Kết quả thủ tục hành chính về bảo vệ môi trường', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c'), hienKhi: (d) => co(d, 'yeuCauMoiTruong') },
+        { key: 'yeuCauVanHoa', label: 'Có yêu cầu ý kiến của cơ quan chuyên môn về văn hóa cấp tỉnh', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c') },
+        { key: 'hs_vanHoa', label: 'c) Văn bản ý kiến của cơ quan chuyên môn về văn hóa cấp tỉnh', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm c'), hienKhi: (d) => co(d, 'yeuCauVanHoa') },
+        { key: 'hs_banVe', label: 'd) Bộ bản vẽ thiết kế (tổng mặt bằng/sơ đồ tuyến, kiến trúc hoặc mặt cắt tuyến, móng, kết cấu chính, đấu nối HTKT)', kieu: 'checkbox', canCu: C('Điều 57 khoản 1 điểm d') },
+        { key: 'hs_chuKySo', label: 'Bản vẽ có chữ ký số của tổ chức, cá nhân thiết kế, đúng quy cách', kieu: 'checkbox', canCu: C('Điều 56 khoản 3') },
+        { key: 'hs_tonGiao', label: 'Văn bản chấp thuận sự cần thiết xây dựng và quy mô của cơ quan chuyên môn về tín ngưỡng, tôn giáo cấp tỉnh', kieu: 'checkbox', canCu: C('Điều 57 khoản 2 điểm a'), hienKhi: (d) => la(d, 'nhomDacThu', 'ton_giao') },
+        { key: 'hs_tuongDai', label: 'Văn bản của cơ quan quản lý nhà nước về văn hóa theo pháp luật về hoạt động mỹ thuật', kieu: 'checkbox', canCu: C('Điều 57 khoản 3'), hienKhi: (d) => la(d, 'nhomDacThu', 'tuong_dai') },
+      ],
+    },
+    {
+      key: 'xu_ly', tieuDe: '5. Thẩm định hồ sơ và điều kiện cấp phép (Điều 50, Điều 54)',
+      moTa: 'Thông báo bổ sung chỉ một lần (thư điện tử hoặc tin nhắn). Mỗi điều kiện phải được cán bộ đối chiếu và xác nhận.',
+      truong: [
+        { key: 'ngayHoSoHopLe', label: 'Ngày nhận đủ hồ sơ hợp lệ', kieu: 'date', canCu: C('Điều 54 khoản 1 điểm b'),
+          goiY: 'Mốc tính thời hạn cấp phép. Để trống thì hệ thống tạm tính từ ngày tiếp nhận.' },
+        { key: 'ngayThongBaoBoSung', label: 'Ngày gửi thông báo bổ sung, hoàn chỉnh hồ sơ', kieu: 'date', canCu: C('Điều 54 khoản 2 điểm b') },
+        { key: 'noiDungBoSung', label: 'Tài liệu còn thiếu / không đúng (mỗi dòng một nội dung)', kieu: 'textarea', doDaiToiDa: 5000,
+          hienKhi: (d) => !rong(d.ngayThongBaoBoSung), batBuocKhi: (d) => !rong(d.ngayThongBaoBoSung) },
+        { key: 'ngayCdtNhanThongBao', label: 'Ngày chủ đầu tư nhận thông báo', kieu: 'date', hienKhi: (d) => !rong(d.ngayThongBaoBoSung) },
+        { key: 'ngayNhanBoSung', label: 'Ngày nhận hồ sơ bổ sung', kieu: 'date', hienKhi: (d) => !rong(d.ngayThongBaoBoSung) },
+        { key: 'boSungKhongDat', label: 'Hồ sơ bổ sung không đáp ứng nội dung thông báo', kieu: 'checkbox', canCu: C('Điều 54 khoản 2 điểm b'), hienKhi: (d) => !rong(d.ngayNhanBoSung) },
+        { key: 'coLayYKien', label: 'Có lấy ý kiến cơ quan quản lý nhà nước về lĩnh vực liên quan', kieu: 'checkbox', canCu: C('Điều 54 khoản 2 điểm a, c') },
+        { key: 'coQuanLayYKien', label: 'Cơ quan được hỏi ý kiến, nội dung', kieu: 'text', doDaiToiDa: 300, hienKhi: (d) => co(d, 'coLayYKien'), batBuocKhi: (d) => co(d, 'coLayYKien') },
+        { key: 'ngayGuiLayYKien', label: 'Ngày gửi văn bản lấy ý kiến', kieu: 'date', hienKhi: (d) => co(d, 'coLayYKien'), batBuocKhi: (d) => co(d, 'coLayYKien') },
+        { key: 'ngayCoQuanNhanYKien', label: 'Ngày cơ quan được hỏi nhận hồ sơ', kieu: 'date', hienKhi: (d) => co(d, 'coLayYKien'), canCu: C('Điều 54 khoản 2 điểm c'),
+          goiY: 'Để trống thì hệ thống TẠM tính từ ngày gửi. Pháp luật chuyên ngành có thể quy định thời hạn khác.' },
+        { key: 'loaiQuyHoach', label: 'Quy hoạch đối chiếu (Điều 26 khoản 1)', kieu: 'select', luaChon: QUY_HOACH_D26, canCu: C('Điều 50 khoản 2 điểm a') },
+        { key: 'dk_datDai', label: 'Đạt: phù hợp mục đích sử dụng đất theo giấy tờ hợp pháp về đất đai', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 1')}; ${L('Điều 44 khoản 1 điểm a')}` },
+        { key: 'dk_quyHoach', label: 'Đạt: thiết kế phù hợp quy hoạch đã chọn', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 2')}; ${L('Điều 44 khoản 1 điểm b')}` },
+        { key: 'dk_anToan', label: 'Đạt: an toàn kết cấu công trình và công trình lân cận; môi trường; PCCC; hạ tầng kỹ thuật, hành lang bảo vệ, khoảng cách an toàn', kieu: 'checkbox', canCu: `${C('Điều 50 khoản 3')}; ${L('Điều 44 khoản 1 điểm c')}` },
+        { key: 'dk_thietKe', label: 'Đạt: thiết kế đã được lập, thẩm định, phê duyệt theo quy định', kieu: 'checkbox', canCu: C('Điều 50 khoản 4') },
+        { key: 'doiChieuKhongApDung', label: 'Không có hồ sơ thiết kế đã thẩm định để đối chiếu (điểm a khoản 6 Điều 54 ghi "nếu có")', kieu: 'checkbox', canCu: C('Điều 54 khoản 6 điểm a') },
+        { key: 'lyDoKhongDoiChieu', label: 'Căn cứ không có hồ sơ đã thẩm định', kieu: 'text', doDaiToiDa: 300, hienKhi: (d) => co(d, 'doiChieuKhongApDung'), batBuocKhi: (d) => co(d, 'doiChieuKhongApDung') },
+        { key: 'dk_doiChieuBanVe', label: 'Đạt: bản vẽ xin phép khớp hồ sơ thiết kế đã thẩm định; đã thực hiện yêu cầu trong thông báo kết quả thẩm định', kieu: 'checkbox', canCu: C('Điều 54 khoản 6 điểm a'), hienKhi: (d) => !co(d, 'doiChieuKhongApDung') },
+        { key: 'dk_pccc', label: 'Đạt: bản vẽ khớp bản vẽ được thẩm duyệt/thẩm định thiết kế PCCC', kieu: 'checkbox', canCu: C('Điều 54 khoản 6 điểm b'), hienKhi: (d) => co(d, 'yeuCauPccc') },
+        { key: 'dk_thamTra', label: 'Đạt: Báo cáo kết quả thẩm tra đầy đủ, hợp lệ', kieu: 'checkbox', canCu: C('Điều 54 khoản 6 điểm c'), hienKhi: (d) => la(d, 'thuocDienThamTra', 'co') },
+      ],
+    },
+    {
+      key: 'ket_qua', tieuDe: '6. Kết quả (Mẫu số 03 Phụ lục II)',
+      truong: [
+        { key: 'ketQua', label: 'Kết quả', kieu: 'radio', luaChon: KET_QUA_GP },
+        { key: 'lyDoKhongCap', label: 'Lý do không cấp', kieu: 'textarea', doDaiToiDa: 5000, hienKhi: (d) => la(d, 'ketQua', 'khong_cap'), batBuocKhi: (d) => la(d, 'ketQua', 'khong_cap') },
+        { key: 'soGiayPhep', label: 'Số giấy phép (phần trước "/GPXD")', kieu: 'text', doDaiToiDa: 30, hienKhi: (d) => la(d, 'ketQua', 'cap') },
+        { key: 'ngayKetQua', label: 'Ngày cấp / ngày thông báo không cấp', kieu: 'date', hienKhi: (d) => !rong(d.ketQua) },
+        { key: 'chucDanhKy', label: 'Chức danh người ký', kieu: 'text', doDaiToiDa: 120, goiY: 'vd: KT. GIÁM ĐỐC / PHÓ GIÁM ĐỐC', hienKhi: (d) => la(d, 'ketQua', 'cap') },
+        { key: 'nguoiKy', label: 'Họ tên người ký', kieu: 'text', doDaiToiDa: 120, hienKhi: (d) => la(d, 'ketQua', 'cap') },
+      ],
+    },
+  ],
+  quyTac: [] as QuyTac[],
+}
+
+const ph = (ma: string, mucDo: PhatHien['mucDo'], noiDung: string, canCu?: string, truong?: string): PhatHien => ({ ma, mucDo, noiDung, canCu, truong })
+
+/** Điều kiện Đ50, Đ54 k6 còn chưa xác nhận (theo trường hợp áp dụng). */
+export function dieuKienChuaDat(d: DuLieuForm): string[] {
+  const ds: [string, string, boolean][] = [
+    ['dk_datDai', 'phù hợp mục đích sử dụng đất', true],
+    ['dk_quyHoach', 'phù hợp quy hoạch', true],
+    ['dk_anToan', 'an toàn, môi trường, PCCC, hạ tầng', true],
+    ['dk_thietKe', 'thiết kế đã thẩm định, phê duyệt', true],
+    ['dk_doiChieuBanVe', 'bản vẽ khớp hồ sơ đã thẩm định', !(co(d, 'doiChieuKhongApDung') && !rong(d.lyDoKhongDoiChieu))],
+    ['dk_pccc', 'bản vẽ khớp thẩm duyệt PCCC', co(d, 'yeuCauPccc')],
+    ['dk_thamTra', 'báo cáo thẩm tra hợp lệ', la(d, 'thuocDienThamTra', 'co')],
+  ]
+  return ds.filter(([k, , ap]) => ap && !co(d, k)).map(([, t]) => t)
+}
+
+FORM_HO_SO_GPXD.quyTac.push(
+  {
+    ma: 'tham_quyen',
+    kiem: (d) => {
+      const r = xacDinhThamQuyenGp(d)
+      if (r.coQuan === 'so_xay_dung') return [ph('tham_quyen', 'thong_tin', r.noiDung, r.canCu), ph('phan_cap', 'thong_tin', 'UBND tỉnh được phân cấp thẩm quyền quản lý nhà nước trên địa bàn — kiểm tra quyết định phân cấp, ủy quyền về cấp giấy phép xây dựng của UBND tỉnh Quảng Trị (nếu có).', C('Điều 73 khoản 4 điểm a'))]
+      if (r.coQuan === 'chua_du_thong_tin') return ph('tham_quyen', 'canh_bao', r.noiDung, r.canCu)
+      return ph('tham_quyen', 'loi', `${r.noiDung} Sở không cấp giấy phép cho hồ sơ này — hướng dẫn chủ đầu tư, nêu rõ lý do.`, r.canCu, r.coQuan === 'mien' ? 'mienGiayPhep' : 'capCongTrinh')
+    },
+  },
+  {
+    ma: 'truc_tuyen',
+    kiem: (d) => !rong(d.hinhThucNop) && !la(d, 'hinhThucNop', 'truc_tuyen')
+      ? ph('truc_tuyen', 'thong_tin', 'Hồ sơ cấp phép thực hiện trực tuyến toàn trình; nhận trực tiếp/bưu chính chỉ khi có sự cố khách quan, đột xuất — ghi rõ sự cố.', C('Điều 54 khoản 1; Điều 56 khoản 1'))
+      : null,
+  },
+  {
+    ma: 'nha_o_rieng_le',
+    kiem: (d) => co(d, 'laNhaORiengLe') && laToChuc(d)
+      ? ph('nha_o_rieng_le', 'canh_bao', 'Nhà ở riêng lẻ của tổ chức: hồ sơ theo Điều 60 khoản 3 điểm b (chưa dựng ở đợt này) — đối chiếu thủ công thành phần hồ sơ.', C('Điều 60'))
+      : null,
+  },
+  {
+    ma: 'so_lieu',
+    kiem: (d) => {
+      const out: PhatHien[] = []
+      const t1 = soTu(d.dienTichTang1); const san = soTu(d.tongDienTichSan); const xd = soTu(d.dienTichXayDung); const lo = soTu(d.dienTichLoDat)
+      if (dangNha(d) && t1 != null && san != null && t1 > san) out.push(ph('so_lieu_san', 'loi', 'Diện tích tầng 1 lớn hơn tổng diện tích sàn.', 'Mẫu số 03 mục 2.1', 'dienTichTang1'))
+      const iMax = CAP_THU_TU.indexOf(chuoi(d.capCongTrinh)); const iGp = CAP_THU_TU.indexOf(chuoi(d.capCongTrinhGp))
+      if (iMax >= 0 && iGp > iMax) out.push(ph('cap_vuot_cao_nhat', 'loi', 'Cấp của công trình xin phép cao hơn "cấp cao nhất của dự án" — sửa lại một trong hai.', C('Điều 53 khoản 4 điểm c'), 'capCongTrinhGp'))
+      if (khongTuyen(d) && xd != null && lo != null && xd > lo) out.push(ph('so_lieu_lo_dat', 'canh_bao', 'Diện tích xây dựng lớn hơn diện tích lô đất — kiểm tra lại số liệu.', 'Mẫu số 01 mục 2, 4.1', 'dienTichXayDung'))
+      return out
+    },
+  },
+  {
+    ma: 'ngay_hop_ly',
+    kiem: (d) => {
+      const out: PhatHien[] = []
+      const truoc = (a: string, b: string, nhanA: string, nhanB: string) => {
+        const x = chuoi(d[a]); const y = chuoi(d[b])
+        // Mã riêng `thu_tu_ngay:` — `ngay:` là lỗi định dạng (chặn lưu) ở kiem-tra.ts.
+        if (x && y && y < x) out.push(ph(`thu_tu_ngay:${b}`, 'loi', `${nhanB} (${y}) không thể trước ${nhanA} (${x}).`, undefined, b))
+      }
+      truoc('ngayDon', 'ngayTiepNhan', 'ngày đơn', 'Ngày tiếp nhận')
+      truoc('ngayTiepNhan', 'ngayHoSoHopLe', 'ngày tiếp nhận', 'Ngày nhận đủ hồ sơ hợp lệ')
+      truoc('ngayTiepNhan', 'ngayThongBaoBoSung', 'ngày tiếp nhận', 'Ngày thông báo bổ sung')
+      truoc('ngayThongBaoBoSung', 'ngayCdtNhanThongBao', 'ngày thông báo bổ sung', 'Ngày chủ đầu tư nhận thông báo')
+      truoc('ngayThongBaoBoSung', 'ngayNhanBoSung', 'ngày thông báo bổ sung', 'Ngày nhận hồ sơ bổ sung')
+      truoc('ngayTiepNhan', 'ngayKetQua', 'ngày tiếp nhận', 'Ngày cấp/thông báo')
+      return out
+    },
+  },
+  {
+    ma: 'thoi_han',
+    kiem: (d) => {
+      const out: PhatHien[] = []
+      const m = tinhMocGp(d)
+      const get = (ma: string) => m.moc.find((x) => x.ma === ma)?.ngay ?? null
+      const tb = chuoi(d.ngayThongBaoBoSung); const hanTd = get('han_tham_dinh')
+      if (tb && hanTd && tb > hanTd) out.push(ph('qua_han_tham_dinh', 'canh_bao', `Thông báo bổ sung ngày ${tb} muộn hơn hạn thẩm định hồ sơ (${hanTd}).`, C('Điều 54 khoản 2 điểm a, b'), 'ngayThongBaoBoSung'))
+      const kq = chuoi(d.ngayKetQua); const hanCap = get('han_cap')
+      if (kq && hanCap && kq > hanCap) out.push(ph('qua_han_cap', 'canh_bao', `Ngày cấp/thông báo ${kq} muộn hơn hạn ${hanCap}.`, C('Điều 54 khoản 1 điểm b'), 'ngayKetQua'))
+      const nbs = chuoi(d.ngayNhanBoSung); const hanBs = get('han_bo_sung')
+      if (nbs && hanBs && nbs > hanBs) out.push(ph('bo_sung_tre', 'canh_bao', `Chủ đầu tư nộp bổ sung ngày ${nbs}, quá hạn 02 ngày làm việc (${hanBs}) — xem xét thông báo lý do không cấp.`, C('Điều 54 khoản 2 điểm b'), 'ngayNhanBoSung'))
+      if (m.thieuLichNghi) out.push(ph('lich_nghi', 'canh_bao', 'Lịch nghỉ lễ, Tết và nghỉ bù của năm liên quan chưa khai đủ: hạn tính được có thể SỚM hơn hạn thật.'))
+      return out
+    },
+  },
+  {
+    ma: 'ho_so_du',
+    kiem: (d) => {
+      const thieu: string[] = []
+      const can = (k: string, ten: string, dk = true) => { if (dk && !co(d, k)) thieu.push(ten) }
+      can('hs_don', 'đơn Mẫu số 01')
+      if (!(laGiayToDat(d) && co(d, 'datTrenCsdlQg'))) can('hs_datDai', 'giấy tờ về đất đai / văn bản chấp thuận tuyến / quyết định thu hồi đất')
+      can('hs_qdPheDuyetDuAn', 'quyết định phê duyệt dự án')
+      can('hs_baoCaoThamTra', 'báo cáo kết quả thẩm tra', coThamTra(d))
+      can('hs_pccc', 'kết quả thủ tục PCCC', co(d, 'yeuCauPccc'))
+      can('hs_moiTruong', 'kết quả thủ tục môi trường', co(d, 'yeuCauMoiTruong'))
+      can('hs_vanHoa', 'ý kiến cơ quan chuyên môn về văn hóa', co(d, 'yeuCauVanHoa'))
+      can('hs_banVe', 'bộ bản vẽ thiết kế')
+      can('hs_chuKySo', 'chữ ký số trên bản vẽ')
+      can('hs_tonGiao', 'văn bản chấp thuận của cơ quan tín ngưỡng, tôn giáo', la(d, 'nhomDacThu', 'ton_giao'))
+      can('hs_tuongDai', 'văn bản của cơ quan quản lý văn hóa (mỹ thuật)', la(d, 'nhomDacThu', 'tuong_dai'))
+      return thieu.length ? ph('ho_so_thieu', 'canh_bao', `Hồ sơ còn thiếu: ${thieu.join('; ')}. Thông báo MỘT lần để bổ sung, hoàn chỉnh.`, C('Điều 54 khoản 2 điểm b; Điều 57')) : null
+    },
+  },
+  {
+    ma: 'ket_qua',
+    kiem: (d) => {
+      const out: PhatHien[] = []
+      if (la(d, 'ketQua', 'cap')) {
+        const dk = dieuKienChuaDat(d)
+        if (dk.length) out.push(ph('cap_chua_du_dieu_kien', 'loi', `Chưa xác nhận đủ điều kiện cấp phép: ${dk.join('; ')}.`, `${C('Điều 50; Điều 54 khoản 6')}; ${L('Điều 44 khoản 1')}`, 'dk_datDai'))
+        if (choBoSung(d)) out.push(ph('cap_khi_cho_bo_sung', 'loi', 'Đang chờ hồ sơ bổ sung — chưa đủ căn cứ cấp phép.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
+        if (co(d, 'boSungKhongDat')) out.push(ph('cap_khi_bo_sung_khong_dat', 'loi', 'Hồ sơ bổ sung không đáp ứng: phải thông báo lý do không cấp.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
+      }
+      if (co(d, 'boSungKhongDat') && !la(d, 'ketQua', 'khong_cap')) out.push(ph('phai_bao_khong_cap', 'canh_bao', 'Hồ sơ bổ sung không đáp ứng: thông báo lý do không cấp trong 01 ngày làm việc.', C('Điều 54 khoản 2 điểm b'), 'ketQua'))
+      return out
+    },
+  },
+)
+
+// ───────────────────────── Điều kiện xuất Mẫu 03 Phụ lục II ─────────────────────────
+
+export type MauXuatGpxd = 'pl2-03'
+
+export function dieuKienXuatGpxd(mau: MauXuatGpxd, d: DuLieuForm, loiForm: PhatHien[], canhBao: PhatHien[] = []): string[] {
+  if (mau !== 'pl2-03') return ['Mẫu không hỗ trợ.']
+  const chan: string[] = []
+  const tq = xacDinhThamQuyenGp(d)
+  if (tq.coQuan !== 'so_xay_dung') chan.push(`Thẩm quyền: ${tq.noiDung}`)
+  if (rong(d.tenCongTrinh) || rong(d.chuDauTu)) chan.push('Thiếu tên công trình hoặc chủ đầu tư.')
+  if (!la(d, 'ketQua', 'cap')) chan.push('Chỉ xuất giấy phép khi kết quả là "Cấp giấy phép xây dựng".')
+  if (co(d, 'laNhaORiengLe')) chan.push('Nhà ở riêng lẻ (hồ sơ Điều 60, mục 2.7 Mẫu 03) chưa được hỗ trợ ở đợt này — lập giấy phép thủ công.')
+  for (const l of loiForm) chan.push(l.noiDung)
+  for (const c of canhBao) if (c.ma === 'ho_so_thieu') chan.push(c.noiDung)
+  return [...new Set(chan)]
+}

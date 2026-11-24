@@ -27,6 +27,11 @@ export function isoNgay(d: Date): NgayISO {
   return d.toISOString().slice(0, 10)
 }
 
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7). `new Date().toISOString()` là ngày UTC, trước 07:00 sẽ lệch một ngày. */
+export function homNayVietNam(now: number = Date.now()): NgayISO {
+  return new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
 export function hienNgay(s: NgayISO | null | undefined): string {
   const d = parseNgay(s ?? null)
   if (!d) return '…/…/…'

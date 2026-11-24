@@ -253,6 +253,7 @@ const navGroups: NavGroup[] = [
       { label: 'Công tác tham mưu', href: '/dashboard/phong-qlhd-xd/tham-muu', icon: Lightbulb },
       { label: 'Mẫu biểu & văn bản', href: '/dashboard/phong-qlhd-xd/mau-bieu', icon: FileText },
       { label: 'Cấp phép xây dựng', href: '/dashboard/phong-qlhd-xd/cap-phep-xay-dung', icon: ShieldCheck },
+      { label: 'Hồ sơ cấp giấy phép xây dựng', href: '/dashboard/phong-qlhd-xd/ho-so-gpxd', icon: FileText },
       { label: 'Quản lý trật tự xây dựng', href: '/dashboard/phong-qlhd-xd/trat-tu-xay-dung', icon: AlertTriangle },
       { label: 'Thẩm định dự án, thiết kế', href: '/dashboard/phong-qlhd-xd/tham-dinh-du-an', icon: ClipboardCheck },
       { label: 'Hồ sơ thẩm định BCNCKT', href: '/dashboard/phong-qlhd-xd/ho-so-bcnckt', icon: FileText },

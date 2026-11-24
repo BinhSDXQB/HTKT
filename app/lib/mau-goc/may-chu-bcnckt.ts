@@ -9,6 +9,7 @@ import { chuanHoaDuLieu, kiemTraForm, chuoi, type DinhNghiaForm, type DuLieuForm
 // sẽ không liệt kê/sửa được bản ghi này, nên không có đường nào ghi đè mất customFields.hoSo.
 export const LINH_VUC_BCNCKT = 'phong-qlhd-xd/ho-so-bcnckt'
 export const LINH_VUC_BCKTKT = 'phong-qlhd-xd/ho-so-bcktkt'
+export const LINH_VUC_GPXD = 'phong-qlhd-xd/ho-so-gpxd'
 export const PHIEN_BAN_FORM = 1
 
 export type BanGhiBcnckt = {
@@ -59,7 +60,9 @@ export async function danhSachBanGhi(user: CurrentUser, linhVuc: string = LINH_V
 
 // ───────────────────────── Lưu / xoá dùng chung ─────────────────────────
 
-export type CauHinhHoSo = { form: DinhNghiaForm; linhVuc: string; module: string; ten: string }
+export type TrangThaiHoSo = 'MOI' | 'DANG_XU_LY' | 'HOAN_THANH' | 'HUY'
+/** `tenTruong`: khoá trường tên hiển thị (mặc định tenDuAn); `trangThai`: cách suy trạng thái riêng của loại hồ sơ. */
+export type CauHinhHoSo = { form: DinhNghiaForm; linhVuc: string; module: string; ten: string; tenTruong?: string; trangThai?: (d: DuLieuForm) => TrangThaiHoSo }
 export type KetQuaLuu = { ok: true; id: string; updatedAt: string } | { ok: false; error: string }
 
 // Lỗi định dạng (sai kiểu, quá dài, ngoài danh sách) chặn lưu; lỗi nghiệp vụ (thẩm quyền, thiếu
@@ -68,8 +71,8 @@ const LOI_DINH_DANG = /^(so|ngay|mst|lua_chon|dai|min|max):/
 
 export async function luuHoSo(user: CurrentUser, ch: CauHinhHoSo, input: { id?: string; updatedAt?: string; hoSo: unknown }): Promise<KetQuaLuu> {
   const hoSo: DuLieuForm = chuanHoaDuLieu(ch.form, input.hoSo)
-  const tenDuAn = chuoi(hoSo.tenDuAn)
-  if (!tenDuAn) return { ok: false, error: 'Vui lòng nhập tên dự án.' }
+  const tenDuAn = chuoi(hoSo[ch.tenTruong ?? 'tenDuAn'])
+  if (!tenDuAn) return { ok: false, error: ch.tenTruong === 'tenCongTrinh' ? 'Vui lòng nhập tên công trình.' : 'Vui lòng nhập tên dự án.' }
   const kq = kiemTraForm(ch.form, hoSo)
   const loiDinhDang = kq.loi.filter((l) => LOI_DINH_DANG.test(l.ma))
   if (loiDinhDang.length) return { ok: false, error: loiDinhDang.map((l) => l.noiDung).join(' ') }
@@ -77,7 +80,7 @@ export async function luuHoSo(user: CurrentUser, ch: CauHinhHoSo, input: { id?: 
   const ngayTN = chuoi(hoSo.ngayTiepNhan)
   const data = {
     tieuDe: tenDuAn.slice(0, 500),
-    trangThai: trangThaiTuHoSo(hoSo),
+    trangThai: (ch.trangThai ?? trangThaiTuHoSo)(hoSo),
     ngayGhiNhan: ngayTN ? new Date(`${ngayTN}T00:00:00Z`) : null,
     customFields: { phienBanForm: PHIEN_BAN_FORM, hoSo } as never,
   }

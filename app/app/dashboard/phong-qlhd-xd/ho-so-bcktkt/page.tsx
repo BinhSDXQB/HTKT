@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ChevronRight, Plus, FileCheck2, AlertTriangle } from 'lucide-react'
 import { listHoSoBcktkt } from '@/app/actions/ho-so-bcktkt'
 import { kiemTraForm, chuoi } from '@/lib/form-thong-minh/kiem-tra'
-import { hienNgay } from '@/lib/form-thong-minh/ngay-lam-viec'
+import { hienNgay, homNayVietNam } from '@/lib/form-thong-minh/ngay-lam-viec'
 import { FORM_HO_SO_BCKTKT } from '@/lib/mau-goc/nd217-bcktkt'
 
 // Danh sách hồ sơ thẩm định BCKTKT — layout phòng QLHĐ-XD đã chặn quyền; action kiểm lại.
@@ -18,7 +18,7 @@ const TRANG_THAI: Record<string, { label: string; mau: string }> = {
 
 export default async function DanhSachHoSoBcktktPage() {
   const rows = await listHoSoBcktkt()
-  const homNay = new Date().toISOString().slice(0, 10)
+  const homNay = homNayVietNam()
   const ds = rows.map((r) => {
     const kq = kiemTraForm(FORM_HO_SO_BCKTKT, r.hoSo)
     const han = chuoi(r.hoSo.hanTheoQuyTrinh) || null
