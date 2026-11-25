@@ -19,6 +19,8 @@
 // trên 6 điểm × 2 KTT trong lần chạy đó — đây là độ khớp giữa hai cách cài đặt, KHÔNG phải độ chính xác tọa độ thực địa.
 // EPSG:6960 công bố độ chính xác phép biến đổi 1,0 m trong phạm vi áp dụng (đất liền); quy ước Coordinate Frame là GIẢ ĐỊNH
 // theo EPSG (QĐ 05/2007 không ghi) — hiểu theo Position Vector sẽ lệch ~0,7 m. Cần đối chiếu điểm khống chế địa phương.
+// Helmert tính với độ cao ellipsoid h = 0 (dữ liệu không có độ cao): Gemini phản biện 25/11/2026, Claude tính lại —
+// h = 100 / 500 / 1.500 m làm lệch mặt bằng ~0,4 / 1,8 / 5,3 cm (vùng núi phía tây). Nhỏ so với 1,0 m của bộ tham số.
 
 export type HeToaDo = 'EPSG:4326' | 'EPSG:3857' | 'VN2000_QUANGTRI_TM3' | 'VN2000_QUANGBINH_TM3'
 
