@@ -1,5 +1,6 @@
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { laVungLoi, NHAN_VUNG_LOI } from '@/lib/htkt/vung-loi'
 import {
   Route, Lightbulb, Trees, Droplets,
   ClipboardList, Users, TrendingUp, Clock,
@@ -24,7 +25,7 @@ type TongHopRow = {
   baiDoXeSo: number
 }
 
-type TopXaRow = { tenXa: string; duongKm: number; cotDen: number }
+type TopXaRow = { tenXa: string; duongKm: number; cotDen: number; vungLoi: string | null; trungTamHc: string | null; truocSapNhap: string | null }
 
 async function getDashboardStats() {
   const now = new Date()
@@ -56,12 +57,16 @@ async function getDashboardStats() {
         FROM v_htkt_tong_hop_xa
        WHERE year = (SELECT max(year) FROM v_htkt_tong_hop_xa)`,
     db.$queryRaw<TopXaRow[]>`
-      SELECT ten_xa                        AS "tenXa",
-             coalesce(duong_km, 0)::float8 AS "duongKm",
-             coalesce(cot_den, 0)::int     AS "cotDen"
-        FROM v_htkt_tong_hop_xa
-       WHERE year = (SELECT max(year) FROM v_htkt_tong_hop_xa)
-       ORDER BY duong_km DESC NULLS LAST
+      SELECT v.ten_xa                        AS "tenXa",
+             coalesce(v.duong_km, 0)::float8 AS "duongKm",
+             coalesce(v.cot_den, 0)::int     AS "cotDen",
+             w."vungLoi"                     AS "vungLoi",
+             w."trungTamHc"                  AS "trungTamHc",
+             w."truocSapNhap"                AS "truocSapNhap"
+        FROM v_htkt_tong_hop_xa v
+        JOIN administrative_units w ON w.id = v."wardId"
+       WHERE v.year = (SELECT max(year) FROM v_htkt_tong_hop_xa)
+       ORDER BY v.duong_km DESC NULLS LAST
        LIMIT 5`,
     db.congViec.groupBy({
       by: ['trangThai'], _count: true,
@@ -278,6 +283,9 @@ export default async function DashboardPage() {
                     <div key={w.tenXa} className="flex items-center gap-2">
                       <div className="text-xs text-slate-600 w-28 shrink-0 min-w-0">
                         <span className="truncate block" title={w.tenXa}>{w.tenXa}</span>
+                        {laVungLoi({ name: w.tenXa, vungLoi: w.vungLoi, trungTamHc: w.trungTamHc, truocSapNhap: w.truocSapNhap }) && (
+                          <span className="inline-block mt-0.5 px-1.5 rounded border border-amber-300 bg-amber-50 text-[10px] text-amber-700" title={`${NHAN_VUNG_LOI} — phân loại tạm theo lib/htkt/vung-loi.ts`}>Vùng lõi</span>
+                        )}
                       </div>
                       <div className="flex-1 bg-slate-100 rounded-full h-2">
                         <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${pct}%` }} />

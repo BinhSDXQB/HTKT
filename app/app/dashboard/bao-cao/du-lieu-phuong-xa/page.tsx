@@ -51,7 +51,7 @@ export default async function DuLieuPhuongXaPage({ searchParams }: { searchParam
       where,
       orderBy: [{ year: 'desc' }, { createdAt: 'desc' }],
       include: {
-        ward: { select: { name: true, trungTamHc: true, truocSapNhap: true } },
+        ward: { select: { name: true, vungLoi: true, trungTamHc: true, truocSapNhap: true } },
         createdBy: { select: { name: true } },
       },
     }),

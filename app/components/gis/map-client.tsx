@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { DOMAIN_LABEL } from '@/lib/constants/tai-san'
 import { ASSET_TYPE_SPECS } from '@/lib/tech-specs/config'
 import { HE_TOA_DO_NHAP, chuyenHinhHoc, toaDoDau, lapChiMucRanhGioi, xacDinhHeTuMau, layMauToaDo, lyDoKhongDoi, nhanKtt, vn2000CaHaiKtt, demDinhNgoaiTinh, TINH_CU, MA_XA_QUANG_BINH_CU, type HeToaDo, type MucRanhGioi } from '@/lib/gis/he-toa-do'
+import { lapChiMucTuyen, xetGiaoHanhLang } from '@/lib/gis/hanh-lang'
 
 const DOMAIN_COLORS: Record<string, string> = {
   GIAO_THONG:  '#3b82f6',
@@ -240,7 +241,6 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
   const cursorVnRef = useRef<HTMLSpanElement>(null)
   const [clickedVn, setClickedVn] = useState<string>('')
   const clickSeqRef = useRef(0)
-  const [customProj4, setCustomProj4] = useState<string>('')
   const [detectedCrsInfo, setDetectedCrsInfo] = useState<string>('')
   const [showRailImpact, setShowRailImpact] = useState(false)
   const [railCorridorWidth, setRailCorridorWidth] = useState<number>(60)
@@ -1759,15 +1759,27 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
       }
     }
 
+    // Khu TĐC: chỉ đếm khu GIAO hành lang (khoảng cách tới tim tuyến ≤ nửa bề rộng), gán vào xã chứa điểm đầu của khu.
     const resettlementSummary = new Map<string, { count: number; areaM2: number }>()
+    let tdcTong = 0, tdcGiao = 0, tdcGiaoNgoaiBang = 0
     if (customResettlementFile) {
+      // Cùng tập đoạn tuyến với phép lấy mẫu chiều dài ở trên (extractLineStrings: đa giác chỉ lấy vòng ngoài) — Codex 25/11/2026
+      const chiMucTuyen = lapChiMucTuyen(lineFeatures.flatMap((f) => extractLineStrings(f.geometry)).map((l) => ({ type: 'LineString', coordinates: l })))
       const resetFeatures = customResettlementFile.fc.features
       for (const feature of resetFeatures) {
+        if (!feature?.geometry) continue
+        tdcTong += 1
+        // Nhả luồng chính định kỳ; huỷ nếu có lần chạy mới
+        if (tdcTong % 10 === 0) {
+          await new Promise(resolve => setTimeout(resolve, 0))
+          if (railRunIdRef.current !== runId) return
+        }
+        if (!xetGiaoHanhLang(feature.geometry, chiMucTuyen, corridorWidth).giao) continue
+        tdcGiao += 1
         const first = toaDoDau(feature.geometry)
-        if (!first) continue
-        const boundary = findBoundaryForCoordinate(first)
-        if (!boundary) continue
-        const key = boundary.properties.code || boundary.properties.fullName || boundary.properties.name
+        const boundary = first ? findBoundaryForCoordinate(first) : undefined
+        const key = boundary ? (boundary.properties.code || boundary.properties.fullName || boundary.properties.name) : null
+        if (!key || !rowsByBoundary.has(key)) { tdcGiaoNgoaiBang += 1; continue }
         const areaM2 = dienTichDaGiacM2(feature.geometry)
         const current = resettlementSummary.get(key) || { count: 0, areaM2: 0 }
         current.count += 1
@@ -1791,7 +1803,10 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
     setRailImpactRows(rows)
 
     const totalAreaHa = rows.reduce((sum, row) => sum + row.areaM2 / 10000, 0)
-    let summaryText = `Đi qua ${rows.length} xã/phường, tổng ${formatLength(totalLength)}, GPMB ước tính ${totalAreaHa.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ha với bề rộng hành lang ${corridorWidth}m (chiều dài × bề rộng, lấy mẫu 50 m — chưa xử lý chồng lấn khúc cua, phần hành lang lấn sang xã bên cạnh). *Khu TĐC: đếm theo xã có tuyến đi qua, CHƯA xét giao với hành lang.`
+    let summaryText = `Đi qua ${rows.length} xã/phường, tổng ${formatLength(totalLength)}, GPMB ước tính ${totalAreaHa.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ha với bề rộng hành lang ${corridorWidth}m (chiều dài × bề rộng, lấy mẫu 50 m — chưa xử lý chồng lấn khúc cua, phần hành lang lấn sang xã bên cạnh).`
+    if (customResettlementFile) {
+      summaryText += ` Khu TĐC giao hành lang (cách tim tuyến ≤ ${corridorWidth / 2} m): ${tdcGiao}/${tdcTong} khu${tdcGiaoNgoaiBang > 0 ? ` (${tdcGiaoNgoaiBang} khu không gán được vào xã nào trong bảng: điểm đầu ngoài các xã tuyến đi qua, ngoài tỉnh hoặc không xác định)` : ''}; diện tích là toàn khu, không phải phần nằm trong hành lang.`
+    }
     if (outsideLength > 0) {
       summaryText += ` Có ${formatLength(outsideLength)} nằm ngoài ranh giới Quảng Trị.`
     }
@@ -2774,7 +2789,7 @@ export function MapClient({ domain, assetTypeId, centerLat = 17.10, centerLng = 
                         <th className="p-2">Xã/Phường</th>
                         <th className="p-2">Chiều dài</th>
                         <th className="p-2">GPMB (ước tính)</th>
-                        <th className="p-2" title="Đếm khu TĐC có điểm đầu nằm trong xã mà tuyến đi qua — CHƯA xét giao với hành lang">Khu TĐC trong xã*</th>
+                        <th className="p-2" title="Khu TĐC có khoảng cách tới tim tuyến ≤ nửa bề rộng hành lang, gán theo xã chứa điểm đầu của khu; diện tích = toàn khu">Khu TĐC giao hành lang*</th>
                       </tr>
                     </thead>
                     <tbody>

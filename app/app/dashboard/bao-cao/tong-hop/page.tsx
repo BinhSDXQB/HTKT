@@ -65,7 +65,7 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
   // Tất cả phường/xã
   const allWards = await db.administrativeUnit.findMany({
     where: { type: 'PHUONG_XA', isActive: true },
-    select: { id: true, name: true, code: true, trungTamHc: true, truocSapNhap: true, danSo: true, dienTichKm2: true },
+    select: { id: true, name: true, code: true, vungLoi: true, trungTamHc: true, truocSapNhap: true, danSo: true, dienTichKm2: true },
     orderBy: { name: 'asc' },
   })
 
