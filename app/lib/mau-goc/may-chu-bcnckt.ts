@@ -59,6 +59,21 @@ export async function danhSachBanGhi(user: CurrentUser, linhVuc: string = LINH_V
   }))
 }
 
+/** GPXD CÓ THỜI HẠN để theo dõi thời hạn tồn tại (Đ52 k3): lọc theo `hoSo.coThoiHan` trong CSDL, KHÔNG giới hạn 300
+ *  bản ghi sửa gần nhất như danh sách hồ sơ — giấy phép cũ không ai sửa vẫn phải hiện (Codex GM-07 #2). */
+export async function danhSachGpCoThoiHan(user: CurrentUser): Promise<BanGhiBcnckt[]> {
+  const rows = await db.nghiepVuBanGhi.findMany({
+    where: { linhVuc: LINH_VUC_GPXD, deletedAt: null, ...phamVi(user), customFields: { path: ['hoSo', 'coThoiHan'], equals: true } },
+    orderBy: { updatedAt: 'desc' },
+    select: { id: true, maBanGhi: true, trangThai: true, customFields: true, updatedAt: true, createdBy: { select: { name: true } } },
+  })
+  return rows.map((r) => ({
+    id: r.id, maBanGhi: r.maBanGhi, trangThai: r.trangThai,
+    hoSo: ((r.customFields ?? {}) as { hoSo?: DuLieuForm }).hoSo ?? {},
+    updatedAt: r.updatedAt.toISOString(), createdByName: r.createdBy?.name ?? null,
+  }))
+}
+
 // ───────────────────────── Lưu / xoá dùng chung ─────────────────────────
 
 export type TrangThaiHoSo = 'MOI' | 'DANG_XU_LY' | 'HOAN_THANH' | 'HUY'

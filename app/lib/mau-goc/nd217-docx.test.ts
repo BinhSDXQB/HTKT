@@ -101,3 +101,15 @@ test('Mẫu 08: câu chữ mẫu gốc, 16 dòng mục I, khoản 3 Điều 26 c
   assert.match(kd, /khoản 4 Điều 26 của Luật Xây dựng năm 2025 \(đối với dự án đầu tư kinh doanh\)/)
   assert.match(kd, /8\. Sự tuân thủ[^]*không áp dụng/)
 })
+
+test('MG-04 b: thiếu ngày thì Mẫu 03, 08, 15, 16 in "ngày … tháng … năm …", không tự lấy ngày hôm nay', async () => {
+  const homNay = new Date()
+  const chuoiHomNay = `ngày ${homNay.getDate()} tháng ${homNay.getMonth() + 1} năm ${homNay.getFullYear()}`
+  const thieu = { ...hs, ngayThongBao: '', ngayYeuCauBoSung: '', ngayTamDung: '', vaiTroSo: 'duoc_giao_chu_tri' }
+  for (const m of ['03', '08', '15', '16'] as const) {
+    const t = await chu(await xuatMauNd217(m, thieu))
+    assert.match(t, /ngày … tháng … năm …/, m)
+    assert.ok(!t.includes(chuoiHomNay), m)
+  }
+  assert.match(await chu(await xuatMauNd217('03', hs)), /ngày 20 tháng 12 năm 2026/)
+})

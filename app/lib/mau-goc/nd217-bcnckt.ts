@@ -476,7 +476,8 @@ FORM_HO_SO_BCNCKT.quyTac.push(
       const out: PhatHien[] = []
       const truoc = (a: string, b: string, nhanA: string, nhanB: string, truong: string) => {
         const x = chuoi(d[a]); const y = chuoi(d[b])
-        if (x && y && y < x) out.push(ph(`ngay:${b}`, 'loi', `${nhanB} (${y}) không thể trước ${nhanA} (${x}).`, undefined, truong))
+        // Mã riêng `thu_tu_ngay:` (như BCKTKT/GPXD): `ngay:` là lỗi ĐỊNH DẠNG ở kiem-tra.ts → chặn lưu (MG-06 c).
+        if (x && y && y < x) out.push(ph(`thu_tu_ngay:${b}`, 'loi', `${nhanB} (${y}) không thể trước ${nhanA} (${x}).`, undefined, truong))
       }
       truoc('ngayToTrinh', 'ngayTiepNhan', 'ngày Tờ trình', 'Ngày tiếp nhận', 'ngayTiepNhan')
       truoc('ngayTiepNhan', 'ngayYeuCauBoSung', 'ngày tiếp nhận', 'Ngày yêu cầu bổ sung', 'ngayYeuCauBoSung')
@@ -598,7 +599,8 @@ export function dieuKienXuat(mau: MauXuat, d: DuLieuForm, loiForm: PhatHien[], c
   if (rong(d.tenDuAn) || rong(d.coQuanChuanBi) || rong(d.soToTrinh) || rong(d.ngayToTrinh)) chan.push('Thiếu tên dự án, cơ quan chuẩn bị dự án, số hoặc ngày Tờ trình.')
   // Mọi mẫu: hồ sơ đã dừng thẩm định thì không lập thông báo mới; lỗi ngày tháng làm sai văn bản (Codex #12).
   if (co(d, 'dungThamDinh')) chan.push('Hồ sơ đã dừng thẩm định (Điều 36 khoản 5) — không lập thông báo mới.')
-  for (const l of loiForm) if (/^ngay:/.test(l.ma)) chan.push(l.noiDung)
+  // `thu_tu_ngay:` không chặn LƯU nhưng vẫn chặn XUẤT (Codex GM-07 #1)
+  for (const l of loiForm) if (/^(ngay|thu_tu_ngay):/.test(l.ma)) chan.push(l.noiDung)
   if (mau === '15') {
     if (rong(d.ngayYeuCauBoSung) || rong(d.noiDungBoSung)) chan.push('Nhập ngày và nội dung yêu cầu bổ sung trước khi xuất Mẫu số 15.')
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import JSZip from 'jszip'
 import { kiemTraForm, type DuLieuForm } from '../form-thong-minh/kiem-tra'
 import type { LichNghi } from '../form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, dieuKienChuaDat, trangThaiGpxd, mauCuaHoSo, type MauXuatGpxd } from './nd217-gpxd'
+import { FORM_HO_SO_GPXD, xacDinhThamQuyenGp, tinhMocGp, dieuKienXuatGpxd, dieuKienChuaDat, trangThaiGpxd, mauCuaHoSo, theoDoiTonTai, type MauXuatGpxd } from './nd217-gpxd'
 import { xuatMauGpxd } from './nd217-gpxd-docx'
 
 const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
@@ -365,4 +365,48 @@ test('Mẫu 03 sau khi tách khối dùng chung: vẫn đủ mục 1–5, không
   assert.match(t, /2\.1\. Đối với công trình không theo tuyến/)
   assert.match(t, /5\. Giấy phép này có hiệu lực khởi công/)
   assert.doesNotMatch(t, /Thời gian có hiệu lực của giấy phép|1\.1\. Cấp cho/)
+})
+
+test('Đ52 k3: theo dõi thời hạn tồn tại — giấy phép có thời hạn ĐÃ CẤP (theo dữ liệu, không theo trạng thái); hết hạn từ ngày sau ngày ghi; mốc 90 ngày', () => {
+  assert.equal(theoDoiTonTai(CTH, '2030-12-31')?.muc, 'sap_het') // ngày cuối vẫn còn hạn
+  assert.equal(theoDoiTonTai(CTH, '2030-12-31')?.conNgay, 0)
+  assert.deepEqual(theoDoiTonTai(CTH, '2031-01-01'), { den: '2030-12-31', denGoc: '2030-12-31', daGiaHan: false, giaHanChuaDuCanCu: false, conNgay: -1, muc: 'het_han' })
+  assert.equal(theoDoiTonTai(CTH, '2030-10-02')?.muc, 'sap_het') // còn 90 ngày
+  assert.equal(theoDoiTonTai(CTH, '2030-10-01')?.muc, 'con_han') // còn 91 ngày
+  // Codex GM-07 #3: không dựa trạng thái — chưa có kết quả cấp / thiếu số giấy phép thì không theo dõi
+  assert.equal(theoDoiTonTai({ ...CTH, ketQua: 'khong_cap' }, '2031-01-01'), null)
+  assert.equal(theoDoiTonTai({ ...CTH, soGiayPhep: '' }, '2031-01-01'), null)
+  assert.equal(theoDoiTonTai(DU, '2031-01-01'), null)
+  assert.equal(theoDoiTonTai({ ...CTH, ketThucTonTai: true }, '2031-01-01'), null)
+  // Codex #3, #5: thiếu / sai ngày (2030-02-30) → cần rà soát, không lặng lẽ bỏ
+  assert.equal(theoDoiTonTai({ ...CTH, thoiHanTonTaiDen: '' }, '2031-01-01')?.muc, 'can_ra_soat')
+  assert.equal(theoDoiTonTai({ ...CTH, thoiHanTonTaiDen: '2030-02-30' }, '2030-03-01')?.muc, 'can_ra_soat')
+})
+
+test('Đ52 k3: ngày gia hạn chỉ được tính khi đủ số + ngày thông báo + xác nhận quy hoạch chưa thực hiện (Codex #4, Gemini)', () => {
+  const gh = { ...CTH, soThongBaoGiaHanTonTai: '01/TB-SXD', ngayThongBaoGiaHanTonTai: '2030-12-20', giaHanTonTaiDen: '2031-06-30', qhVanChuaThucHien: true }
+  assert.deepEqual(theoDoiTonTai(gh, '2031-01-01'), { den: '2031-06-30', denGoc: '2030-12-31', daGiaHan: true, giaHanChuaDuCanCu: false, conNgay: 180, muc: 'con_han' })
+  for (const thieu of [{ soThongBaoGiaHanTonTai: '' }, { ngayThongBaoGiaHanTonTai: '' }, { qhVanChuaThucHien: false }, { giaHanTonTaiDen: '2031-02-30' }]) {
+    const kq = theoDoiTonTai({ ...gh, ...thieu }, '2031-01-01')
+    assert.equal(kq?.muc, 'het_han', JSON.stringify(thieu))
+    assert.equal(kq?.giaHanChuaDuCanCu, true, JSON.stringify(thieu))
+    assert.equal(kq?.den, '2030-12-31')
+  }
+  assert.equal(theoDoiTonTai({ ...gh, giaHanTonTaiDen: '2030-06-30' }, '2031-01-01')?.muc, 'het_han') // không sau ngày gốc
+})
+
+test('Đ52 k3: phần theo dõi chỉ CẢNH BÁO — không thêm lỗi, không đổi trạng thái, không chặn xuất Mẫu 05', () => {
+  const sai = { ...CTH, giaHanTonTaiDen: '2030-01-01', ngayThongBaoGiaHanTonTai: '2020-01-01' } // trước ngày gốc, thông báo trước ngày cấp, thiếu số, chưa xác nhận QH
+  const kq = kiemTraForm(FORM_HO_SO_GPXD, sai)
+  assert.deepEqual(kq.loi.map((l) => l.noiDung), [])
+  const cb = kq.canhBao.map((c) => c.ma)
+  for (const m of ['ton_tai_gia_han_truoc_goc', 'ton_tai_thong_bao_truoc_cap', 'ton_tai_thieu_thong_bao', 'ton_tai_chua_xac_nhan_qh']) assert.ok(cb.includes(m), `${m}: ${cb.join()}`)
+  assert.ok(kiemTraForm(FORM_HO_SO_GPXD, { ...CTH, soThongBaoGiaHanTonTai: '01/TB' }).canhBao.some((c) => c.ma === 'ton_tai_thieu_ngay_gia_han'))
+  assert.ok(kiemTraForm(FORM_HO_SO_GPXD, { ...CTH, soThongBaoGiaHanTonTai: '01/TB', giaHanTonTaiDen: '2032-01-01' }).canhBao.some((c) => c.ma === 'ton_tai_gia_han_vuot_tran'))
+  const du = kiemTraForm(FORM_HO_SO_GPXD, { ...CTH, soThongBaoGiaHanTonTai: '01/TB', ngayThongBaoGiaHanTonTai: '2030-12-20', giaHanTonTaiDen: '2031-06-30', qhVanChuaThucHien: true })
+  assert.deepEqual(du.canhBao.filter((c) => c.ma.startsWith('ton_tai_')).map((c) => c.ma), [])
+  assert.equal(trangThaiGpxd(sai), 'HOAN_THANH')
+  assert.deepEqual(xuat(sai, 'pl2-05'), [])
+  // Giấy phép không thời hạn / chưa cấp: không cảnh báo theo dõi
+  assert.ok(!kiemTraForm(FORM_HO_SO_GPXD, { ...DU, giaHanTonTaiDen: '2000-01-01' }).canhBao.some((c) => c.ma.startsWith('ton_tai_')))
 })

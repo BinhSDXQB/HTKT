@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { ChevronRight, Plus, FileCheck2, AlertTriangle } from 'lucide-react'
-import { listHoSoGpxd } from '@/app/actions/ho-so-gpxd'
+import { ChevronRight, Plus, FileCheck2, AlertTriangle, Hourglass } from 'lucide-react'
+import { listHoSoGpxd, listGpCoThoiHan } from '@/app/actions/ho-so-gpxd'
 import { kiemTraForm, chuoi } from '@/lib/form-thong-minh/kiem-tra'
 import { hienNgay, homNayVietNam } from '@/lib/form-thong-minh/ngay-lam-viec'
-import { FORM_HO_SO_GPXD, tinhMocGp } from '@/lib/mau-goc/nd217-gpxd'
+import { FORM_HO_SO_GPXD, tinhMocGp, theoDoiTonTai, SO_NGAY_SAP_HET_TON_TAI, type TheoDoiTonTai } from '@/lib/mau-goc/nd217-gpxd'
 
 // Danh sách hồ sơ cấp giấy phép xây dựng — layout phòng QLHĐ-XD đã chặn quyền; action kiểm lại.
 export const dynamic = 'force-dynamic'
@@ -17,7 +17,7 @@ const TRANG_THAI: Record<string, { label: string; mau: string }> = {
 }
 
 export default async function DanhSachHoSoGpxdPage() {
-  const rows = await listHoSoGpxd()
+  const [rows, gpCoThoiHan] = await Promise.all([listHoSoGpxd(), listGpCoThoiHan()])
   const homNay = homNayVietNam()
   const ds = rows.map((r) => {
     const kq = kiemTraForm(FORM_HO_SO_GPXD, r.hoSo)
@@ -25,8 +25,14 @@ export default async function DanhSachHoSoGpxdPage() {
     // Chưa xác nhận ngày nhận đủ hồ sơ hợp lệ → hạn chỉ là TẠM tính (Codex #9).
     const tamTinh = !chuoi(r.hoSo.ngayHoSoHopLe)
     const quaHan = r.trangThai !== 'HOAN_THANH' && r.trangThai !== 'HUY' && !!han && han < homNay
-    return { ...r, soLoi: kq.loi.length, soCanhBao: kq.canhBao.length, han, quaHan, tamTinh }
+    return { ...r, soLoi: kq.loi.length, soCanhBao: kq.canhBao.length, han, quaHan, tamTinh, tonTai: theoDoiTonTai(r.hoSo, homNay) }
   })
+  // Giấy phép có thời hạn đã cấp: hết / sắp hết thời hạn tồn tại → cơ quan cấp phép thông báo gia hạn (Đ52 k3 NĐ 217).
+  // Lấy từ truy vấn riêng (không giới hạn 300); thiếu/sai ngày → "cần rà soát" lên đầu.
+  const canTheoDoi = gpCoThoiHan
+    .map((r) => ({ ...r, tonTai: theoDoiTonTai(r.hoSo, homNay) }))
+    .filter((r): r is typeof r & { tonTai: TheoDoiTonTai } => !!r.tonTai && r.tonTai.muc !== 'con_han')
+    .sort((a, b) => (a.tonTai.conNgay ?? -1e9) - (b.tonTai.conNgay ?? -1e9))
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -48,6 +54,26 @@ export default async function DanhSachHoSoGpxdPage() {
           <Plus className="w-4 h-4" /> Tiếp nhận hồ sơ mới
         </Link>
       </div>
+
+      {canTheoDoi.length > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          <div className="font-semibold text-amber-900 flex items-center gap-1.5"><Hourglass className="w-4 h-4" />Giấy phép có thời hạn cần xem xét thông báo gia hạn thời gian tồn tại ({canTheoDoi.length})</div>
+          <ul className="mt-1.5 space-y-1">
+            {canTheoDoi.map((r) => (
+              <li key={r.id} className="flex flex-wrap gap-x-2">
+                <Link href={`${BASE}/${r.id}`} className="text-indigo-700 hover:underline">{chuoi(r.hoSo.tenCongTrinh) || r.maBanGhi}</Link>
+                <span className={r.tonTai.muc === 'sap_het' ? 'text-amber-800' : 'text-rose-700 font-medium'}>
+                  {r.tonTai.muc === 'can_ra_soat' || r.tonTai.conNgay == null
+                    ? 'thiếu hoặc sai ngày "được tồn tại đến" — cần rà soát hồ sơ'
+                    : <>tồn tại đến {hienNgay(r.tonTai.den)}{r.tonTai.daGiaHan ? ' (đã gia hạn)' : ''} — {r.tonTai.muc === 'het_han' ? `đã hết ${-r.tonTai.conNgay} ngày` : `còn ${r.tonTai.conNgay} ngày`}</>}
+                  {r.tonTai.giaHanChuaDuCanCu ? ' · ngày gia hạn chưa đủ căn cứ (số, ngày thông báo, xác nhận quy hoạch) nên chưa tính' : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-amber-800">Điều 52 khoản 3 NĐ 217/2026: hết thời hạn tồn tại mà quy hoạch chưa thực hiện thì cơ quan đã cấp giấy phép thông báo gia hạn. Danh sách gồm giấy phép đã hết hạn hoặc còn ≤ {SO_NGAY_SAP_HET_TON_TAI} ngày (mốc {SO_NGAY_SAP_HET_TON_TAI} ngày là quy ước hệ thống, Nghị định không quy định). Đã có quyết định thu hồi đất hoặc đã phá dỡ: đánh dấu ở mục 7 của hồ sơ để ngừng theo dõi.</p>
+        </div>
+      )}
 
       {ds.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Chưa có hồ sơ nào.</div>
@@ -71,7 +97,7 @@ export default async function DanhSachHoSoGpxdPage() {
                   <td className="px-3 py-2">{chuoi(r.hoSo.chuDauTu)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{hienNgay(chuoi(r.hoSo.ngayTiepNhan))}</td>
                   <td className={`px-3 py-2 whitespace-nowrap ${r.quaHan ? 'text-rose-700 font-semibold' : ''}`}>{r.han ? hienNgay(r.han) : '—'}{r.quaHan ? ' (quá hạn)' : ''}{r.han && r.tamTinh ? <span className="block text-[11px] font-normal text-slate-400">tạm tính từ ngày tiếp nhận</span> : null}</td>
-                  <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs ${TRANG_THAI[r.trangThai]?.mau ?? ''}`}>{TRANG_THAI[r.trangThai]?.label ?? r.trangThai}</span></td>
+                  <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs ${TRANG_THAI[r.trangThai]?.mau ?? ''}`}>{TRANG_THAI[r.trangThai]?.label ?? r.trangThai}</span>{r.tonTai ? <span className={`block mt-1 text-[11px] whitespace-nowrap ${r.tonTai.muc === 'sap_het' ? 'text-amber-700' : r.tonTai.muc === 'con_han' ? 'text-slate-500' : 'text-rose-700'}`}>Có thời hạn: {r.tonTai.den ? `đến ${hienNgay(r.tonTai.den)}` : 'cần rà soát ngày tồn tại'}</span> : null}</td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">
                     {r.soLoi > 0 && <span className="text-rose-700 inline-flex items-center gap-1 mr-2"><AlertTriangle className="w-3.5 h-3.5" />{r.soLoi} lỗi</span>}
                     {r.soCanhBao > 0 && <span className="text-amber-700">{r.soCanhBao} cảnh báo</span>}

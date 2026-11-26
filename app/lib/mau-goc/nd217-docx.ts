@@ -36,7 +36,7 @@ export function chuKy(d: DuLieuForm, noiNhan: string[]): Paragraph[] {
 function mau15(d: DuLieuForm): Paragraph[] {
   const cqcb = v(d, 'coQuanChuanBi')
   return [
-    ...buildHeading(undefined, ngayDate(chuoi(d.ngayYeuCauBoSung))),
+    ...buildHeading(undefined, ngayDate(chuoi(d.ngayYeuCauBoSung)), undefined, true),
     center([run('PHIẾU THÔNG BÁO BỔ SUNG, HOÀN THIỆN HỒ SƠ', { bold: true })], 240),
     center([run(`Kính gửi: ${cqcb}.`)], 240),
     justify([run(`${CQ} đã tiếp nhận hồ sơ của ${cqcb} trình thẩm định Báo cáo nghiên cứu khả thi ${v(d, 'tenDuAn')} theo ${tieuDeToTrinh(d)}. Sau khi nghiên cứu, ${CQ} đề nghị ${cqcb} bổ sung một số nội dung sau:`)]),
@@ -52,7 +52,7 @@ function mau15(d: DuLieuForm): Paragraph[] {
 function mau16(d: DuLieuForm): Paragraph[] {
   const cqcb = v(d, 'coQuanChuanBi')
   return [
-    ...buildHeading(undefined, ngayDate(chuoi(d.ngayTamDung))),
+    ...buildHeading(undefined, ngayDate(chuoi(d.ngayTamDung)), undefined, true),
     center([run('PHIẾU THÔNG BÁO TẠM DỪNG THẨM ĐỊNH', { bold: true })], 240),
     center([run(`Kính gửi: ${cqcb}.`)], 240),
     justify([run(`${CQ} đang thực hiện thẩm định Báo cáo nghiên cứu khả thi ${v(d, 'tenDuAn')} theo nội dung ${tieuDeToTrinh(d)}. Trong quá trình thẩm định, ${CQ} có ý kiến như sau:`)]),
@@ -98,7 +98,7 @@ function mau03(d: DuLieuForm): Paragraph[] {
   ].filter(Boolean)
   const coThamTra = chuoi(d.thuocDienThamTra) !== 'khong'
   const out: Paragraph[] = [
-    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi ${ten}`),
+    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi ${ten}`, true),
     center([run(`Kính gửi: ${cqcb}.`)], 240),
     justify([run(`${CQ} đã nhận ${tieuDeToTrinh(d)} của ${cqcb} trình thẩm định Báo cáo nghiên cứu khả thi ${ten}.`)]),
     justify([run(`Căn cứ Luật Xây dựng năm 2025; ${NGHI_DINH} quy định chi tiết một số điều của Luật Xây dựng về quản lý hoạt động xây dựng;`)], 60),
@@ -194,7 +194,7 @@ function mau08(d: DuLieuForm): Paragraph[] {
   const k26 = KHOAN_DIEU_26[chuoi(d.loaiDuAn)]
   const canCuKhac = chuoi(d.vanBanGiaoChuTri)
   const out: Paragraph[] = [
-    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi ${ten}`),
+    ...buildHeading(chuoi(d.soThongBao) || undefined, ngayDate(chuoi(d.ngayThongBao)), `thông báo kết quả thẩm định Báo cáo nghiên cứu khả thi ${ten}`, true),
     center([run(`Kính gửi: ${cqcb}.`)], 240),
     justify([run(`${CQ} đã nhận ${tieuDeToTrinh(d)} của ${cqcb} đề nghị thẩm định Báo cáo nghiên cứu khả thi ${ten}.`)]),
     justify([run('Căn cứ Luật Xây dựng năm 2025;')], 40),

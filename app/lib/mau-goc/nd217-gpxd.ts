@@ -9,8 +9,11 @@
 // CÓ THỜI HẠN (Mẫu 05 PL II, thêm 24/11/2026): Luật Đ43 k1 c, Đ44 k2; NĐ 217 Đ52, Đ62, Đ54 k1 b. Quy mô, chiều cao,
 // thời hạn tồn tại do UBND tỉnh quy định (Đ52 k1 b, k5) — tra cứu web 24/11/2026 CHƯA thấy quy định mới của UBND
 // tỉnh Quảng Trị theo NĐ 217 → cán bộ NHẬP TAY văn bản căn cứ và giới hạn, hệ thống không tự điền (người dùng chốt).
-// Chưa làm: nhà ở riêng lẻ (đa số thuộc UBND cấp xã), theo giai đoạn, cấp cho dự án, công trình ngầm,
-// thông báo gia hạn thời gian tồn tại (Đ52 k3).
+// THEO DÕI THỜI HẠN TỒN TẠI (Đ52 k3, thêm 26/11/2026): giấy phép có thời hạn đã cấp → danh sách hết hạn / sắp hết hạn,
+// ghi số, ngày thông báo gia hạn thời gian tồn tại. NĐ 217 KHÔNG có mẫu thông báo, KHÔNG quy định báo trước bao lâu:
+// hệ thống không soạn văn bản, mốc "sắp hết" 90 ngày là QUY ƯỚC HỆ THỐNG. Mọi phát hiện ở phần này chỉ là cảnh báo
+// (không chặn lưu, không làm giấy phép đã cấp đổi trạng thái).
+// Chưa làm: nhà ở riêng lẻ (đa số thuộc UBND cấp xã), theo giai đoạn, cấp cho dự án, công trình ngầm.
 // Không lưu số định danh cá nhân của chủ đầu tư là cá nhân, mã căn cước của người đại diện (dữ liệu nhạy cảm):
 // giấy phép in chỗ trống.
 
@@ -18,7 +21,7 @@ import {
   type DinhNghiaForm, type DuLieuForm, type PhatHien, type QuyTac, type LuaChon,
   chuoi, rong, soTu, kiemTraForm,
 } from '@/lib/form-thong-minh/kiem-tra'
-import { type LichNghi, type NgayISO, congNgayLamViec, LICH_NGHI_CO_DINH } from '@/lib/form-thong-minh/ngay-lam-viec'
+import { type LichNghi, type NgayISO, congNgayLamViec, parseNgay, LICH_NGHI_CO_DINH } from '@/lib/form-thong-minh/ngay-lam-viec'
 import { CAN_CU_ND217, CAP_CONG_TRINH } from './nd217-bcnckt'
 
 const C = (s: string) => `${s} ${CAN_CU_ND217}`
@@ -412,6 +415,19 @@ export const FORM_HO_SO_GPXD: DinhNghiaForm = {
         { key: 'nguoiKy', label: 'Họ tên người ký', kieu: 'text', doDaiToiDa: 120, hienKhi: (d) => la(d, 'ketQua', 'cap') },
       ],
     },
+    {
+      key: 'theo_doi_ton_tai', tieuDe: '7. Theo dõi thời hạn tồn tại (Điều 52 khoản 3)', hienKhi: (d) => laCoThoiHan(d) && la(d, 'ketQua', 'cap'),
+      moTa: 'Hết thời hạn tồn tại ghi trong giấy phép mà quy hoạch chưa thực hiện: cơ quan đã cấp giấy phép thông báo gia hạn thời gian tồn tại (k3); chủ đầu tư được tiếp tục sử dụng công trình đến khi có quyết định thu hồi đất (k1 d). Nghị định không có mẫu thông báo — ghi lại văn bản đã ban hành (lần gần nhất; các lần trước ghi ở Ghi chú). Chủ đầu tư muốn xây dựng mới hoặc sửa chữa, cải tạo: lập hồ sơ cấp giấy phép có thời hạn mới, không ghi vào mục này (k3).',
+      truong: [
+        { key: 'qhVanChuaThucHien', label: 'Xác nhận: đến thời điểm thông báo gia hạn, quy hoạch vẫn CHƯA thực hiện và chưa có quyết định thu hồi đất', kieu: 'checkbox', canCu: C('Điều 52 khoản 3; khoản 1 điểm d') },
+        { key: 'soThongBaoGiaHanTonTai', label: 'Số văn bản thông báo gia hạn thời gian tồn tại', kieu: 'text', doDaiToiDa: 60, canCu: C('Điều 52 khoản 3') },
+        { key: 'ngayThongBaoGiaHanTonTai', label: 'Ngày thông báo gia hạn', kieu: 'date', canCu: C('Điều 52 khoản 3') },
+        { key: 'giaHanTonTaiDen', label: 'Công trình được tiếp tục tồn tại đến ngày (theo thông báo gia hạn)', kieu: 'date', canCu: C('Điều 52 khoản 3'),
+          goiY: 'Để trống nếu chưa gia hạn. Đối chiếu kế hoạch thực hiện quy hoạch và văn bản của UBND tỉnh.' },
+        { key: 'ketThucTonTai', label: 'Đã có quyết định thu hồi đất hoặc công trình đã phá dỡ — ngừng theo dõi', kieu: 'checkbox', canCu: C('Điều 52 khoản 1 điểm d, khoản 4') },
+        { key: 'ghiChuTonTai', label: 'Ghi chú (số quyết định thu hồi đất, tình hình thực hiện quy hoạch...)', kieu: 'textarea', doDaiToiDa: 2000 },
+      ],
+    },
   ],
   quyTac: [] as QuyTac[],
 }
@@ -522,6 +538,26 @@ FORM_HO_SO_GPXD.quyTac.push(
     },
   },
   {
+    // Đ52 k3 — chỉ CẢNH BÁO: giấy phép đã cấp, không để phần theo dõi làm đổi trạng thái hay chặn xuất.
+    ma: 'theo_doi_ton_tai',
+    kiem: (d) => {
+      const out: PhatHien[] = []
+      if (!laCoThoiHan(d) || !la(d, 'ketQua', 'cap')) return out
+      const goc = chuoi(d.thoiHanTonTaiDen); const gh = chuoi(d.giaHanTonTaiDen); const ngayTb = chuoi(d.ngayThongBaoGiaHanTonTai)
+      const tran = chuoi(d.hanTonTaiToiDaUbnd)
+      const coSoHoacNgay = !rong(d.soThongBaoGiaHanTonTai) || !!ngayTb
+      if (gh && goc && gh <= goc) out.push(ph('ton_tai_gia_han_truoc_goc', 'canh_bao', `Ngày gia hạn tồn tại (${gh}) phải sau ngày tồn tại ghi trong giấy phép (${goc}).`, C('Điều 52 khoản 3'), 'giaHanTonTaiDen'))
+      if (gh && (rong(d.soThongBaoGiaHanTonTai) || !ngayTb)) out.push(ph('ton_tai_thieu_thong_bao', 'canh_bao', 'Đã ghi ngày gia hạn tồn tại nhưng chưa ghi đủ số và ngày văn bản thông báo gia hạn — hệ thống chưa dùng ngày gia hạn cho danh sách theo dõi.', C('Điều 52 khoản 3'), 'soThongBaoGiaHanTonTai'))
+      if ((gh || coSoHoacNgay) && !co(d, 'qhVanChuaThucHien')) out.push(ph('ton_tai_chua_xac_nhan_qh', 'canh_bao', 'Chưa xác nhận quy hoạch vẫn chưa thực hiện — điều kiện để thông báo gia hạn thời gian tồn tại; hệ thống chưa dùng ngày gia hạn cho danh sách theo dõi.', C('Điều 52 khoản 3'), 'qhVanChuaThucHien'))
+      if (coSoHoacNgay && !gh) out.push(ph('ton_tai_thieu_ngay_gia_han', 'canh_bao', 'Đã ghi văn bản thông báo gia hạn nhưng chưa ghi công trình được tồn tại đến ngày nào.', C('Điều 52 khoản 3'), 'giaHanTonTaiDen'))
+      const mocCap = chuoi(d.ngayKetQua)
+      if (ngayTb && mocCap && ngayTb < mocCap) out.push(ph('ton_tai_thong_bao_truoc_cap', 'canh_bao', `Ngày thông báo gia hạn (${ngayTb}) trước ngày cấp giấy phép (${mocCap}).`, C('Điều 52 khoản 3'), 'ngayThongBaoGiaHanTonTai'))
+      // Trần của văn bản UBND tỉnh lúc cấp phép có thể đã được thay bằng văn bản mới → chỉ cảnh báo để đối chiếu.
+      if (gh && tran && gh > tran) out.push(ph('ton_tai_gia_han_vuot_tran', 'canh_bao', `Gia hạn đến ${gh}, quá ngày giới hạn ${tran} theo văn bản của UBND tỉnh đã dùng khi cấp phép — đối chiếu văn bản hiện hành.`, C('Điều 52 khoản 1 điểm b, khoản 5'), 'giaHanTonTaiDen'))
+      return out
+    },
+  },
+  {
     ma: 'so_lieu',
     kiem: (d) => {
       const out: PhatHien[] = []
@@ -611,6 +647,40 @@ FORM_HO_SO_GPXD.quyTac.push(
 )
 
 // ───────────────────────── Điều kiện xuất Mẫu 03 Phụ lục II ─────────────────────────
+
+// ───────────────────────── Theo dõi thời hạn tồn tại (Đ52 k3) ─────────────────────────
+
+/** Mốc báo "sắp hết thời hạn tồn tại" — QUY ƯỚC HỆ THỐNG (NĐ 217 không quy định báo trước bao lâu). */
+export const SO_NGAY_SAP_HET_TON_TAI = 90
+export type MucTonTai = 'het_han' | 'sap_het' | 'con_han' | 'can_ra_soat'
+export type TheoDoiTonTai = {
+  den: NgayISO | null; denGoc: NgayISO | null; daGiaHan: boolean; giaHanChuaDuCanCu: boolean; conNgay: number | null; muc: MucTonTai
+}
+const NGAY_MS = 86400000
+
+/** Dấu hiệu giấy phép có thời hạn ĐÃ CẤP lấy thẳng từ dữ liệu hồ sơ (kết quả "cấp" + số + ngày cấp), KHÔNG dựa vào
+ *  trạng thái xử lý — trạng thái có thể đổi khi quy tắc thẩm định đổi (Codex GM-07 #3). */
+export const laGpCoThoiHanDaCap = (d: DuLieuForm) => laCoThoiHan(d) && la(d, 'ketQua', 'cap') && !rong(d.soGiayPhep) && !rong(d.ngayKetQua)
+
+/** Gia hạn chỉ được dùng làm mốc khi đủ căn cứ: số + ngày thông báo + xác nhận quy hoạch chưa thực hiện (Đ52 k3). */
+const giaHanDuCanCu = (d: DuLieuForm) => !rong(d.soThongBaoGiaHanTonTai) && !!parseNgay(chuoi(d.ngayThongBaoGiaHanTonTai)) && co(d, 'qhVanChuaThucHien')
+
+/** Giấy phép có thời hạn đã cấp còn phải theo dõi. `null` khi không phải / đã ngừng theo dõi.
+ *  Thiếu hoặc sai ngày tồn tại → `can_ra_soat` (không lặng lẽ bỏ khỏi danh sách — Codex GM-07 #3, #5). */
+export function theoDoiTonTai(d: DuLieuForm, homNay: NgayISO): TheoDoiTonTai | null {
+  if (!laGpCoThoiHanDaCap(d) || co(d, 'ketThucTonTai')) return null
+  const denGoc = chuoi(d.thoiHanTonTaiDen); const dGoc = parseNgay(denGoc); const dNay = parseNgay(homNay)
+  const gh = chuoi(d.giaHanTonTaiDen); const dGh = parseNgay(gh)
+  const giaHanSauGoc = !!dGoc && !!dGh && dGh.getTime() > dGoc.getTime()
+  const daGiaHan = giaHanSauGoc && giaHanDuCanCu(d)
+  const giaHanChuaDuCanCu = !rong(d.giaHanTonTaiDen) && !daGiaHan
+  if (!dGoc || !dNay) return { den: null, denGoc: dGoc ? denGoc : null, daGiaHan: false, giaHanChuaDuCanCu, conNgay: null, muc: 'can_ra_soat' }
+  const dDen = daGiaHan ? dGh! : dGoc
+  // "Tồn tại đến ngày X" gồm cả ngày X → hết hạn từ ngày X + 1.
+  const conNgay = Math.round((dDen.getTime() - dNay.getTime()) / NGAY_MS)
+  const muc: MucTonTai = conNgay < 0 ? 'het_han' : conNgay <= SO_NGAY_SAP_HET_TON_TAI ? 'sap_het' : 'con_han'
+  return { den: daGiaHan ? gh : denGoc, denGoc, daGiaHan, giaHanChuaDuCanCu, conNgay, muc }
+}
 
 export type MauXuatGpxd = 'pl2-03' | 'pl2-04' | 'pl2-05'
 export const TEN_MAU_GPXD: Record<MauXuatGpxd, string> = {

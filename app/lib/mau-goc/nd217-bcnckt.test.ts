@@ -128,7 +128,15 @@ test('form: bắt buộc có điều kiện + trường ẩn không bị kiểm'
 
 test('form: sai thẩm quyền là lỗi; ngày ngược là lỗi; gia hạn vượt là lỗi', () => {
   assert.ok(kiemTraForm(FORM_HO_SO_BCNCKT, { ...day, chuyenNganh: 'cong_nghiep_khac' }).loi.some((x) => x.ma === 'tham_quyen'))
-  assert.ok(kiemTraForm(FORM_HO_SO_BCNCKT, { ...day, ngayTiepNhan: '2026-11-10' }).loi.some((x) => x.ma === 'ngay:ngayTiepNhan'))
+  // Ngày ngược thứ tự: lỗi nghiệp vụ `thu_tu_ngay:` (không chặn lưu), KHÔNG dùng mã định dạng `ngay:` (MG-06 c)
+  const nguoc = kiemTraForm(FORM_HO_SO_BCNCKT, { ...day, ngayTiepNhan: '2026-11-10' }).loi
+  assert.ok(nguoc.some((x) => x.ma === 'thu_tu_ngay:ngayTiepNhan'))
+  assert.ok(!nguoc.some((x) => /^ngay:/.test(x.ma)))
+  // …nhưng vẫn chặn XUẤT mọi mẫu (Codex GM-07 #1): Mẫu 15 với ngày yêu cầu bổ sung trước ngày tiếp nhận
+  const d15 = { ...day, ngayTiepNhan: '2026-11-20', ngayYeuCauBoSung: '2026-11-18', noiDungBoSung: 'x' }
+  const l15 = kiemTraForm(FORM_HO_SO_BCNCKT, d15).loi
+  assert.ok(l15.some((x) => x.ma === 'thu_tu_ngay:ngayYeuCauBoSung'))
+  assert.ok(dieuKienXuat('15', d15, l15).some((x) => /Ngày yêu cầu bổ sung/.test(x)))
   assert.ok(kiemTraForm(FORM_HO_SO_BCNCKT, { ...day, coGiaHan: true, soNgayGiaHan: 30, lyDoGiaHan: 'x' }).loi.some((x) => x.ma === 'gia_han_vuot'))
   assert.ok(!kiemTraForm(FORM_HO_SO_BCNCKT, { ...day, coGiaHan: true, soNgayGiaHan: 16, lyDoGiaHan: 'x' }).loi.some((x) => x.ma === 'gia_han_vuot'))
 })
