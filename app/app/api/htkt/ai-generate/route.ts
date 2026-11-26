@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateVanBanFull, estimateTokens, estimateCost, VANBAN_MODEL } from '@/lib/openai'
 import { aiDaCauHinh, laLoiHetHanMuc, laLoiDichVuAI, AI_TEN_NHA_CUNG_CAP } from '@/lib/ai/cau-hinh'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApi, canAccessHtkt } from '@/lib/auth'
+
+/** 401 khi chưa đăng nhập, 403 khi không thuộc Phòng HTKT (theo CSDL hiện tại); `null` = được phép. */
+async function chanQuyenHtkt(): Promise<Response | null> {
+  const xt = await xacThucApi('htkt/ai-generate')
+  if (xt.phanHoi) return xt.phanHoi
+  if (!canAccessHtkt(xt.user)) return NextResponse.json({ error: 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật' }, { status: 403 })
+  return null
+}
 
 /**
  * POST /api/htkt/ai-generate
@@ -23,9 +31,10 @@ import { requireHtktAccess } from '@/lib/auth'
  * }
  */
 export async function POST(req: NextRequest) {
+  // Kiểm quyền HTKT NGOÀI try: requireHtktAccess() ném redirect, bị catch chung đổi thành 500 (AI-10, 26/11/2026).
+  const tuChoi = await chanQuyenHtkt()
+  if (tuChoi) return tuChoi
   try {
-    // Kiểm tra quyền HTKT
-    await requireHtktAccess()  // throws redirect('/forbidden') nếu không có quyền
 
     const { prompt, streaming = false } = await req.json()
 
@@ -115,8 +124,10 @@ export async function POST(req: NextRequest) {
  * Kiểm tra xem OpenAI API có khả dụng không
  */
 export async function GET(req: NextRequest) {
+  // Kiểm quyền HTKT NGOÀI try: requireHtktAccess() ném redirect, bị catch chung đổi thành 500 (AI-10, 26/11/2026).
+  const tuChoi = await chanQuyenHtkt()
+  if (tuChoi) return tuChoi
   try {
-    await requireHtktAccess()  // throws redirect('/forbidden') nếu không có quyền
 
     // Đơn giản: có khoá dịch vụ AI = OK (không trả ra đầu khoá — không cần thiết cho client)
     const hasApiKey = aiDaCauHinh()

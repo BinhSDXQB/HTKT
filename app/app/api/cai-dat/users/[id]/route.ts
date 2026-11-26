@@ -1,4 +1,4 @@
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logAction } from '@/lib/audit'
 import { NextRequest } from 'next/server'
@@ -11,8 +11,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('cai-dat/users')
+  if (xt.phanHoi) return xt.phanHoi
+  const admin = xt.user
   try {
-    const admin = await requireAuth()
     if (admin.role?.name !== 'admin') {
       return Response.json({ error: 'Chỉ admin mới có quyền khoá/mở khoá tài khoản' }, { status: 403 })
     }
@@ -61,8 +64,11 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('cai-dat/users')
+  if (xt.phanHoi) return xt.phanHoi
+  const admin = xt.user
   try {
-    const admin = await requireAuth()
 
     // Kiểm tra quyền - chỉ admin
     if (admin.role?.name !== 'admin') {

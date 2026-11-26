@@ -75,6 +75,22 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
+/**
+ * Xác thực cho ROUTE API (AI-10, 26/11/2026): không dùng redirect() — gọi trong try có catch chung thì redirect bị
+ * đổi thành 500. Trả `{ user }`, hoặc `{ phanHoi }` = 401 JSON khi chưa đăng nhập / 500 JSON (có log) khi lỗi hạ tầng.
+ */
+export async function xacThucApi(nhan = 'api'): Promise<{ user: CurrentUser; phanHoi?: undefined } | { user?: undefined; phanHoi: Response }> {
+  let user: CurrentUser | null
+  try {
+    user = await getCurrentUser()
+  } catch (e) {
+    console.error(`[${nhan}] lỗi xác thực`, e)
+    return { phanHoi: Response.json({ error: 'Lỗi máy chủ khi xác thực' }, { status: 500 }) }
+  }
+  if (!user) return { phanHoi: Response.json({ error: 'Chưa đăng nhập' }, { status: 401 }) }
+  return { user }
+}
+
 export async function requireAuth(): Promise<CurrentUser> {
   const user = await getCurrentUser()
   if (!user) redirect('/login')

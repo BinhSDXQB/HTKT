@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { quyenTrenXa, danhSachDoiTuong, daiSoHieu, canhBao, type DoiTuongDong } from '@/lib/htkt-doi-tuong/truy-van'
 import { LINH_VUC, CAP_DUONG, PHAN_LOAI_DO_THI, SH_TRANG_THAI, TINH_TRANG, type TruongDef } from '@/lib/htkt-doi-tuong/danh-muc'
 
@@ -73,8 +73,11 @@ function giaTriTruong(d: DoiTuongDong, tr: TruongDef): unknown {
 }
 
 export async function GET(req: NextRequest) {
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('export/htkt-doi-tuong')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   try {
-    const user = await requireAuth()
     const maXa = req.nextUrl.searchParams.get('maXa') ?? ''
     const q = await quyenTrenXa(user, maXa)
     if (!q) return NextResponse.json({ error: 'Không có quyền' }, { status: 403 })

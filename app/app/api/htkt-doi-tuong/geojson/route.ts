@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { quyenTrenXa } from '@/lib/htkt-doi-tuong/truy-van'
 import { LINH_VUC_MAP } from '@/lib/htkt-doi-tuong/danh-muc'
@@ -15,8 +15,11 @@ type Row = {
 }
 
 export async function GET(req: NextRequest) {
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('htkt-doi-tuong/geojson')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   try {
-    const user = await requireAuth()
     const maXa = req.nextUrl.searchParams.get('maXa') ?? ''
     const q = await quyenTrenXa(user, maXa)
     if (!q) return NextResponse.json({ error: 'Không có quyền' }, { status: 403 })

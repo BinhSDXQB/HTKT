@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
-import { requireAuth, isOfficeLeader, canManageSalary, canManageCanBo, canAccessOffice, type CurrentUser } from '@/lib/auth'
+import { xacThucApi, isOfficeLeader, canManageSalary, canManageCanBo, canAccessOffice, type CurrentUser } from '@/lib/auth'
 import { searchTaiLieu } from '@/lib/rag/search'
+import { phamViTheoQuyen, nhanHieuLuc } from '@/lib/rag/truy-van'
 import { tachSoHieu, locTheoSoHieu, soHieuKhongMauThuan } from '@/lib/rag/so-hieu-van-ban'
 import { hasPermission, MODULES } from '@/lib/permissions'
 import { timPhapLy, formatPhapLyMuc, timVanBanNhanSu } from '@/lib/data/co-so-phap-ly-nhan-su'
@@ -1650,7 +1651,7 @@ async function executeTool(name: string, args: Record<string, string>, ctx: Tool
       const cauHoi = (args.cau_hoi || '').trim()
       if (!cauHoi) return 'Vui lòng nêu nội dung cần tra cứu trong kho tài liệu.'
       // Phạm vi: tài khoản thuộc Sở/admin tra được cả NỘI BỘ; còn lại chỉ CÔNG KHAI.
-      const phamViCho = canAccessOffice(ctx.user) ? ['CONG_KHAI', 'NOI_BO_SO'] : ['CONG_KHAI']
+      const phamViCho = phamViTheoQuyen(canAccessOffice(ctx.user))
       const hits = await searchTaiLieu({ query: cauHoi, phamViCho, topK: 6 })
       // Lọc ngưỡng: cosine distance > 0.6 coi như không đủ liên quan.
       const relevant = hits.filter((h) => h.distance <= 0.6)
@@ -1659,14 +1660,7 @@ async function executeTool(name: string, args: Record<string, string>, ctx: Tool
       }
       // HIỆU LỰC PHÁP LÝ (mig 043): gắn nhãn ngay trên từng đoạn để model không
       // viện dẫn văn bản đã hết hiệu lực làm căn cứ hiện hành.
-      const nhanHieuLuc = (h: { tinhTrangHieuLuc: string; thayTheBoi: string | null }): string => {
-        if (h.tinhTrangHieuLuc === 'het_hieu_luc') {
-          return ` ⛔ ĐÃ HẾT HIỆU LỰC${h.thayTheBoi ? ` — thay thế bởi ${h.thayTheBoi}` : ''}. KHÔNG dùng làm căn cứ hiện hành.`
-        }
-        if (h.tinhTrangHieuLuc === 'du_thao') return ' ⚠️ MỚI LÀ DỰ THẢO — chưa có hiệu lực thi hành.'
-        if (h.tinhTrangHieuLuc === 'can_kiem_chung') return ' ⚠️ CHƯA XÁC MINH HIỆU LỰC — nhắc người dùng đối chiếu bản chính thức.'
-        return ''
-      }
+      // nhanHieuLuc: lib/rag/truy-van.ts (có kiểm thử).
       const ctxText = relevant
         .map((h, i) => {
           const nguon = `${h.tieuDe}${h.viTri ? `, ${h.viTri}` : ''}${nhanHieuLuc(h)}`
@@ -2119,8 +2113,11 @@ export async function POST(req: NextRequest) {
   let questionForLog = ''
   const toolsUsedInSession: string[] = []
 
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('chatbot')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   try {
-    const user = await requireAuth()
     userIdForLog = user.id
     isWardForLog = user.wardId !== null
 

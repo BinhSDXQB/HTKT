@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { boDoiVn2000, GHI_CHU_VN2000, cotVn2000 } from '@/lib/gis/ranh-gioi-server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getWardReportPerms } from '@/lib/ward-report-perms'
 import { CATEGORY_MODEL, CATEGORY_SHEET, CATEGORY_COORDS, editableColumns, SHEET_BIEU_MAU } from '@/lib/ward-report-schema'
@@ -9,8 +9,11 @@ import { CATEGORY_MODEL, CATEGORY_SHEET, CATEGORY_COORDS, editableColumns, SHEET
 const dbAny = db as unknown as Record<string, { findMany: (a: unknown) => Promise<Record<string, unknown>[]> }>
 
 export async function GET(req: NextRequest) {
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('export/ward-report-category')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   try {
-    const user = await requireAuth()
     const perms = await getWardReportPerms(user.id, user.role.name, user.wardId)
 
     if (!perms.canWrite && !perms.viewAll) {
