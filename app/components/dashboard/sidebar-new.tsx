@@ -337,7 +337,7 @@ const navGroups: NavGroup[] = [
       { label: 'Công tác tham mưu', href: '/dashboard/phong-ql-vt/tham-muu', icon: Lightbulb },
       { label: 'Mẫu biểu & văn bản', href: '/dashboard/phong-ql-vt/mau-bieu', icon: FileText },
       { label: 'Đăng ký, đăng kiểm đường thủy', href: '/dashboard/phong-ql-vt/dang-kiem-duong-thuy', icon: Ship },
-      { label: 'Đào tạo, sát hạch GPLX', href: '/dashboard/phong-ql-vt/dao-tao-sat-hach', icon: GraduationCap },
+      { label: 'Đào tạo lái xe, tập huấn, chứng chỉ', href: '/dashboard/phong-ql-vt/dao-tao-sat-hach', icon: GraduationCap },
       { label: 'Quản lý vận tải, bến xe, taxi', href: '/dashboard/phong-ql-vt/quan-ly-van-tai', icon: Route },
       { label: 'Vận tải hành khách công cộng', href: '/dashboard/phong-ql-vt/van-tai-cong-cong', icon: Bus },
       { label: 'Hợp tác xã GTVT', href: '/dashboard/phong-ql-vt/htx-gtvt', icon: Users },

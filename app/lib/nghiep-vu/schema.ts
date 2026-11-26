@@ -428,11 +428,11 @@ export const NGHIEP_VU_SCHEMAS: Record<string, NvSchema> = {
     ],
   },
   'phong-ql-vt/dao-tao-sat-hach': {
-    label: 'Đào tạo, sát hạch GPLX', tieuDeLabel: 'Tên cơ sở / kỳ sát hạch',
+    label: 'Đào tạo lái xe, tập huấn, chứng chỉ', tieuDeLabel: 'Tên cơ sở đào tạo / lớp tập huấn',
     fields: [
-      { key: 'loai', label: 'Loại', type: 'select', options: ['Cơ sở đào tạo', 'Trung tâm sát hạch', 'Kỳ sát hạch'] },
-      { key: 'hangGPLX', label: 'Hạng GPLX', type: 'text' },
-      { key: 'soLuong', label: 'Số học viên / thí sinh', type: 'number' },
+      { key: 'loai', label: 'Loại', type: 'select', options: ['Cơ sở đào tạo lái xe', 'Lớp tập huấn nghiệp vụ vận tải', 'Cơ sở đào tạo thuyền viên, người lái phương tiện thủy', 'Khác'] },
+      { key: 'hangGPLX', label: 'Hạng GPLX đào tạo', type: 'text' },
+      { key: 'soLuong', label: 'Số học viên', type: 'number' },
       { key: 'ngay', label: 'Ngày', type: 'date' },
     ],
   },

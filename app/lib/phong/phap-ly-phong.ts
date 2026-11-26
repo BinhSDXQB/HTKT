@@ -456,8 +456,9 @@ export const PHAP_LY_PHONG: Record<string, PhapLyPhong> = {
       { key: 'ben-xe-cang-ben', ten: 'Bến xe – bãi đỗ – cảng, bến', vanBan: [
         { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP (sửa đổi 218/2026)', ten: 'Hoạt động vận tải đường bộ',
           hieuLuc: 'Hiệu lực 01/01/2025 · NĐ 218/2026 sửa đổi từ 10/8/2026',
-          ghiChu: 'Thay NĐ 10/2020. Điều 25–31: bến xe khách, bãi đỗ xe, trạm dừng nghỉ '
-            + '— điều kiện hoạt động, phân loại, quy mô.', trongTam: true },
+          ghiChu: 'Thay NĐ 10/2020. Điều 3 khoản 1: khái niệm bến xe (bến xe khách, bến xe hàng). '
+            + 'Điều 4 khoản 2: tuyến cố định phải xuất phát, kết thúc tại bến xe khách đã được công bố đưa vào khai thác. '
+            + 'Luật Đường bộ 35/2024/QH15: Điều 72 dịch vụ bến xe, trạm dừng nghỉ; Điều 73 dịch vụ bãi đỗ xe.', trongTam: true },
         { loai: 'Luật', soHieu: '23/2004/QH11 (sửa đổi 48/2014/QH13)', ten: 'Luật GTĐTNĐ — quản lý cảng, bến thủy nội địa',
           ghiChu: 'Chương IV: cảng, bến thủy nội địa — phân loại, công bố hoạt động, an toàn.' },
       ]},
@@ -730,21 +731,38 @@ export const PHAP_LY_PHONG: Record<string, PhapLyPhong> = {
   // 8. PHÒNG QUẢN LÝ VẬN TẢI ───────────────────────────────────────────────────
   'phong-ql-vt': {
     ma: 'PHONG_QL_VT', ten: 'Phòng Quản lý vận tải', baseHref: '/dashboard/phong-ql-vt', color: 'emerald',
-    moTaPhong: 'Đăng kiểm phương tiện thủy nội địa; đào tạo – sát hạch; quản lý vận tải, bến xe, taxi; vận tải hành khách công cộng; HTX GTVT.',
+    moTaPhong: 'Đăng ký, kiểm tra an toàn kỹ thuật phương tiện thủy nội địa; quản lý đào tạo lái xe, tập huấn nghiệp vụ vận tải, chứng chỉ thuộc thẩm quyền; quản lý vận tải, bến xe, taxi; vận tải hành khách công cộng; HTX GTVT.',
     chung: [
       { loai: 'Luật', soHieu: '35/2024/QH15', ten: 'Luật Đường bộ', hieuLuc: 'Hiệu lực 01/01/2025',
-        ghiChu: 'Chương V (Điều 43–55): vận tải đường bộ — phương tiện, kinh doanh vận tải, bến xe. '
-          + 'Chương VI (Điều 56–62): phương tiện giao thông đường bộ (đăng ký, đăng kiểm, niên hạn). '
-          + 'Điều 73–80: quản lý nhà nước về đường bộ.', trongTam: true },
+        ghiChu: 'Chương IV (Điều 56–80): vận tải đường bộ — Điều 56–66 vận tải hành khách, hàng hóa; '
+          + 'Điều 67 vận tải đa phương thức; Điều 71–80 dịch vụ hỗ trợ vận tải (Điều 72 bến xe, trạm dừng nghỉ; Điều 73 bãi đỗ xe). '
+          + 'Chương V (Điều 81–83): quản lý nhà nước về hoạt động đường bộ.', trongTam: true },
       { loai: 'Luật', soHieu: '36/2024/QH15', ten: 'Luật Trật tự, an toàn giao thông đường bộ', hieuLuc: 'Hiệu lực 01/01/2025',
-        ghiChu: 'Điều 46–54: đào tạo lái xe, sát hạch, cấp GPLX (chuyển Bộ Công an từ 01/01/2025). '
-          + 'Điều 23–30: phương tiện GT đường bộ — đăng ký, biển số, niên hạn sử dụng.' },
-      { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP', ten: 'Hoạt động vận tải đường bộ', hieuLuc: 'Hiệu lực 01/01/2025',
-        ghiChu: 'Thay NĐ 10/2020. Chương II (Điều 3–11): kinh doanh vận tải hành khách (tuyến cố định, hợp đồng, du lịch, taxi). '
-          + 'Chương III (Điều 12–18): kinh doanh vận tải hàng hóa. '
-          + 'Chương IV (Điều 19–24): hoạt động vận tải nội bộ. '
-          + 'Chương V (Điều 25–31): bến xe khách, bãi đỗ xe, trạm dừng nghỉ. '
-          + 'Chương VI (Điều 32–37): đào tạo lái xe (cơ sở đào tạo, chương trình, giáo viên).', trongTam: true },
+        ghiChu: 'Đào tạo, sát hạch, cấp giấy phép lái xe; đăng ký, biển số, niên hạn phương tiện. '
+          + 'Sát hạch lái xe do cơ quan Công an tổ chức (Phòng Cảnh sát giao thông cấp giấy phép sát hạch — Điều 26 NĐ 94/2026/NĐ-CP); '
+          + 'Sở Xây dựng phối hợp với Công an tỉnh (Điều 38 khoản 5 NĐ 94/2026). '
+          + '(Số điều của Luật chưa đối chiếu: bản gốc chưa có trong kho văn bản.)' },
+      { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP (sửa đổi 218/2026)', ten: 'Hoạt động vận tải đường bộ', hieuLuc: 'Hiệu lực 01/01/2025 · NĐ 218/2026 sửa đổi từ 10/8/2026',
+        ghiChu: 'Thay NĐ 10/2020. Chương II (vận tải đường bộ trong nước): Điều 4 tuyến cố định; Điều 5 xe buýt; Điều 6 taxi; '
+          + 'Điều 7 hợp đồng; Điều 8 hàng hóa; Điều 12 tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải; '
+          + 'Điều 13–16 điều kiện kinh doanh; Điều 20–21 cấp, cấp lại, thu hồi Giấy phép kinh doanh; Điều 23 phù hiệu; '
+          + 'Điều 24–27 vận tải nội bộ. Chương III (từ Điều 28): vận tải đường bộ quốc tế (giấy phép ASEAN, GMS, liên vận Việt Nam – Lào – Campuchia, gia hạn lưu hành). '
+          + 'Đào tạo lái xe quy định tại NĐ 94/2026/NĐ-CP.', trongTam: true },
+      { loai: 'Nghị định', soHieu: '218/2026/NĐ-CP', ten: 'Sửa đổi, bổ sung Nghị định 158/2024/NĐ-CP về hoạt động vận tải đường bộ',
+        hieuLuc: 'Ký 19/6/2026 · hiệu lực 10/8/2026',
+        ghiChu: 'Điều 38: thay cụm "Sở Giao thông vận tải" bằng "Sở Xây dựng" trong NĐ 158. '
+          + 'Điều 4 (sửa Điều 12): SỞ XÂY DỰNG tổ chức tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải — thông báo kế hoạch đến đơn vị kinh doanh vận tải '
+          + 'tối thiểu trước 30 ngày tính đến ngày bắt đầu tập huấn; đơn vị kinh doanh vận tải gửi danh sách học viên trong thời gian trước 20 ngày tính đến ngày bắt đầu; '
+          + 'Sở ban hành quyết định tổ chức tập huấn; kiểm tra 120 phút, đạt từ 5/10 '
+          + '(được thi trắc nghiệm trên máy tính có ngân hàng câu hỏi, trộn đề); Sở cấp Giấy chứng nhận tập huấn (giá trị 05 năm, mẫu Phụ lục VI); '
+          + 'lưu hồ sơ, gồm quyết định công nhận kết quả, 05 năm. '
+          + 'Điều 39 khoản 5 điểm d: GCN tập huấn do đơn vị kinh doanh vận tải, Hiệp hội vận tải ô tô Việt Nam, hiệp hội vận tải ô tô địa phương, '
+          + 'cơ sở đào tạo lái xe ô tô, trường đào tạo, bồi dưỡng cán bộ, công chức của bộ, cơ quan ngang bộ, trường trung cấp trở lên có chuyên ngành vận tải '
+          + 'cấp trước 10/8/2026 tiếp tục dùng đến khi hết giá trị. '
+          + 'Điều 8 (sửa Điều 21): cấp mới Giấy phép kinh doanh trong 04 ngày làm việc kể từ ngày nhận đủ hồ sơ đúng quy định; '
+          + 'từ 15/9/2026, việc tiếp nhận, cập nhật hồ sơ, trả kết quả cấp giấy phép theo hình thức trực tuyến thực hiện trên Cổng Dịch vụ công quốc gia '
+          + '(vẫn nhận trực tiếp, bưu chính) và Sở gửi quyết định thu hồi Giấy phép kinh doanh theo hình thức trực tuyến. '
+          + 'Điều 2 (sửa khoản 3 Điều 5): Sở đề xuất chính sách hỗ trợ xe buýt, xây dựng định mức kinh tế - kỹ thuật trình UBND tỉnh.', trongTam: true },
     ],
     linhVuc: [
       { key: 'dang-kiem-duong-thuy', ten: 'Đăng ký – đăng kiểm phương tiện đường thủy nội địa', vanBan: [
@@ -776,39 +794,53 @@ export const PHAP_LY_PHONG: Record<string, PhapLyPhong> = {
             + 'phương tiện chưa nộp phạt VPGT bị cập nhật lên hệ thống đăng kiểm. '
             + 'Kèm TT 49/2026/TT-BXD: danh mục hàng hóa rủi ro lĩnh vực GTVT.' },
       ]},
-      { key: 'dao-tao-sat-hach', ten: 'Đào tạo – sát hạch, cấp GPLX, chứng chỉ', vanBan: [
+      { key: 'dao-tao-sat-hach', ten: 'Đào tạo lái xe, tập huấn nghiệp vụ vận tải, chứng chỉ', vanBan: [
         { loai: 'Luật', soHieu: '36/2024/QH15', ten: 'Luật TTATGT — đào tạo, sát hạch, GPLX',
           hieuLuc: 'Hiệu lực 01/01/2025',
-          ghiChu: '⚠️ Thay đổi lớn: sát hạch + cấp GPLX chuyển sang Bộ Công an từ 01/01/2025. '
-            + 'Sở GTVT/XD: quản lý đào tạo lái xe (cơ sở đào tạo, chương trình, giáo viên). '
-            + 'Điều 46: cơ sở đào tạo lái xe — điều kiện, cấp phép. '
-            + 'Điều 47: chương trình đào tạo, thời gian đào tạo theo hạng GPLX. '
-            + 'Cấp chứng chỉ điều khiển phương tiện thủy nội địa: vẫn thuộc Sở.', trongTam: true },
-        { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP', ten: 'Hoạt động VTĐB — Chương VI: đào tạo lái xe',
-          ghiChu: 'Điều 32–37: điều kiện cơ sở đào tạo, sân tập, xe tập lái, giáo viên, '
-            + 'số lượng lưu lượng đào tạo, kiểm tra cơ sở đào tạo. Sửa đổi bởi NĐ 218/2026 từ 10/8/2026.' },
+          ghiChu: '⚠️ Sát hạch lái xe do cơ quan Công an tổ chức (Phòng Cảnh sát giao thông cấp giấy phép sát hạch — Điều 26 NĐ 94/2026/NĐ-CP); '
+            + 'Sở Xây dựng phối hợp với Công an tỉnh, không tổ chức sát hạch. '
+            + 'Chứng chỉ điều khiển phương tiện thủy nội địa: Sở thực hiện theo thẩm quyền được giao, phân cấp (QĐ 331/QĐ-SXD mục 9; văn bản chuyên ngành cần đối chiếu). '
+            + '(Số điều của Luật chưa đối chiếu: bản gốc chưa có trong kho văn bản.)', trongTam: true },
+        { loai: 'Nghị định', soHieu: '94/2026/NĐ-CP', ten: 'Quy định về hoạt động đào tạo và sát hạch lái xe',
+          hieuLuc: 'Ký 31/3/2026 · hiệu lực 01/7/2026 · bãi bỏ NĐ 160/2024/NĐ-CP (Điều 41)',
+          ghiChu: 'Chương II: đào tạo lái xe — Điều 6–9 điều kiện cơ sở đào tạo lái xe ô tô; Điều 10–14 giáo viên dạy lái xe. '
+            + 'Sở Xây dựng cấp: Giấy chứng nhận giáo viên dạy thực hành lái xe (Điều 11); giấy phép xe tập lái (Điều 15); '
+            + 'giấy phép đào tạo lái xe ô tô (Điều 18). Chương III: sát hạch (Phòng Cảnh sát giao thông cấp giấy phép sát hạch, Điều 26). '
+            + 'Điều 38: UBND tỉnh chỉ đạo Sở lưu trữ danh sách cấp phép 05 năm; số hóa giấy chứng nhận giáo viên, giấy phép xe tập lái, '
+            + 'giấy phép đào tạo đã cấp, hoàn thành trước 31/12/2026; phối hợp Công an tỉnh, chia sẻ dữ liệu đào tạo, sát hạch. '
+            + 'Điều 42: giấy tờ cấp trước 01/7/2026 còn giá trị theo thời hạn.', trongTam: true },
+        { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP (sửa đổi 218/2026)', ten: 'Hoạt động VTĐB — Điều 12: tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải',
+          hieuLuc: 'Điều 12 sửa bởi Điều 4 NĐ 218/2026, hiệu lực 10/8/2026',
+          ghiChu: 'Từ 10/8/2026 Sở Xây dựng tổ chức tập huấn: thông báo kế hoạch đến đơn vị kinh doanh vận tải tối thiểu trước 30 ngày tính đến ngày bắt đầu tập huấn; '
+            + 'đơn vị kinh doanh vận tải gửi danh sách học viên trong thời gian trước 20 ngày tính đến ngày bắt đầu; '
+            + 'Sở ban hành quyết định tổ chức tập huấn; tập huấn tối thiểu 04 bài, 24 giờ, trực tiếp hoặc trực tuyến; '
+            + 'kiểm tra tập trung 120 phút, đạt từ 5/10; chưa đạt được kiểm tra lại sau tối thiểu 05 ngày làm việc kể từ ngày kết thúc của mỗi đợt tập huấn; '
+            + 'Sở cấp Giấy chứng nhận tập huấn (mẫu Phụ lục VI, giá trị 05 năm); lưu biên bản tổng kết, danh sách, bài kiểm tra, '
+            + 'quyết định công nhận kết quả 05 năm.', trongTam: true },
         { loai: 'Thông tư', soHieu: '17/2026/TT-BXD', ten: 'Sửa đổi quy định đào tạo lái xe và cấp chứng chỉ',
           hieuLuc: 'Hiệu lực 01/7/2026',
-          ghiChu: 'Sửa đổi TT 14/2025/TT-BXD: chương trình đào tạo, hồ sơ, chứng chỉ đào tạo lái xe.' },
+          ghiChu: 'Sửa đổi TT 14/2025/TT-BXD: chương trình đào tạo, hồ sơ, chứng chỉ đào tạo lái xe. '
+            + '(Chưa đối chiếu bản gốc. TT 14/2025 căn cứ NĐ 160/2024 — nghị định này đã bị NĐ 94/2026 bãi bỏ từ 01/7/2026; cần kiểm tra hiệu lực của TT 14/2025.)' },
       ]},
       { key: 'quan-ly-van-tai', ten: 'Quản lý vận tải, bến xe, taxi', vanBan: [
         { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP (sửa đổi 218/2026)', ten: 'Kinh doanh VTĐB — vận tải, bến xe, taxi',
           hieuLuc: 'Hiệu lực 01/01/2025 · NĐ 218/2026 sửa đổi từ 10/8/2026',
-          ghiChu: 'Điều 3–5: vận tải HK tuyến cố định (điều kiện, tuyến, biểu đồ). '
-            + 'Điều 6–8: vận tải HK hợp đồng, du lịch (phù hiệu, lệnh). '
-            + 'Điều 9–11: taxi truyền thống + taxi công nghệ. '
-            + 'Điều 25–31: bến xe khách — phân loại, điều kiện hoạt động. '
-            + 'NĐ 218/2026: tăng cường xe dịp lễ Tết/kỳ thi, hỗ trợ xe buýt, niên hạn xe hợp đồng, '
-            + 'thu hồi giấy phép KD vận tải trực tuyến từ 15/9/2026.', trongTam: true },
+          ghiChu: 'Điều 4: tuyến cố định (tuyến xuất phát, kết thúc tại bến xe khách đã công bố). '
+            + 'Điều 6: taxi. Điều 7: hợp đồng (khoản 10: ngày 01–05 hằng tháng Sở thông báo bằng văn bản danh sách xe được cấp mới phù hiệu xe hợp đồng '
+            + 'của tháng liền trước đến UBND cấp xã nơi đơn vị kinh doanh vận tải đặt trụ sở chính hoặc trụ sở chi nhánh; đăng công khai trên trang thông tin điện tử của Sở). '
+            + 'Điều 8: hàng hóa. Điều 20–21: Giấy phép kinh doanh (cấp mới 04 ngày làm việc theo NĐ 218/2026). Điều 23: phù hiệu. '
+            + 'NĐ 218/2026: tăng cường xe dịp Lễ, Tết, kỳ thi (sửa Điều 4); niên hạn xe hợp đồng (sửa Điều 13); '
+            + 'từ 15/9/2026 tiếp nhận, trả kết quả cấp giấy phép theo hình thức trực tuyến trên Cổng Dịch vụ công quốc gia; gửi quyết định thu hồi giấy phép kinh doanh theo hình thức trực tuyến.', trongTam: true },
         { loai: 'Nghị định', soHieu: '168/2024/NĐ-CP (sửa đổi 238/2026)', ten: 'Xử phạt VPHC về TTATGT đường bộ',
           hieuLuc: 'Hiệu lực 01/01/2025 · NĐ 238/2026 sửa đổi từ 15/8/2026',
           ghiChu: 'Mức phạt vi phạm kinh doanh vận tải không phép, quá tải, vượt tuyến; '
             + 'phạt bến xe vi phạm điều kiện hoạt động. NĐ 238/2026: siết xe hợp đồng trá hình tuyến cố định.' },
       ]},
       { key: 'van-tai-cong-cong', ten: 'Vận tải hành khách công cộng', vanBan: [
-        { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP', ten: 'VTĐB — vận tải HK công cộng bằng xe buýt',
-          ghiChu: 'Điều 3 khoản 3: xe buýt hoạt động trên tuyến theo biểu đồ, lịch trình. '
-            + 'Bổ sung quy định xe buýt điện, phương tiện năng lượng xanh.' },
+        { loai: 'Nghị định', soHieu: '158/2024/NĐ-CP (sửa đổi 218/2026)', ten: 'VTĐB — vận tải HK công cộng bằng xe buýt',
+          ghiChu: 'Điều 5: kinh doanh vận tải hành khách công cộng bằng xe buýt; khoản 3: Sở quản lý tuyến xe buýt. '
+            + 'NĐ 218/2026 Điều 2: Sở đề xuất chính sách hỗ trợ phát triển xe buýt, xây dựng định mức kinh tế - kỹ thuật trình UBND tỉnh; '
+            + 'bổ sung khoản 6 Điều 5 về trách nhiệm UBND cấp tỉnh.' },
         { loai: 'Quyết định', soHieu: '876/QĐ-TTg', ten: 'Chiến lược phát triển GTVT đến 2030, tầm nhìn 2045',
           ghiChu: 'Ưu tiên phát triển vận tải HK công cộng tại đô thị, giảm phương tiện cá nhân.' },
       ]},
