@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logAction } from '@/lib/audit'
 import { MODULES } from '@/lib/permissions'
@@ -21,8 +21,9 @@ function tep(buf: Buffer, ten: string, mime: string) {
 const khongDau = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
 export async function GET(req: NextRequest) {
-  let user
-  try { user = await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('office/danh-gia-nam/xuat')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (!(await kiemTraBang())) return NextResponse.json({ error: 'Chưa áp migration 058' }, { status: 503 })
   const q = req.nextUrl.searchParams
   const mau = q.get('mau') ?? ''

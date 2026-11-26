@@ -34,8 +34,11 @@ export async function encrypt(payload: SessionPayload): Promise<string> {
 }
 
 export async function decrypt(token: string): Promise<SessionPayload | null> {
+  // Thiếu SESSION_SECRET là lỗi CẤU HÌNH máy chủ → ném ra (API trả 500 có log), không giả làm "chưa đăng nhập".
+  // Chỉ token sai/hết hạn mới trả null (Codex AI-10 vòng 2 #4, 26/11/2026).
+  const khoa = getSecret()
   try {
-    const { payload } = await jwtVerify(token, getSecret(), {
+    const { payload } = await jwtVerify(token, khoa, {
       algorithms: ['HS256'],
     })
     return payload as unknown as SessionPayload

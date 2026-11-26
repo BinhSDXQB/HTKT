@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { canImportSalary } from '@/lib/salary-perms'
 import { chuanHoaPhanTramVuotKhung } from '@/lib/luong'
 
@@ -39,12 +39,9 @@ function serialToDate(v: unknown): Date | null {
 }
 
 export async function POST(req: NextRequest) {
-  let user
-  try {
-    user = await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('import/luong')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (!canImportSalary(user)) {
     return NextResponse.json({ error: 'Bạn không có quyền import dữ liệu lương.' }, { status: 403 })
   }

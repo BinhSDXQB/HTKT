@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
 import { boDoiVn2000, GHI_CHU_VN2000, cotVn2000 } from '@/lib/gis/ranh-gioi-server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { DOMAIN_LABEL, CONDITION_LABEL, STATUS_LABEL } from '@/lib/constants/tai-san'
 import { INCIDENT_STATUS_LABEL, INCIDENT_PRIORITY_LABEL } from '@/lib/constants/su-co'
 import { WO_STATUS_LABEL, WO_TYPE_LABEL } from '@/lib/constants/phieu-cv'
@@ -25,12 +25,9 @@ function cur(n: number | null | undefined) {
 }
 
 export async function GET(req: NextRequest) {
-  let user
-  try {
-    user = await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('export/bao-cao')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   // CÔ LẬP DỮ LIỆU: tài khoản phường/xã chỉ xuất được dữ liệu phường mình.
   // Trước đây route xuất TOÀN BỘ tài sản/sự cố/dự án của cả tỉnh cho mọi tài khoản.

@@ -3,8 +3,9 @@ import { createReadStream } from 'fs'
 import { stat } from 'fs/promises'
 import path from 'path'
 import { Readable } from 'stream'
+import { dieuHuongNeuTrinhDuyet } from '@/lib/api-dieu-huong'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { bimStorageDir, canAccessModel } from '@/lib/bim-storage'
 
@@ -14,7 +15,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const user = await requireAuth()
+  const xt = await xacThucApi('bim/files/[id]/download') // 401 JSON thay vì chuyển hướng 307 (AI-10)
+  // Liên kết <a href> tải tệp: trình duyệt mở trực tiếp → về /login, /forbidden; fetch → JSON
+  if (xt.phanHoi) return dieuHuongNeuTrinhDuyet(req, xt.phanHoi)
+  const user = xt.user
 
   const file = await db.bimFile.findFirst({
     where: { id, deletedAt: null },

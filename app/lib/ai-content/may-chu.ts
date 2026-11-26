@@ -71,7 +71,11 @@ export function routeAi<P = Record<string, never>>(xuLy: XuLy<P>) {
       }
     }
     let user: CurrentUser | null
-    try { user = await getCurrentUser() } catch { user = null }
+    // Lỗi hạ tầng (CSDL…) khi xác thực → 500 có log, không gộp thành 401 (Codex AI-10 vòng 2 #4, 26/11/2026)
+    try { user = await getCurrentUser() } catch (e) {
+      console.error('[ai/v1] lỗi xác thực', e)
+      return NextResponse.json({ error: 'Lỗi máy chủ khi xác thực' }, { status: 500 })
+    }
     if (!user) return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 })
     const nd = vaiTroAi(user)
     if (!duocSoan(nd)) return NextResponse.json({ error: 'Không có quyền dùng AI Workspace' }, { status: 403 })

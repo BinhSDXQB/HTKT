@@ -39,6 +39,20 @@ export function deptCodeFromToChucMa(ma: string | null | undefined): string | nu
   return ma
 }
 
+/**
+ * Module phòng ban ghi vào phiên đăng nhập để middleware chặn nhanh ở edge. PHẢI cùng quy tắc với
+ * canAccessOffice / canAccessHtkt (lib/auth.ts): admin, LÃNH ĐẠO SỞ, đúng phòng, hoặc có quyền <module>:menu_access.
+ * Trước 26/11/2026 thiếu lãnh đạo Sở → middleware chặn lãnh đạo trước khi tới bước kiểm thật (Codex AI-10 vòng 2 #1).
+ */
+export function moduleDuocPhep(roleName: string, deptCode: string | null, permKeys: Set<string>): string[] {
+  const admin = roleName === 'admin'
+  const lanhDao = admin || deptCode === 'LANH_DAO_SO'
+  const out: string[] = []
+  if (lanhDao || deptCode === DEPARTMENT_CODES.VPS || permKeys.has('office:menu_access')) out.push('office')
+  if (lanhDao || deptCode === DEPARTMENT_CODES.HTKT || permKeys.has('htkt:menu_access')) out.push('htkt')
+  return out
+}
+
 // Action quyền của module Văn phòng Sở (lưu Permission.action; key = office:<action>)
 export const OFFICE_ACTIONS = [
   'menu_access',

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessHtkt } from '@/lib/auth'
 import { streamDocx } from '@/lib/office-doc-store'
 import { buildVanBanDocx, TEN_FILE_MAU, type VanBanInput } from '@/lib/htkt/van-ban-docx'
 import { getMauBieu } from '@/lib/htkt/mau-bieu'
@@ -7,11 +7,9 @@ import { getMauBieu } from '@/lib/htkt/mau-bieu'
 // Sinh văn bản .docx hoàn chỉnh từ dữ liệu form "Soạn nhanh".
 // Body JSON: { loai, soVanBan?, ngay?, trichYeu?, kinhGui?, canCu?: string|string[], noiDung?, ... }
 export async function POST(req: NextRequest) {
-  try {
-    await requireHtktAccess()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  // xacThucApiQuyen: 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (Codex AI-10 #6, 26/11/2026)
+  const xt = await xacThucApiQuyen('htkt/van-ban', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
+  if (xt.phanHoi) return xt.phanHoi
 
   let body: Record<string, unknown>
   try {

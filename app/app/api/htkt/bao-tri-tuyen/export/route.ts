@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { boDoiVn2000, GHI_CHU_VN2000, cotVn2000 } from '@/lib/gis/ranh-gioi-server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 
 const LINH_VUC = 'trung-tam-bao-tri/tuyen-duong-mat-cat-lon'
@@ -13,11 +13,8 @@ function safeNum(v: unknown): number | string {
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('htkt/bao-tri-tuyen/export')
+  if (xt.phanHoi) return xt.phanHoi
 
   const phuong = req.nextUrl.searchParams.get('phuong') || undefined
 

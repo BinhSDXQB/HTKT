@@ -1,10 +1,9 @@
 // Kiểm TĨNH mọi route API (app/api/**/route.ts) bằng CÂY CÚ PHÁP TypeScript (Codex AI-10 #1: bản regex sót/nhầm).
 // Hàm chặn quyền requireXxx() dùng redirect() của Next → gọi BÊN TRONG khối `try` có `catch` thì lệnh chuyển hướng bị
-// bắt và đổi thành 500 (AI-10, 26/11/2026: 7 route trả 500 cho khách). Chỉ chấp nhận:
-//   (a) guard NGOÀI mọi try (Next xử lý redirect), hoặc
-//   (b) try CHỈ chứa đúng một lệnh gọi guard (catch khi đó chủ đích xử lý xác thực, vd trả 401/403 hoặc null):
-//       try { u = await requireXxx() } catch { return …401… }
-// Route API mới nên dùng xacThucApi() (lib/auth.ts) — trả 401/500 JSON, không redirect.
+// bắt và đổi thành 500 (AI-10, 26/11/2026: 7 route trả 500 cho khách); gọi NGOÀI try thì khách nhận chuyển hướng
+// 307 tới /login (trang HTML) thay vì lỗi JSON (Codex AI-10 #2); bọc riêng `try { await requireXxx() } catch { 401 }`
+// thì gộp lỗi CSDL thành 401 và lẫn 401/403 (Codex AI-10 vòng 2 #3). Từ 26/11/2026 mọi route API đã chuyển sang
+// xacThucApi() / xacThucApiQuyen() (lib/auth.ts: 401/403/500 JSON) → CẤM MỌI lời gọi requireXxx() trong route API.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -51,13 +50,16 @@ export function viPham(src, tenTep = 'route.ts') {
     }
     // Hàm lồng (arrow/function) có phạm vi riêng: try bên ngoài không bắt được lỗi ném khi hàm lồng chạy sau
     if (ts.isFunctionLike(node) && tryBaoQuanh) { ts.forEachChild(node, (c) => di(c, null)); return }
-    if (ts.isCallExpression(node) && tryBaoQuanh?.catchClause) {
+    if (ts.isCallExpression(node)) {
       const ten = tenGoi(node, alias)
       if (ten && LA_GUARD.test(ten)) {
-        const khoi = tryBaoQuanh.tryBlock.statements
-        const motLenh = khoi.length === 1 && khoi[0].getStart(sf) <= node.getStart(sf) && node.getEnd() <= khoi[0].getEnd()
-        if (!motLenh) {
-          out.push({ dong: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, guard: ten })
+        const dong = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+        if (!tryBaoQuanh?.catchClause) {
+          out.push({ dong, guard: ten, loai: 'chuyển hướng 307 (guard ngoài try)' })
+        } else {
+          const khoi = tryBaoQuanh.tryBlock.statements
+          const motLenh = khoi.length === 1 && khoi[0].getStart(sf) <= node.getStart(sf) && node.getEnd() <= khoi[0].getEnd()
+          out.push({ dong, guard: ten, loai: motLenh ? 'gộp lỗi (try bọc riêng guard — dùng xacThucApi)' : '500 (guard trong try dùng chung)' })
         }
       }
     }
@@ -77,21 +79,31 @@ test('viPham (AST): bắt guard trong try dùng chung, kể cả không await / 
     `export async function GET() { try { try { const u = await requireAuth(); doX() } catch { return Response.json({}, { status: 401 }) } } catch { return 500 } }`,
   ]
   for (const s of sai) assert.equal(viPham(s).length, 1, s)
-  const dung = [
-    `export async function GET() {\n  let u\n  try {\n    u = await requireOfficeAccess()\n  } catch {\n    return NextResponse.json({ error: 'x' }, { status: 401 })\n  }\n}`,
+  // Guard ngoài try (kể cả sau try đã đóng, try chỉ có finally, trong hàm lồng) → khách nhận chuyển hướng 307
+  const chuyenHuong = [
     `export async function GET() {\n  const u = await requireAuth()\n  try {\n    return 1\n  } catch { return 2 }\n}`,
-    `export async function GET() { try { x() } catch { return 1 } ; const u = await requireAuth() }`, // try đã kết thúc
-    `export async function GET() { try { await requireAuth() } finally { done() } }`, // không có catch → redirect vẫn thoát ra
-    `async function nguoiDung() { try { return await requireHtktAccess() } catch { return null } }`, // helper chỉ bọc guard
-    `export async function GET() { try { const f = async () => { await requireAuth() }; return f } catch { return 2 } }`, // hàm lồng
+    `export async function GET() { try { x() } catch { return 1 } ; const u = await requireAuth() }`,
+    `export async function GET() { try { await requireAuth() } finally { done() } }`,
+    `export async function GET() { try { const f = async () => { await requireAuth() }; return f } catch { return 2 } }`,
+  ]
+  for (const s of chuyenHuong) assert.deepEqual(viPham(s).map((v) => v.loai), ['chuyển hướng 307 (guard ngoài try)'], s)
+  // Try bọc riêng guard: không 500 nhưng gộp lỗi CSDL thành 401, lẫn 401/403 → cũng cấm trong route API
+  const bocRieng = [
+    `export async function GET() {\n  let u\n  try {\n    u = await requireOfficeAccess()\n  } catch {\n    return NextResponse.json({ error: 'x' }, { status: 401 })\n  }\n}`,
+    `async function nguoiDung() { try { return await requireHtktAccess() } catch { return null } }`,
+  ]
+  for (const s of bocRieng) assert.deepEqual(viPham(s).map((v) => v.loai), ['gộp lỗi (try bọc riêng guard — dùng xacThucApi)'], s)
+  const dung = [
+    `export async function GET() { const xt = await xacThucApi('x'); if (xt.phanHoi) return xt.phanHoi; return 1 }`,
+    `export async function GET() { const xt = await xacThucApiQuyen('x', canAccessOffice); if (xt.phanHoi) return xt.phanHoi; return 1 }`,
   ]
   for (const s of dung) assert.equal(viPham(s).length, 0, s)
 })
 
-test('mọi route API: không gọi requireXxx() trong try dùng chung (khách chưa đăng nhập phải nhận 401, không phải 500)', () => {
+test('mọi route API: không gọi requireXxx() (redirect) — khách nhận 401 JSON, thiếu quyền 403, lỗi hạ tầng 500', () => {
   const loi = []
   for (const f of cacTep(join(APP, 'app', 'api'))) {
-    for (const v of viPham(readFileSync(f, 'utf8'), f)) loi.push(`${relative(APP, f)}:${v.dong} ${v.guard}()`)
+    for (const v of viPham(readFileSync(f, 'utf8'), f)) loi.push(`${relative(APP, f)}:${v.dong} ${v.guard}() → ${v.loai}`)
   }
   assert.deepEqual(loi, [], `Route gọi guard trong try dùng chung:\n${loi.join('\n')}`)
 })

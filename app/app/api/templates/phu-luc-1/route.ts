@@ -2,16 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 
 const TEMPLATE_PATH = path.join(process.cwd(), 'public', 'templates', 'phu-luc-1-mau-bao-cao-htkt.xlsx')
 
 export async function GET(req: NextRequest) {
-  try {
-    await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('templates/phu-luc-1')
+  if (xt.phanHoi) return xt.phanHoi
 
   const code = (req.nextUrl.searchParams.get('code') || '').trim()
 

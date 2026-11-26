@@ -91,6 +91,37 @@ export async function xacThucApi(nhan = 'api'): Promise<{ user: CurrentUser; pha
   return { user }
 }
 
+/**
+ * Như xacThucApi() và kiểm thêm quyền: 401 chưa đăng nhập · 403 thiếu quyền · 500 (có log) lỗi hạ tầng.
+ * Thay mẫu `try { await requireOfficeAccess() } catch { return 401 }` — mẫu cũ trả 401 cả khi ĐÃ đăng nhập nhưng
+ * thiếu quyền và che lỗi CSDL (Codex AI-10 #6, 26/11/2026).
+ */
+export async function xacThucApiQuyen(
+  nhan: string,
+  duocPhep: (u: CurrentUser) => boolean | Promise<boolean>,
+  thongBao403 = 'Không có quyền',
+): Promise<{ user: CurrentUser; phanHoi?: undefined } | { user?: undefined; phanHoi: Response }> {
+  const xt = await xacThucApi(nhan)
+  if (xt.phanHoi) return xt
+  let ok: boolean
+  try {
+    ok = await duocPhep(xt.user)
+  } catch (e) {
+    console.error(`[${nhan}] lỗi kiểm quyền`, e)
+    return { phanHoi: Response.json({ error: 'Lỗi máy chủ khi kiểm quyền' }, { status: 500 }) }
+  }
+  if (!ok) return { phanHoi: Response.json({ error: thongBao403 }, { status: 403 }) }
+  return xt
+}
+
+/** Lãnh đạo Sở, hoặc cán bộ thuộc một trong các phòng `deptMas` (theo to_chuc.ma) — lõi của requireDeptAccess(Any). */
+export async function laThanhVienPhong(user: CurrentUser, ...deptMas: string[]): Promise<boolean> {
+  if (isLeadership(user)) return true
+  if (!user.toChucId) return false
+  const tc = await db.toChuc.findUnique({ where: { id: user.toChucId }, select: { ma: true } })
+  return !!tc?.ma && deptMas.includes(tc.ma)
+}
+
 export async function requireAuth(): Promise<CurrentUser> {
   const user = await getCurrentUser()
   if (!user) redirect('/login')
@@ -248,20 +279,12 @@ export async function requireHtktAccess(): Promise<CurrentUser> {
  */
 export async function requireDeptAccess(deptMa: string): Promise<CurrentUser> {
   const user = await requireAuth()
-  if (isLeadership(user)) return user
-  if (user.toChucId) {
-    const tc = await db.toChuc.findUnique({ where: { id: user.toChucId }, select: { ma: true } })
-    if (tc?.ma === deptMa) return user
-  }
+  if (await laThanhVienPhong(user, deptMa)) return user
   redirect('/forbidden')
 }
 
 export async function requireDeptAccessAny(...deptMas: string[]): Promise<CurrentUser> {
   const user = await requireAuth()
-  if (isLeadership(user)) return user
-  if (user.toChucId) {
-    const tc = await db.toChuc.findUnique({ where: { id: user.toChucId }, select: { ma: true } })
-    if (tc?.ma && deptMas.includes(tc.ma)) return user
-  }
+  if (await laThanhVienPhong(user, ...deptMas)) return user
   redirect('/forbidden')
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 
 // GeoJSON FeatureCollection cho bản đồ MapLibre — phân hệ QĐ72.
 // Geometry lưu GeoJSON (EPSG:4326) trong cột jsonb `geometry` của bảng nguồn (mig 038).
@@ -34,11 +34,8 @@ function num(v: unknown): number | null {
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('qd72/gis')
+  if (xt.phanHoi) return xt.phanHoi
 
   const layer = req.nextUrl.searchParams.get('layer') || ''
   const ward = req.nextUrl.searchParams.get('ward')

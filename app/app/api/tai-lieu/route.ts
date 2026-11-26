@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth, canAccessOffice } from '@/lib/auth'
+import { xacThucApi, canAccessOffice } from '@/lib/auth'
 import { extractText } from '@/lib/rag/extract'
 import { ingestDocument } from '@/lib/rag/ingest'
 
@@ -14,12 +14,9 @@ const GIOI_HAN_DS = 500            // trần số tài liệu trả về mỗi l
 
 /** GET: danh sách tài liệu trong kho (chỉ người quản lý kho — VP Sở/admin). */
 export async function GET() {
-  let user
-  try {
-    user = await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('tai-lieu')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (!canAccessOffice(user)) {
     return NextResponse.json({ error: 'Không có quyền quản lý kho tài liệu.' }, { status: 403 })
   }
@@ -40,12 +37,9 @@ export async function GET() {
 
 /** POST: nạp tài liệu mới (file PDF/DOCX hoặc dán text). */
 export async function POST(req: NextRequest) {
-  let user
-  try {
-    user = await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('tai-lieu')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (!canAccessOffice(user)) {
     return NextResponse.json({ error: 'Không có quyền nạp tài liệu.' }, { status: 403 })
   }

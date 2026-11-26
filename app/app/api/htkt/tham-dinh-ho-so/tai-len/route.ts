@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessHtkt } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { taoPhien, ghiManh, xoaPhien, GIOI_HAN_PHIEN } from '@/lib/tham-dinh/phien-tai-len'
 
@@ -14,13 +14,13 @@ export const dynamic = 'force-dynamic'
  * DELETE ?phienId                                        → xoá phiên
  */
 
-async function nguoiDung() {
-  try { return await requireHtktAccess() } catch { return null }
-}
+// 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (AI-10, 26/11/2026; trước đây khách cũng nhận 403)
+const nguoiDung = () => xacThucApiQuyen('htkt/tham-dinh-ho-so/tai-len', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
 
 export async function POST(req: NextRequest) {
-  const user = await nguoiDung()
-  if (!user) return NextResponse.json({ error: 'Không có quyền' }, { status: 403 })
+  const xt = await nguoiDung()
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const body = await req.json().catch(() => null)
   const tenThuMuc = String(body?.tenThuMuc ?? '')
   const tao = await taoPhien(user.id, tenThuMuc)
@@ -34,8 +34,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await nguoiDung()
-  if (!user) return NextResponse.json({ error: 'Không có quyền' }, { status: 403 })
+  const xt = await nguoiDung()
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const sp = req.nextUrl.searchParams
   const phienId = sp.get('phienId') ?? ''
   const duongDan = sp.get('duongDan') ?? ''
@@ -53,8 +54,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await nguoiDung()
-  if (!user) return NextResponse.json({ error: 'Không có quyền' }, { status: 403 })
+  const xt = await nguoiDung()
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   await xoaPhien(req.nextUrl.searchParams.get('phienId') ?? '', user.id)
   return NextResponse.json({ ok: true })
 }

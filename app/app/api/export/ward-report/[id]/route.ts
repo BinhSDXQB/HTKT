@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { getWardReportPerms } from '@/lib/ward-report-perms'
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -24,12 +24,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  let user
-  try {
-    user = await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('export/ward-report/[id]')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   const { id } = await params
 

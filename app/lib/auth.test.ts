@@ -114,3 +114,22 @@ test('email giống CCCD được cấp quyền nhưng sai khác chữ số/kho�
   assert.equal(canManageCanBo(user({ email: quanLy.slice(1) })), false)
   assert.equal(canManageCanBo(user({ email: '' })), false)
 })
+
+// Codex AI-10 vòng 2 #1 (26/11/2026): module ghi vào phiên (middleware chặn ở edge) PHẢI trùng quy tắc máy chủ,
+// nếu không lãnh đạo Sở bị middleware chặn dù canAccessOffice/canAccessHtkt cho phép.
+test('moduleDuocPhep (phiên/middleware) trùng canAccessOffice/canAccessHtkt trên mọi tổ hợp vai trò × phòng × quyền', async () => {
+  const { moduleDuocPhep } = await import('./permissions')
+  for (const role of ['admin', 'user', 'manager']) {
+    for (const dept of [null, 'VPS', 'HTKT', 'LANH_DAO_SO', 'PHONG_KH_TC']) {
+      for (const perms of [[], ['office:menu_access'], ['htkt:menu_access'], ['office:menu_access', 'htkt:menu_access']]) {
+        const u = user({ role, departmentCode: dept, perms })
+        const m = moduleDuocPhep(role, dept, new Set(perms))
+        const ten = `${role}/${dept}/${perms.join('+')}`
+        assert.equal(m.includes('office'), canAccessOffice(u), `office ${ten}`)
+        assert.equal(m.includes('htkt'), canAccessHtkt(u), `htkt ${ten}`)
+      }
+    }
+  }
+  assert.deepEqual(moduleDuocPhep('user', 'LANH_DAO_SO', new Set()), ['office', 'htkt'])
+  assert.deepEqual(moduleDuocPhep('user', 'PHONG_KH_TC', new Set()), [])
+})

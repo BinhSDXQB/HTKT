@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { streamDocx } from '@/lib/office-doc-store'
 import { buildVanBanDocx, TEN_FILE_MAU } from '@/lib/htkt/van-ban-docx'
 import { isMauBieuPhongKey } from '@/lib/phong/mau-bieu'
@@ -11,11 +11,8 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ key: string }> },
 ) {
-  try {
-    await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('phong/mau-bieu/[key]')
+  if (xt.phanHoi) return xt.phanHoi
 
   const { key } = await params
   if (!isMauBieuPhongKey(key)) {
