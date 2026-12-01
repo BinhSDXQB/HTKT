@@ -179,3 +179,48 @@ Vòng xác nhận (bản v5), 4 phát hiện, cả 4 đúng và đã sửa (v6):
 | 4 | `btrim` chỉ bỏ dấu cách: họ tên chỉ có tab lọt | MEDIUM | "Không trống" = `~ '\S'` ở mọi chỗ |
 
 Bằng chứng sau sửa: bản sao 145/145 PASS, gồm từng kịch bản tấn công trên, đường trực tiếp vẫn để vết và tự thu hồi GCN, mốc giờ bên gọi bị bỏ, 3 cuộc đua ghi đồng thời. Test TS 14/14; `npm test` 373/373; ESLint 0 lỗi.
+
+## 14. Đối chiếu với Khoá 01-2026 đã tổ chức thực tế (01/12/2026, chỉ đọc)
+
+Nguồn đã đọc (thư mục `G:\My Drive\Tailieu_VBPL\QLVT\Tập huấn nghiệp vị lái xe\` và `Chuong trinh khung\`): dự thảo QĐ tổ chức Khoá 01-2026 (.doc, chưa ghi số, ngày), Kế hoạch tập huấn 2026 (.pdf, cùng nội dung QĐ Khoá 01), QĐ ban hành Nội quy, quy chế lớp (.pdf, chưa ghi số), QĐ công bố chương trình khung của Cục ĐBVN và chương trình khung (.pdf, chưa ghi số). **Không mở** `Danh sách học viên khóa 01.xlsx` (dữ liệu cá nhân 39 lái xe).
+
+Thực tế Khoá 01-2026 (VERIFIED trên bản dự thảo): học 18–20/11/2026, 39 học viên, tại Cơ sở 1 Trường Trung cấp nghề Bình Minh Quảng Bình. QĐ **giao Trường tổ chức lớp**; Phòng QLVT chủ trì, tham mưu thành lập Tổ ra đề, Ban giám khảo, trình cấp GCN. Kết thúc lớp, Trường báo cáo danh sách học viên đủ điều kiện kiểm tra. Người ký QĐ tổ chức: KT. Giám đốc, Phó Giám đốc. Căn cứ trích trong QĐ: NĐ 158 (sửa bởi NĐ 218), QĐ 944/QĐ-CĐBVN ngày 10/8/2026 (chương trình khung), QĐ 07/2025/QĐ-UBND, Kế hoạch 8131-KH/SXD-CĐN-TCNGTVT-TCNBMQB ngày 21/8/2026, QĐ 1285/QĐ-SXD ngày 28/10/2026 (Nội quy, quy chế).
+
+Khớp với thiết kế: chương trình khung 04 bài, tối thiểu 24 giờ (TH-01); điều kiện dự kiểm tra là học đủ thời lượng (TH-04); học viên có thể không qua đơn vị KDVT ("tự đăng ký", Quy chế Đ3 k2) và `dangKyId` cho phép trống; 3 ngày cho 24 giờ. Khoá 01 kết thúc thứ Sáu 20/11/2026 → kiểm tra lại sớm nhất 28/11/2026 (đã chạy `ngaySomNhatKiemTraLai`).
+
+Khoảng trống so với thực tế (PROPOSED, cần người dùng quyết định trước khi sửa nháp 060):
+
+| Mã | Thực tế | Thiết kế hiện tại | Đề xuất |
+|---|---|---|---|
+| Q-14.1 | Lớp do một **trường phối hợp** tổ chức (Trường TCN Bình Minh); Kế hoạch 8131 có nhiều trường | `tap_huan_dot.toChucId` là đơn vị nội bộ trong `to_chuc`, không có chỗ ghi trường phối hợp | Thêm cột chữ `donViPhoiHop` (tên trường, hiệp hội, cơ sở đào tạo) và `soVbDeNghi` (công văn kế hoạch của trường, ví dụ 625/TCNBM) |
+| Q-14.2 | Quy chế Đ10 k3: gian lận khi kiểm tra thì **huỷ kết quả kiểm tra**, phải tập huấn, kiểm tra lại từ đầu; Đ10 k2: **đình chỉ** học viên | Không có trạng thái huỷ kết quả hay đình chỉ; kết quả chỉ xoá được khi đợt chưa chốt | Cột `huyLyDo`, `huySoBienBan`, `huyLuc` trên kết quả (kết quả bị huỷ không gắn QĐ, không tính là lần kiểm tra lại); cột `dinhChiLyDo`, `dinhChiSoBienBan` trên học viên (không được dự kiểm tra) |
+| Q-14.3 | Quy chế Đ8 k2: học chưa đủ thời lượng thì **học bổ sung tại lớp gần nhất** rồi mới được kiểm tra | Học viên thuộc một đợt; số giờ dự không cộng giữa các đợt | Chọn: (a) học viên đăng ký lại đợt sau, phải học đủ giờ của đợt đó; (b) cho cộng giờ đã học ở đợt trước, ghi đợt và số giờ bổ sung |
+| Q-14.4 | QĐ Khoá 01 trích "QĐ **944**/QĐ-CĐBVN ngày 10/8/2026"; tệp trong kho tên "Quyet dinh **994**.pdf", bản trong kho để trống số; ngày 10/8/2026 là ngày hiệu lực ghi tại Điều 2 | Mã chưa dẫn số QĐ này | Cần bản QĐ có số để chốt 944 hay 994 trước khi đưa vào mẫu QĐ (NEED_VERIFICATION) |
+| Q-14.5 | Khoá 01 được tổ chức ngoài hệ thống (người dùng chốt không nhập) nhưng GCN của Khoá 01 sẽ được cấp | Số GCN đề xuất `NNNN/YYYY/GCNTH-SXD` (TH-11, chờ duyệt) bắt đầu từ 0001 | Nếu GCN Khoá 01 cấp tay, hệ thống phải bắt đầu từ số tiếp theo của sổ cấp tay và dùng cùng định dạng; cần biết định dạng số đang dùng |
+| Q-14.6 | Có dự thảo thật QĐ tổ chức lớp (cấu trúc 5 điều, căn cứ, nơi nhận) | Mẫu QĐ tổ chức, QĐ công nhận kết quả chưa làm | Dùng dự thảo Khoá 01 làm mẫu QĐ tổ chức; mẫu QĐ công nhận kết quả chưa có trong kho |
+
+Danh mục quy tắc VT-02 (TH-01…TH-13) ở `docs/qlvt/DANH_MUC_THUAT_TOAN.md`.
+
+**Người dùng duyệt (01/12/2026): làm Q-14.1, Q-14.2; Q-14.3 chọn (a).** Đã làm ở migration nháp 060 v7:
+- Q-14.1: `tap_huan_dot` thêm `donViPhoiHop`, `soVbDeNghi`, `ngayVbDeNghi` (số và ngày đi cặp, không trống).
+- Q-14.2 huỷ kết quả: `tap_huan_ket_qua` thêm `huyLyDo`, `huySoBienBan`, `huyLuc`. Chỉ huỷ lần kiểm tra cuối, chưa công nhận, không kèm sửa nội dung; mốc huỷ do trigger đặt; đã huỷ thì không sửa, không xoá, không gắn QĐ, không kiểm tra lại trong đợt. Huỷ được cả khi đợt đã chốt.
+- Q-14.2 đình chỉ: `tap_huan_hoc_vien` thêm `dinhChiLyDo`, `dinhChiSoBienBan`, `dinhChiLuc`. Chỉ ghi bằng cập nhật, mốc do trigger đặt; không đình chỉ học viên đã có kết quả công nhận; đã đình chỉ thì không bỏ, không xoá học viên, không nhập, sửa hay công nhận kết quả (vẫn huỷ được kết quả).
+- Q-14.3 (a): không đổi CSDL. Học viên học chưa đủ giờ đăng ký lại ở đợt sau và phải học đủ giờ của đợt đó (chỉ mục duy nhất theo đợt cho phép cùng một người ở đợt khác).
+- Bằng chứng (sau khi sửa theo Codex bên dưới): bản sao CSDL **187/187 PASS** (thêm 42 ca so với v6, gồm 3 tình huống ghi đồng thời, một tình huống 3 kết nối); kiểm đột biến 10 chỗ của v7, test đều đỏ.
+
+Phản biện Codex cho v7 (01/12/2026), tôi kiểm chứng từng điểm:
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Xoá số định danh của học viên đã đình chỉ (hoặc có kết quả đã huỷ) rồi tạo hồ sơ mới cùng đợt để kiểm tra tiếp | HIGH | Đúng (đọc mã) | Học viên đã đình chỉ hoặc có kết quả đã huỷ: không sửa trực tiếp nhân thân, lớp, đơn vị, số giờ; chỉ sửa ghi chú; sửa nhầm qua đính chính có vết. Test |
+| 2 | Deadlock: gắn QĐ (khoá đợt rồi QĐ, lớp) với sửa QĐ, sửa lớp (khoá QĐ, lớp rồi đợt) | HIGH | **Đúng, tái hiện được**: đặt lại thứ tự cũ, bộ thử 3 kết nối báo `deadlock detected` | Trigger kết quả khoá QĐ, lớp TRƯỚC đợt. Test 3 kết nối: không deadlock |
+| 3 | Hoàn tác xoá mất hồ sơ đình chỉ khi chưa có kết quả | HIGH | Đúng | Hoàn tác khoá bảng học viên, từ chối khi còn học viên bị đình chỉ. Test |
+| 4 | Huỷ kèm đổi `id` kết quả | MEDIUM | Đúng | `id` kết quả bất biến. Test |
+| 5 | `now()` là giờ bắt đầu giao dịch | MEDIUM | Đúng | Mốc huỷ, đình chỉ = `clock_timestamp()` sau khi có khoá (thời điểm trigger chạy, không phải lúc commit) |
+| 6 | Chạy lại v7 trên CSDL đã có v6 không thêm cột | MEDIUM | Đúng (v6 chưa áp ở đâu ngoài bản sao, đã dọn) | Ghi tiền điều kiện "chỉ cài mới" ở đầu migration |
+| N1 | Gian lận phát hiện sau khi đã công nhận chưa có đường xử lý | HIGH (nghiệp vụ) | Đúng, có chủ ý | Không tự nới trigger; cần người có thẩm quyền quyết định chuỗi xử lý QĐ, kết quả, GCN |
+| N2 | Đình chỉ bất biến, áp cho cả khoá | MEDIUM | Đã đối chiếu Quy chế Đ10 k2: "đình chỉ tham gia buổi học hoặc khóa tập huấn"; không có điều khoản khôi phục | Cột đình chỉ chỉ dùng cho đình chỉ cả khoá; đình chỉ một buổi ghi biên bản, không đổi trạng thái |
+| N3 | Phương án (a) "học lại đủ giờ" chặt hơn Quy chế Đ8 k2 "học bổ sung tại lớp gần nhất" | MEDIUM | Đúng | Người dùng đã chọn (a); nếu sau cần cộng giờ thì phải thêm bảng giờ bảo lưu |
+
+Còn lại: deadlock vẫn có thể xảy ra với giao dịch nhiều câu lệnh lấy khoá theo thứ tự khác; tầng API phải bắt mã lỗi `40P01` và thử lại có giới hạn.
+- Chưa làm: gian lận phát hiện **sau** khi đã công nhận (phải thu hồi QĐ, GCN: chưa có căn cứ quy trình); đình chỉ một buổi (chỉ ghi biên bản, không cần trạng thái).

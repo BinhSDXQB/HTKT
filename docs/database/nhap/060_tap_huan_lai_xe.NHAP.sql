@@ -1,9 +1,11 @@
 -- ============================================================================
--- Migration 060 (NHÁP v6) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
--- Trạng thái: NHÁP 01/12/2026, v5: đính chính thông tin học viên + cấp lại GCN (người dùng duyệt 01/12/2026), đã sửa theo Codex vòng 3 và vòng xác nhận (v6). Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
+-- Migration 060 (NHÁP v7) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
+-- Trạng thái: NHÁP 01/12/2026, v5: đính chính thông tin học viên + cấp lại GCN (người dùng duyệt 01/12/2026), đã sửa theo Codex vòng 3 và vòng xác nhận (v6). v7: đối chiếu Khoá 01-2026 thực tế (người dùng duyệt 01/12/2026, thiết kế §14). Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
 -- Thiết kế: docs/qlvt/QLVT_BUOC1_TAP_HUAN_THIET_KE.md. Hàm tính: app/lib/qlvt/tap-huan.ts.
 -- Căn cứ: NĐ 158/2024 Đ12 k1–k4; NĐ 218/2026 Đ4 (thay Đ12 k5–k7), hiệu lực 10/8/2026; mẫu GCN Phụ lục VI NĐ 158.
 -- Hoàn tác: 060_tap_huan_lai_xe_rollback.NHAP.sql.
+-- TIỀN ĐIỀU KIỆN: chỉ cài MỚI (chưa có bảng tap_huan_*). Chạy lại tệp này trên CSDL đã có bản nháp cũ KHÔNG nâng cấp
+-- bảng (CREATE TABLE IF NOT EXISTS bỏ qua bảng đã có, không thêm cột v7): phải hoàn tác bản cũ rồi cài lại (Codex v7 #6).
 --
 -- Chỉ THÊM 9 bảng + 9 hàm (7 hàm trigger, hàm phụ tap_huan_dot_da_chot, hàm tap_huan_dinh_chinh_hoc_vien); không sửa bảng cũ, không đổi dữ liệu hiện có → tương thích ngược.
 --
@@ -48,6 +50,18 @@
 --     GCN lưu ẢNH CHỤP nhân thân lúc cấp (trigger điền từ học viên), dùng để in; đính chính sau đó không làm đổi GCN đã cấp.
 --     Giới hạn còn lại: ứng dụng dùng chung một tài khoản CSDL nên "người thực hiện", "lý do" do ứng dụng khai; CSDL bảo đảm có
 --     vết và khớp dữ liệu, không xác thực được con người.
+--   - v7 (thiết kế §14, người dùng duyệt 01/12/2026):
+--     Q-14.1 Đợt ghi đơn vị phối hợp tổ chức (trường, hiệp hội, cơ sở đào tạo) và văn bản đề nghị của đơn vị đó.
+--     Q-14.2 Huỷ kết quả kiểm tra (Quy chế lớp Đ10 k3, gian lận): chỉ huỷ lần kiểm tra CUỐI, chưa công nhận, kèm lý do và
+--       số biên bản; mốc huỷ do trigger đặt; đã huỷ thì không sửa, không xoá, không gắn QĐ và không kiểm tra lại trong đợt
+--       (phải tập huấn, kiểm tra lại từ đầu ở đợt sau). Đình chỉ học viên (Đ10 k2, k3): lý do, số biên bản, mốc do trigger
+--       đặt; không đình chỉ học viên đã có kết quả công nhận; đã đình chỉ thì không bỏ, không xoá học viên, không nhập, sửa
+--       hay công nhận kết quả (vẫn huỷ được kết quả). Chỉ ghi qua UPDATE, không ghi ngay khi thêm.
+--     Q-14.3 Học chưa đủ giờ: học viên đăng ký lại ở đợt sau và phải học đủ giờ của đợt đó; không cộng giờ giữa các đợt.
+--     Sửa theo Codex v7: học viên đã đình chỉ hoặc có kết quả đã huỷ thì không sửa trực tiếp nhân thân, lớp, đơn vị, số
+--     giờ (chặn đường xoá số định danh rồi tạo hồ sơ mới cùng đợt; sửa nhầm phải qua đính chính có vết); id kết quả bất
+--     biến; mốc huỷ, đình chỉ = clock_timestamp() sau khi đã lấy khoá (thời điểm trigger chạy, không phải lúc commit);
+--     trigger kết quả khoá QĐ và lớp TRƯỚC khoá đợt (cùng thứ tự với sửa QĐ, sửa lớp: dòng con → đợt) để không deadlock.
 --   - Bảng truy cập bằng SQL thô (không thêm model Prisma), như 058.
 -- ============================================================================
 
@@ -69,6 +83,10 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_dot (
   "ngayQdToChuc"       date,
   "ngayBienBanTongKet" date,
   "noiLuuHoSo"         text,
+  -- Đơn vị phối hợp tổ chức lớp (v7, Q-14.1) và văn bản đề nghị/kế hoạch của đơn vị đó (ví dụ công văn của trường).
+  "donViPhoiHop"       text,
+  "soVbDeNghi"         text,
+  "ngayVbDeNghi"       date,
   "ghiChu"             text,
   "daKhoaMem"          boolean     NOT NULL DEFAULT false,
   "createdById"        text        REFERENCES public.users("id") ON DELETE SET NULL,
@@ -79,7 +97,10 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_dot (
   CONSTRAINT tap_huan_dot_kinhphi_chk CHECK ("kinhPhiHocVien" IS NULL OR ("kinhPhiHocVien" >= 0 AND "kinhPhiHocVien" <> 'NaN')),
   CONSTRAINT tap_huan_dot_thongbao_chk CHECK (("soVbThongBao" IS NULL) = ("ngayThongBao" IS NULL)),
   CONSTRAINT tap_huan_dot_qdtochuc_chk CHECK (("soQdToChuc" IS NULL) = ("ngayQdToChuc" IS NULL)),
-  CONSTRAINT tap_huan_dot_bienban_chk CHECK ("ngayBienBanTongKet" IS NULL OR "ngayBienBanTongKet" >= "ngayKetThuc")
+  CONSTRAINT tap_huan_dot_bienban_chk CHECK ("ngayBienBanTongKet" IS NULL OR "ngayBienBanTongKet" >= "ngayKetThuc"),
+  CONSTRAINT tap_huan_dot_phoihop_chk CHECK ("donViPhoiHop" IS NULL OR "donViPhoiHop" ~ '\S'),
+  CONSTRAINT tap_huan_dot_denghi_chk CHECK (("soVbDeNghi" IS NULL) = ("ngayVbDeNghi" IS NULL)
+                                            AND ("soVbDeNghi" IS NULL OR "soVbDeNghi" ~ '\S'))
 );
 CREATE INDEX IF NOT EXISTS tap_huan_dot_tochuc_idx ON public.tap_huan_dot ("toChucId");
 CREATE INDEX IF NOT EXISTS tap_huan_dot_batdau_idx ON public.tap_huan_dot ("ngayBatDau");
@@ -131,6 +152,10 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_hoc_vien (
   "soDinhDanh"       text,
   "soGioDu"          numeric(5,2),
   "ghiChu"           text,
+  -- Đình chỉ (v7, Quy chế lớp Đ10 k2, k3): lý do, số biên bản; dinhChiLuc do trigger đặt.
+  "dinhChiLyDo"      text,
+  "dinhChiSoBienBan" text,
+  "dinhChiLuc"       timestamptz,
   "createdAt"        timestamptz NOT NULL DEFAULT now(),
   "updatedAt"        timestamptz NOT NULL DEFAULT now(),
   -- Lớp phải cùng đợt: khoá ngoại ghép (dotId, lopId) → tap_huan_lop(dotId, id). lopId trống thì không kiểm (MATCH SIMPLE).
@@ -139,7 +164,10 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_hoc_vien (
   CONSTRAINT tap_huan_hoc_vien_dangky_fk FOREIGN KEY ("dotId", "dangKyId") REFERENCES public.tap_huan_don_vi_dang_ky ("dotId", "id"),
   CONSTRAINT tap_huan_hoc_vien_dinhdanh_chk CHECK ("soDinhDanh" IS NULL OR "soDinhDanh" ~ '^([0-9]{9}|[0-9]{12})$'),
   CONSTRAINT tap_huan_hoc_vien_gio_chk CHECK ("soGioDu" IS NULL OR ("soGioDu" >= 0 AND "soGioDu" <> 'NaN')),
-  CONSTRAINT tap_huan_hoc_vien_hoten_chk CHECK ("hoTen" ~ '\S')
+  CONSTRAINT tap_huan_hoc_vien_hoten_chk CHECK ("hoTen" ~ '\S'),
+  CONSTRAINT tap_huan_hoc_vien_dinhchi_chk CHECK (
+    ("dinhChiLyDo" IS NULL) = ("dinhChiSoBienBan" IS NULL) AND ("dinhChiLyDo" IS NULL) = ("dinhChiLuc" IS NULL)
+    AND ("dinhChiLyDo" IS NULL OR ("dinhChiLyDo" ~ '\S' AND "dinhChiSoBienBan" ~ '\S')))
 );
 CREATE INDEX IF NOT EXISTS tap_huan_hoc_vien_dot_idx ON public.tap_huan_hoc_vien ("dotId");
 CREATE INDEX IF NOT EXISTS tap_huan_hoc_vien_lop_idx ON public.tap_huan_hoc_vien ("dotId", "lopId");
@@ -175,9 +203,17 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_ket_qua (
   "hinhThuc"      text        NOT NULL DEFAULT 'GIAY_TU_LUAN',
   "qdCongNhanId"  text        REFERENCES public.tap_huan_qd_cong_nhan("id"),
   "nhapBoiId"     text        REFERENCES public.users("id") ON DELETE SET NULL,
+  -- Huỷ kết quả (v7, Quy chế lớp Đ10 k3): lý do, số biên bản; huyLuc do trigger đặt.
+  "huyLyDo"       text,
+  "huySoBienBan"  text,
+  "huyLuc"        timestamptz,
   "createdAt"     timestamptz NOT NULL DEFAULT now(),
   "updatedAt"     timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT tap_huan_ket_qua_lan_chk CHECK ("lan" >= 1),
+  CONSTRAINT tap_huan_ket_qua_huy_chk CHECK (
+    ("huyLyDo" IS NULL) = ("huySoBienBan" IS NULL) AND ("huyLyDo" IS NULL) = ("huyLuc" IS NULL)
+    AND ("huyLyDo" IS NULL OR ("huyLyDo" ~ '\S' AND "huySoBienBan" ~ '\S'))),
+  CONSTRAINT tap_huan_ket_qua_huy_qd_chk CHECK ("huyLuc" IS NULL OR "qdCongNhanId" IS NULL),
   CONSTRAINT tap_huan_ket_qua_diem_chk CHECK ("diem" BETWEEN 0 AND 10 AND "diem" <> 'NaN'),
   CONSTRAINT tap_huan_ket_qua_hinhthuc_chk CHECK ("hinhThuc" IN ('GIAY_TU_LUAN', 'GIAY_TRAC_NGHIEM', 'MAY_TINH'))
 );
@@ -291,14 +327,45 @@ BEGIN
   IF TG_OP IN ('UPDATE', 'DELETE') AND OLD."qdCongNhanId" IS NOT NULL THEN
     RAISE EXCEPTION 'Kết quả % đã có quyết định công nhận: không được sửa hoặc xoá', OLD."id";
   END IF;
-  IF TG_OP = 'UPDATE' AND (NEW."hocVienId", NEW."lan") IS DISTINCT FROM (OLD."hocVienId", OLD."lan") THEN
-    RAISE EXCEPTION 'Không đổi học viên hoặc lần kiểm tra của kết quả; xoá và nhập lại';
+  IF TG_OP IN ('UPDATE', 'DELETE') AND OLD."huyLuc" IS NOT NULL THEN
+    RAISE EXCEPTION 'Kết quả % đã bị huỷ: không sửa, không xoá', OLD."id";
+  END IF;
+  IF TG_OP = 'INSERT' AND (NEW."huyLyDo" IS NOT NULL OR NEW."huySoBienBan" IS NOT NULL OR NEW."huyLuc" IS NOT NULL) THEN
+    RAISE EXCEPTION 'Chỉ huỷ được kết quả đã nhập (ghi huỷ bằng cập nhật)';
+  END IF;
+  IF TG_OP = 'UPDATE' AND (NEW."id", NEW."hocVienId", NEW."lan") IS DISTINCT FROM (OLD."id", OLD."hocVienId", OLD."lan") THEN
+    RAISE EXCEPTION 'Không đổi mã, học viên hoặc lần kiểm tra của kết quả; xoá và nhập lại';
   END IF;
   IF hv."id" IS NULL THEN -- học viên không tồn tại: để khoá ngoại báo lỗi
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
   END IF;
+  -- Thứ tự khoá chung: dòng con (QĐ, lớp) TRƯỚC dòng đợt — như khi sửa QĐ hay sửa lớp (dòng bị UPDATE khoá trước, trigger
+  -- khoá đợt sau). Khoá QĐ, lớp sau đợt sẽ deadlock với hai luồng đó (Codex v7 #2).
+  IF TG_OP <> 'DELETE' AND NEW."qdCongNhanId" IS NOT NULL THEN
+    PERFORM 1 FROM public.tap_huan_qd_cong_nhan WHERE "id" = NEW."qdCongNhanId" FOR SHARE;
+    PERFORM 1 FROM public.tap_huan_lop WHERE "id" = hv."lopId" FOR SHARE;
+  END IF;
   SELECT * INTO dot FROM public.tap_huan_dot WHERE "id" = hv."dotId" FOR NO KEY UPDATE;
+
+  -- Huỷ kết quả (v7): chỉ lần cuối, chưa công nhận, không kèm sửa nội dung; được cả khi đợt đã chốt hay học viên đã bị
+  -- đình chỉ. Mốc huỷ do trigger đặt.
+  IF TG_OP = 'UPDATE' AND NEW."huyLyDo" IS NOT NULL THEN
+    IF (NEW."ngayKiemTra", NEW."diem", NEW."hinhThuc", NEW."qdCongNhanId", NEW."nhapBoiId", NEW."createdAt")
+       IS DISTINCT FROM (OLD."ngayKiemTra", OLD."diem", OLD."hinhThuc", OLD."qdCongNhanId", OLD."nhapBoiId", OLD."createdAt") THEN
+      RAISE EXCEPTION 'Huỷ kết quả không được kèm sửa nội dung khác';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.tap_huan_ket_qua WHERE "hocVienId" = OLD."hocVienId" AND "lan" > OLD."lan") THEN
+      RAISE EXCEPTION 'Chỉ huỷ được lần kiểm tra cuối cùng của học viên';
+    END IF;
+    NEW."huyLuc" := clock_timestamp();   -- thời điểm trigger chạy sau khi đã có khoá (không phải lúc commit)
+    NEW."updatedAt" := now();
+    RETURN NEW;
+  END IF;
+  -- Học viên đã bị đình chỉ: không nhập, sửa hay công nhận kết quả (v7).
+  IF TG_OP <> 'DELETE' AND hv."dinhChiLuc" IS NOT NULL THEN
+    RAISE EXCEPTION 'Học viên % đã bị đình chỉ: không nhập, sửa hoặc công nhận kết quả', hv."hoTen";
+  END IF;
 
   IF TG_OP = 'DELETE' THEN
     IF public.tap_huan_dot_da_chot(hv."dotId") THEN
@@ -319,6 +386,9 @@ BEGIN
     SELECT * INTO truoc FROM public.tap_huan_ket_qua WHERE "hocVienId" = NEW."hocVienId" AND "lan" = NEW."lan" - 1;
     IF truoc."id" IS NULL THEN
       RAISE EXCEPTION 'Chưa có kết quả lần %', NEW."lan" - 1;
+    END IF;
+    IF truoc."huyLuc" IS NOT NULL THEN
+      RAISE EXCEPTION 'Kết quả lần % đã bị huỷ: phải tập huấn, kiểm tra lại từ đầu ở đợt sau', NEW."lan" - 1;
     END IF;
     IF truoc."diem" >= 5 THEN
       RAISE EXCEPTION 'Lần % đã đạt: không kiểm tra lại', NEW."lan" - 1;
@@ -375,6 +445,12 @@ CREATE TRIGGER tap_huan_ket_qua_kiem_trg BEFORE INSERT OR UPDATE OR DELETE ON pu
 CREATE OR REPLACE FUNCTION public.tap_huan_hoc_vien_khoa() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE v_dc text; d public.tap_huan_dinh_chinh%ROWTYPE;
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."dinhChiLyDo" IS NOT NULL OR NEW."dinhChiSoBienBan" IS NOT NULL OR NEW."dinhChiLuc" IS NOT NULL THEN
+      RAISE EXCEPTION 'Chỉ đình chỉ được học viên đã có trong danh sách (ghi đình chỉ bằng cập nhật)';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'UPDATE' AND NEW."dotId" IS DISTINCT FROM OLD."dotId" THEN
     RAISE EXCEPTION 'Không chuyển học viên sang đợt khác; xoá và nhập lại ở đợt mới';
   END IF;
@@ -389,8 +465,10 @@ BEGIN
                                              'diaChiThuongTru', OLD."diaChiThuongTru", 'soDinhDanh', OLD."soDinhDanh")
        OR d."giaTriMoi" <> jsonb_build_object('hoTen', NEW."hoTen", 'ngaySinh', NEW."ngaySinh",
                                               'diaChiThuongTru', NEW."diaChiThuongTru", 'soDinhDanh', NEW."soDinhDanh")
-       OR (NEW."id", NEW."lopId", NEW."dangKyId", NEW."soGioDu", NEW."ghiChu", NEW."createdAt")
-          IS DISTINCT FROM (OLD."id", OLD."lopId", OLD."dangKyId", OLD."soGioDu", OLD."ghiChu", OLD."createdAt") THEN
+       OR (NEW."id", NEW."lopId", NEW."dangKyId", NEW."soGioDu", NEW."ghiChu", NEW."createdAt",
+           NEW."dinhChiLyDo", NEW."dinhChiSoBienBan", NEW."dinhChiLuc")
+          IS DISTINCT FROM (OLD."id", OLD."lopId", OLD."dangKyId", OLD."soGioDu", OLD."ghiChu", OLD."createdAt",
+           OLD."dinhChiLyDo", OLD."dinhChiSoBienBan", OLD."dinhChiLuc") THEN
       RAISE EXCEPTION 'Đính chính % không khớp bản đính chính chưa áp dụng của học viên %', v_dc, OLD."id";
     END IF;
     IF coalesce(NEW."hoTen", '') !~ '\S' OR NEW."ngaySinh" IS NULL OR NEW."soDinhDanh" IS NULL
@@ -407,6 +485,25 @@ BEGIN
      WHERE g."ketQuaId" = k."id" AND k."hocVienId" = OLD."id" AND NOT g."daThuHoi";
     NEW."updatedAt" := now();
     RETURN NEW;
+  END IF;
+  -- Đình chỉ (v7): đã ghi thì không sửa, không bỏ, không xoá học viên.
+  IF OLD."dinhChiLuc" IS NOT NULL THEN
+    IF TG_OP = 'DELETE' THEN
+      RAISE EXCEPTION 'Học viên % đã bị đình chỉ: giữ hồ sơ, không xoá', OLD."hoTen";
+    END IF;
+    IF (NEW."dinhChiLyDo", NEW."dinhChiSoBienBan", NEW."dinhChiLuc")
+       IS DISTINCT FROM (OLD."dinhChiLyDo", OLD."dinhChiSoBienBan", OLD."dinhChiLuc") THEN
+      RAISE EXCEPTION 'Học viên % đã bị đình chỉ: không sửa hoặc bỏ đình chỉ', OLD."hoTen";
+    END IF;
+  END IF;
+  -- Đã đình chỉ hoặc có kết quả đã huỷ: không sửa trực tiếp nhân thân, lớp, đơn vị, số giờ (chặn xoá số định danh rồi
+  -- tạo hồ sơ mới cùng đợt để kiểm tra tiếp). Sửa nhầm nhân thân phải qua đính chính có vết (Codex v7 #1).
+  IF TG_OP = 'UPDATE'
+     AND (NEW."hoTen", NEW."ngaySinh", NEW."diaChiThuongTru", NEW."soDinhDanh", NEW."lopId", NEW."dangKyId", NEW."soGioDu")
+         IS DISTINCT FROM (OLD."hoTen", OLD."ngaySinh", OLD."diaChiThuongTru", OLD."soDinhDanh", OLD."lopId", OLD."dangKyId", OLD."soGioDu")
+     AND (OLD."dinhChiLuc" IS NOT NULL
+          OR EXISTS (SELECT 1 FROM public.tap_huan_ket_qua WHERE "hocVienId" = OLD."id" AND "huyLuc" IS NOT NULL)) THEN
+    RAISE EXCEPTION 'Học viên % đã bị đình chỉ hoặc có kết quả đã huỷ: không sửa trực tiếp; sửa nhầm nhân thân qua văn bản đính chính', OLD."hoTen";
   END IF;
   IF EXISTS (SELECT 1 FROM public.tap_huan_ket_qua WHERE "hocVienId" = OLD."id" AND "qdCongNhanId" IS NOT NULL) THEN
     RAISE EXCEPTION 'Học viên % đã có kết quả được công nhận: không được sửa hoặc xoá', OLD."id";
@@ -425,11 +522,14 @@ BEGIN
     END IF;
   END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  IF OLD."dinhChiLuc" IS NULL AND NEW."dinhChiLyDo" IS NOT NULL THEN
+    NEW."dinhChiLuc" := clock_timestamp();   -- mốc đình chỉ do trigger đặt, sau khi đã có khoá
+  END IF;
   NEW."updatedAt" := now();
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS tap_huan_hoc_vien_khoa_trg ON public.tap_huan_hoc_vien;
-CREATE TRIGGER tap_huan_hoc_vien_khoa_trg BEFORE UPDATE OR DELETE ON public.tap_huan_hoc_vien
+CREATE TRIGGER tap_huan_hoc_vien_khoa_trg BEFORE INSERT OR UPDATE OR DELETE ON public.tap_huan_hoc_vien
   FOR EACH ROW EXECUTE FUNCTION public.tap_huan_hoc_vien_khoa();
 
 -- (c) QĐ công nhận: không trước ngày kết thúc đợt; không đổi đợt; đã có kết quả gắn vào thì không sửa, không xoá.
