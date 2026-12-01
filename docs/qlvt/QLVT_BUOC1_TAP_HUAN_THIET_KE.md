@@ -1,0 +1,142 @@
+# QLVT Bước 1 — Tập huấn nghiệp vụ vận tải cho lái xe KDVT: thiết kế nháp
+
+Trạng thái: **PROPOSED**, soạn 01/12/2026. Đã có hàm thuần + test và migration NHÁP v3 (thử trên bản sao 107/107, Codex 2 vòng); CHƯA áp CSDL thật, chưa có API, giao diện.
+Cấp việc: **L** (bảng mới, mẫu pháp lý, dữ liệu cá nhân của lái xe). Người dùng đã trả lời 6 câu ở mục 8 ngày 01/12/2026.
+Liên quan: `docs/qlvt/QLVT_KHAO_SAT_V11.md` §6 (phương án C, Bước 1), §7 câu 4.
+
+## 1. Căn cứ (VERIFIED trên bản trong kho `G:\My Drive\Tailieu_VBPL`)
+
+| Nội dung | Nguồn | Ghi chú |
+|---|---|---|
+| Đối tượng: người lái xe KDVT (k1); khung 04 bài, tối thiểu 24 giờ gồm 02 giờ kiểm tra (k2); thời điểm: trước khi lái xe KDVT và định kỳ không quá 05 năm kể từ ngày cấp GCN (k3); điều kiện cán bộ tập huấn (k4) | NĐ 158/2024 Đ12 k1–k4 (`Ngh Dinh 158_2024_ND-CP ... .pdf`) | NĐ 218 không sửa k1–k4 |
+| Sở Xây dựng có trách nhiệm tổ chức tập huấn; thông báo kế hoạch cho đơn vị KDVT **tối thiểu trước 30 ngày** tính đến ngày bắt đầu; đơn vị KDVT gửi danh sách **trước 20 ngày**; Sở tổng hợp, chia lớp, ban hành **quyết định tổ chức tập huấn**; quản lý, kiểm tra, cấp GCN theo **Phụ lục VI**; lưu hồ sơ (biên bản tổng kết, danh sách hoàn thành, bài kiểm tra, quyết định công nhận kết quả) **05 năm từ ngày kết thúc** | NĐ 218/2026 Đ4 k1 (thay Đ12 k5 NĐ 158) | Hiệu lực 10/8/2026 (NĐ 218 Đ39 k1) |
+| Hình thức tập huấn: trực tiếp hoặc trực tuyến | NĐ 218 Đ4 k2 (thay Đ12 k6) | |
+| Kiểm tra 120 phút, thang 10, **≥ 5 điểm là đạt**; phải dự đủ thời gian mới được kiểm tra; kiểm tra viết trên giấy, hoặc trắc nghiệm máy tính nếu Sở có phần mềm chuyên dụng có ngân hàng câu hỏi, trộn đề, chấm tự động; dưới 5 điểm thì **kiểm tra lại sau tối thiểu 05 ngày làm việc** kể từ ngày kết thúc mỗi đợt; GCN **giá trị 05 năm kể từ ngày cấp** | NĐ 218 Đ4 k3 (thay Đ12 k7) | |
+| Bãi bỏ Đ12 k8 NĐ 158 | NĐ 218 Đ38 k8 | |
+| GCN do đơn vị khác cấp trước 10/8/2026 tiếp tục dùng đến hết giá trị | NĐ 218 Đ39 k5 điểm d | Cần tra cứu được GCN cũ khi lái xe đến tập huấn định kỳ |
+| Mẫu GCN: khổ 90 × 60 mm; ảnh 3×4 không quá 06 tháng, dấu giáp lai góc phải dưới ảnh; trường: số, họ tên, ngày sinh, địa chỉ thường trú, số CCCD, nơi tập huấn, thời gian từ–đến, "GCN có giá trị đến", nơi ký, ngày, thủ trưởng đơn vị ký đóng dấu | NĐ 158 Phụ lục VI (`Phu luc Nghi dinh 158.docx`) | NĐ 218 không thay Phụ lục VI (Phụ lục VI của NĐ 218 là mẫu thay cho Phụ lục XI NĐ 158) |
+
+## 2. Quy trình và mốc thời hạn
+
+| # | Bước | Người làm | Mốc kiểm bằng mã |
+|---|---|---|---|
+| 1 | Lập kế hoạch đợt tập huấn: thời gian, địa điểm, cán bộ tập huấn, hình thức, kinh phí/học viên | Phòng QLVT | Ngày thông báo ≤ ngày bắt đầu − 30 ngày (cảnh báo nếu muộn) |
+| 2 | Thông báo kế hoạch cho đơn vị KDVT | Phòng QLVT (văn bản ký ngoài hệ thống) | Ghi số, ngày văn bản thông báo |
+| 3 | Đơn vị KDVT gửi danh sách lái xe | Đơn vị KDVT → Sở | Ngày nhận ≤ ngày bắt đầu − 20 ngày (nhận muộn: cho ghi, đánh dấu "muộn", cán bộ quyết) |
+| 4 | Tổng hợp, chia lớp (hàng hóa / hành khách / chung), thời khóa biểu | Phòng QLVT | Mỗi học viên thuộc một lớp |
+| 5 | Quyết định tổ chức tập huấn | Lãnh đạo Sở ký | Có số, ngày QĐ mới được mở lớp |
+| 6 | Tập huấn, điểm danh số giờ | Phòng QLVT, cán bộ tập huấn | Đủ giờ mới được kiểm tra |
+| 7 | Kiểm tra, nhập điểm | Phòng QLVT | Điểm 0–10; đạt khi ≥ 5 (mã thuần, có test) |
+| 8 | Kiểm tra lại cho người dưới 5 điểm | Phòng QLVT | Sớm nhất là ngày lịch liền sau ngày làm việc thứ 5 kể từ ngày kết thúc đợt (ngày kết thúc không tính). Ví dụ kết thúc 19/11/2026 (thứ Năm) → ngày làm việc thứ 5 là 26/11 → sớm nhất 27/11. INFERRED, chọn phía an toàn. Ứng dụng tính theo lịch nghỉ; CSDL chỉ chặn sàn ngày kết thúc + 6 ngày lịch |
+| 9 | Biên bản tổng kết; quyết định công nhận kết quả (có thể có QĐ bổ sung sau kiểm tra lại) | Lãnh đạo Sở ký | QĐ không trước ngày kết thúc đợt, không trước ngày kiểm tra. Công nhận chỉ khi học viên đã có lớp, dự đủ số giờ học của lớp, đủ ngày sinh, địa chỉ, số định danh. Khoá **từng kết quả** đã công nhận (và học viên của nó). Khi đợt đã có QĐ hoặc biên bản: không xoá kết quả nào (kể cả người trượt), không sửa, xoá lớp |
+| 10 | Cấp GCN theo Phụ lục VI, in khổ 90 × 60 mm | Phòng QLVT lập, thủ trưởng ký | Số GCN duy nhất; giá trị đến tính bằng mã (xem 8.3) |
+| 11 | Lưu hồ sơ | Phòng QLVT | Đợt có QĐ: không xoá cứng trước ngày kết thúc + 05 năm (kết thúc 29/02 → hạn 01/03). Bản giấy: ghi nơi lưu ở `noiLuuHoSo` |
+| 12 | Nhắc tập huấn định kỳ | Hệ thống | Liệt kê GCN sắp hết giá trị (ví dụ 90 ngày) |
+
+## 3. Vì sao không dùng biểu mẫu động `nghiep_vu_ban_ghi`
+
+Trang `phong-ql-vt/dao-tao-sat-hach` hiện chỉ là biểu mẫu động 4 trường (`app/lib/nghiep-vu/schema.ts:430-437`), mỗi bản ghi là một lớp, không có học viên. Biểu mẫu động lưu JSON, không ràng buộc được: số GCN duy nhất, điểm 0–10, khoá sau QĐ công nhận, chặn xoá trong 05 năm lưu trữ, che CCCD từng học viên. Vì vậy đề xuất bảng riêng. Trang hiện có giữ nguyên, thêm liên kết sang phân hệ mới.
+
+## 4. Dữ liệu (migration NHÁP v2 `docs/database/nhap/060_tap_huan_lai_xe.NHAP.sql`)
+
+Tên cột camelCase có ngoặc kép như migration 058; truy cập bằng SQL thô, không thêm model Prisma. Trạng thái đợt, lớp **suy ra** từ dữ liệu (có QĐ tổ chức, có QĐ công nhận…) theo `nguyen-tac-trang-thai-dong`, không lưu cờ tay. Mô tả đầy đủ ràng buộc ở phần đầu tệp migration; tóm tắt:
+
+- `tap_huan_dot`: kế hoạch, văn bản thông báo, QĐ tổ chức, ngày biên bản tổng kết, nơi lưu hồ sơ giấy, khoá mềm.
+- `tap_huan_lop`: chuyên ngành (HANG_HOA/HANH_KHACH/CHUNG), `tongGioHoc` (≥ 22), cán bộ tập huấn (tiêu chí Đ12 k4).
+- `tap_huan_don_vi_dang_ky`: đơn vị KDVT gửi danh sách, ngày nhận.
+- `tap_huan_hoc_vien`: thuộc **đợt** (bất biến), lớp gán sau; khoá ngoại ghép buộc lớp, đơn vị đăng ký cùng đợt; số định danh 9 hoặc 12 chữ số, không trùng trong đợt.
+- `tap_huan_qd_cong_nhan`: nhiều QĐ/đợt (lần đầu + bổ sung), số QĐ duy nhất.
+- `tap_huan_ket_qua`: mỗi lần kiểm tra một dòng; chuỗi lần liên tục, lần sau chỉ khi lần trước dưới 5; gắn `qdCongNhanId` là công nhận.
+- `tap_huan_gcn`: gắn **một kết quả** đạt đã công nhận; số duy nhất; CHECK giá trị đến chính xác; chỉ được thu hồi, không sửa, không xoá.
+- `tap_huan_phu_trach`: người được xem đủ CCCD và in GCN (quyết định 8.6).
+- (Không làm ở Bước 1, quyết định 8.5) `tap_huan_gcn_ngoai`: GCN do đơn vị khác cấp trước 10/8/2026.
+
+Ghi đồng thời: trigger khoá dòng học viên trước mọi thay đổi kết quả, khoá QĐ, đợt, lớp khi đọc để kiểm (đã thử hai kết nối song song trên bản sao).
+
+## 5. Quy tắc tính bằng mã (hàm thuần `lib/qlvt/tap-huan.ts`, có test)
+
+1. `hanThongBao(ngayBatDau) = ngayBatDau − 30 ngày lịch`; `hanNhanDanhSach(ngayBatDau) = ngayBatDau − 20 ngày lịch`. Cách đếm "trước 30 ngày tính đến ngày bắt đầu" là INFERRED (ngày lịch, vì văn bản không ghi "ngày làm việc").
+2. `duDieuKienKiemTra(soGioDu, tongGioHoc) = soGioDu >= tongGioHoc`; `tongGioHoc` lấy từ lớp (mặc định 22 giờ học = 24 giờ trừ 02 giờ kiểm tra theo bảng Đ12 k2; lớp thực tế có thể dài hơn).
+3. `dat(diem) = diem >= 5`, chặn ngoài khoảng 0–10.
+4. `ngaySomNhatKiemTraLai(ngayKetThucDot) = congNgayLamViec(ngayKetThucDot, 5, lichNghi) + 1 ngày lịch` (phải qua trọn 05 ngày làm việc; INFERRED). `duocKiemTraLai` trả `{ duoc, thieuLichNghi }`; khi thiếu lịch nghỉ của năm, giao diện phải cảnh báo.
+5. `giaTriDen(ngayCap) = ngayCap + 5 năm − 1 ngày` (quyết định 8.3).
+6. `hanLuuTru(ngayKetThuc) = ngayKetThuc + 5 năm` (29/02 → 01/03, khớp trigger). Mọi ngày vào được chuẩn hoá `YYYY-MM-DD` trước khi so sánh.
+
+Không dùng LLM cho bất kỳ quy tắc nào ở trên.
+
+## 6. Phân quyền và dữ liệu cá nhân
+
+- Ghi: cán bộ Phòng QLVT (theo `to_chuc` của tài khoản) và quản trị. Lãnh đạo Sở xem toàn bộ (`isLeadership`), CCCD vẫn che theo quy tắc hiện hành trừ nhóm được phép.
+- Số CCCD của lái xe là dữ liệu cá nhân: che khi hiển thị danh sách (chỉ 4 số cuối), hiện đầy đủ chỉ khi in GCN và chỉ cho người có quyền in. Không ghi CCCD thật vào test, log, memory.
+- AI không có đường ghi nào vào các bảng trên. Nếu sau này làm ngân hàng câu hỏi: AI chỉ soạn nháp, người duyệt; không tự chấm, không tự cấp GCN. Kiểm bằng test quyền.
+- Ký QĐ, GCN: ngoài hệ thống hoặc ký số VGCA như phân hệ nghỉ phép; hệ thống chỉ lưu số, ngày, người ký.
+
+## 7. Ngoài phạm vi Bước 1
+
+- Cổng cho đơn vị KDVT tự đăng nhập đăng ký học viên (chờ 8.4). Bước 1 nhận danh sách bằng tệp Excel qua skill `nhap-excel`.
+- Phần mềm thi trắc nghiệm trên máy tính (NĐ 218 Đ4 k3 điểm b). Bước 1 nhập điểm tay.
+- Kết nối CSDL vận tải quốc gia.
+
+## 8. Quyết định của người dùng (01/12/2026)
+
+1. **Đã mở lớp từ 10/8/2026, KHÔNG cần nhập lại.** Hệ thống quản lý từ lớp tiếp theo; không làm chức năng nhập lớp cũ.
+2. **Chưa có mẫu QĐ và cách đánh số GCN: Claude đề xuất, người dùng duyệt trước khi dùng.** Đề xuất số GCN: `<số thứ tự 4 chữ số>/<năm cấp>/GCNTH-SXD` (ví dụ `0001/2026/GCNTH-SXD`), đếm lại từ 0001 mỗi năm, duy nhất toàn Sở (PROPOSED, chờ duyệt). Mẫu QĐ tổ chức tập huấn và QĐ công nhận kết quả: soạn nháp ở bước giao diện, theo thể thức NĐ 30/2020.
+3. **"GCN có giá trị đến" = ngày cấp + 05 năm − 01 ngày** (cấp 15/12/2026 → 14/12/2031). Cấp ngày 29/02: mốc tròn 05 năm rơi vào năm không nhuận được tính là 01/03, nên giá trị đến 28/02 (INFERRED, ghi trong test).
+4. **Chưa mở cổng cho đơn vị KDVT.** Nhận danh sách bằng Excel/văn bản, cán bộ QLVT nhập.
+5. **Chưa lưu GCN cũ do đơn vị khác cấp.** Bỏ bảng `tap_huan_gcn_ngoai` khỏi Bước 1.
+6. **Xem đầy đủ số CCCD lái xe: chỉ cán bộ QLVT được giao phụ trách tập huấn (bao gồm người in GCN) và quản trị.** Lãnh đạo Sở xem danh sách nhưng CCCD vẫn che. Vì quyền trong hệ thống gắn theo vai trò (`roles`, `role_permissions`), không gắn theo từng người, nên thêm bảng nhỏ `tap_huan_phu_trach` (user_id, người giao, thời điểm giao, khoá mềm). Chỉ quản trị và lãnh đạo Phòng QLVT được giao.
+
+## 9. Cách làm khi được duyệt (tiêu chí nghiệm thu giữ như §6 `QLVT_KHAO_SAT_V11.md`)
+
+1. Hàm thuần `lib/qlvt/tap-huan.ts` + test (MEDIUM, làm được ngay sau khi chốt 8.3).
+2. Nháp migration `060` + rollback ở `docs/database/nhap/`, thử trên bản sao: áp, áp lại, hoàn tác, trigger khoá. Codex 2 vòng, tự kiểm chứng.
+3. Áp vào CSDL thật: HIGH, hỏi riêng, ngoài giờ, sao lưu trước.
+4. API + giao diện (danh sách đợt, lớp, học viên, nhập điểm, in GCN 90 × 60 mm), test quyền.
+5. Commit, triển khai: hỏi riêng (push `main` = production).
+
+## 10. Phản biện Codex vòng 1 (01/12/2026) và kiểm chứng
+
+15 phát hiện. Tôi kiểm chứng từng phát hiện trên mã; mỗi chỗ sửa có tình huống thử trên bản sao. Sau khi sửa: hàm thuần 12/12 PASS, ESLint 0 lỗi, bản sao 93/93 PASS (gồm 4 kiểm tra ghi đồng thời bằng hai kết nối).
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Công nhận, cấp GCN dù chưa dự đủ giờ | HIGH | ĐÚNG | Cột `tongGioHoc` của lớp; gắn QĐ đòi `soGioDu >= tongGioHoc` |
+| 2 | Lần 1 đạt vẫn thêm lần 2 (hai GCN); lần 2 không có lần 1; kiểm tra lại ngay | HIGH | ĐÚNG | Chuỗi lần liên tục, lần sau chỉ khi lần trước < 5; sàn ngày kết thúc + 6 ngày lịch; không cho lần trước "thành đạt" khi đã có lần sau |
+| 3 | Đổi đợt của học viên song song với gắn QĐ | HIGH | ĐÚNG (dotId đổi được) | `dotId` học viên, lớp, QĐ và `hocVienId` của kết quả bất biến; khoá dòng học viên FOR UPDATE |
+| 4 | Đổi đợt của QĐ song song với gắn QĐ | HIGH | ĐÚNG | Như #3; khoá QĐ FOR SHARE khi gắn |
+| 5 | Hồ sơ lưu trữ chưa được bảo vệ đủ (kết quả người trượt, lớp, biên bản) | HIGH | ĐÚNG | Khi đợt có QĐ hoặc biên bản: không xoá kết quả, không sửa/xoá lớp, ngày biên bản không đổi; thêm `noiLuuHoSo` |
+| 6 | Rollback cho xoá khi còn QĐ, kết quả chưa công nhận | HIGH | ĐÚNG | Rollback từ chối khi còn GCN, kết quả bất kỳ, QĐ, hoặc đợt có biên bản |
+| 7 | CHECK giá trị đến cho lọt cùng ngày sau 5 năm, và 27/02 khi cấp 29/02 | MEDIUM | ĐÚNG | CHECK bằng đúng biểu thức (29/02 xử lý riêng) |
+| 8 | Học viên có `dotId` không tồn tại lọt do MATCH SIMPLE | MEDIUM | **SAI**: `dotId` đã có khoá ngoại riêng (dòng 94 bản v1); thử trên bản sao báo lỗi khoá ngoại | Giữ nguyên, thêm tình huống thử |
+| 9 | QĐ trước ngày kết thúc đợt, ngày kiểm tra ngoài đợt | MEDIUM | ĐÚNG | QĐ ≥ ngày kết thúc đợt; QĐ ≥ ngày kiểm tra; lần 1 trong khoảng đợt |
+| 10 | Công nhận khi thiếu ngày sinh, địa chỉ, số định danh | MEDIUM | ĐÚNG | Gắn QĐ đòi đủ lớp, ngày sinh, địa chỉ, số định danh |
+| 11 | `duocKiemTraLai` bỏ cờ thiếu lịch nghỉ | MEDIUM | ĐÚNG | Trả `{ duoc, thieuLichNghi }` |
+| 12 | Hạn lưu trữ 29/02 lệch giữa SQL và TS | MEDIUM | ĐÚNG | Cả hai dùng 01/03 |
+| 13 | Tài liệu ghi mốc kiểm tra lại khác mã | MEDIUM | ĐÚNG | Sửa §2, §5, kèm ví dụ |
+| 14 | So sánh chuỗi ngày chưa chuẩn hoá (khoảng trắng) | LOW | ĐÚNG (`parseNgay` có `trim()`) | Chuẩn hoá trước khi so sánh; thêm test |
+| 15 | Tài liệu mô tả mô hình cũ | LOW | ĐÚNG | Sửa đầu tệp, §4 |
+
+## 11. Phản biện Codex vòng 2 (01/12/2026) và kiểm chứng
+
+11 phát hiện. Sau khi sửa: hàm thuần 12/12 PASS; `npm test` 371/371; ESLint 0 lỗi; bản sao 107/107 PASS. Trong đó có 2 cuộc đua ghi đồng thời Codex nêu, chạy lại bằng hai kết nối: thêm QĐ trong lúc sửa lớp; ghi biên bản trong lúc xoá kết quả. Cả hai đều chờ khoá đợt rồi bị từ chối.
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Thêm QĐ song song với sửa/xoá lớp: không loại trừ nhau | HIGH | ĐÚNG (QĐ chỉ lấy FOR SHARE đợt, lớp không khoá đợt) | Khoá chung theo đợt FOR NO KEY UPDATE ở mọi thao tác chốt và sửa nội dung đợt; đọc trạng thái sau khi có khoá |
+| 2 | Thêm QĐ/ghi biên bản song song với xoá kết quả | HIGH | ĐÚNG (hai FOR SHARE không xung đột) | Như #1 |
+| 3 | Sửa ngày lần trước thành sau lần kế tiếp | HIGH | ĐÚNG | Kiểm ngày lần kế tiếp khi sửa |
+| 4 | Đổi ngày đợt khi đã có kết quả/biên bản nhưng chưa có QĐ | HIGH | ĐÚNG | Không đổi ngày, đơn vị khi đã có kết quả hoặc đã chốt |
+| 5 | `NaN` lọt CHECK `>= 0`, công nhận người không có số giờ hợp lệ | HIGH | ĐÚNG (numeric NaN lớn hơn mọi số trong PostgreSQL); thử INSERT NaN trên bản sao | CHECK loại NaN cho số giờ, số giờ lớp, điểm, kinh phí |
+| 6 | Sau chốt vẫn sửa được kết quả chưa công nhận và học viên | HIGH | ĐÚNG | Sau chốt: kết quả lần 1 chỉ được gắn QĐ; kiểm tra lại (lần 2+) sửa được tới khi có QĐ của nó; học viên không xoá, chỉ điền trường còn trống |
+| 7 | Hàm STABLE đọc trạng thái chốt | MEDIUM | ĐÚNG một phần (rủi ro thật là race #1–2) | Đổi VOLATILE + khoá chung |
+| 8 | Rollback có thể khoá chết với giao dịch đang ghi | MEDIUM | ĐÚNG (thứ tự khoá khác luồng ứng dụng) | `SET LOCAL lock_timeout = '5s'`; ghi rõ chạy trong cửa sổ dừng ghi |
+| 9 | Không có đường đính chính thông tin sai (gõ nhầm họ tên…) sau công nhận, cấp lại GCN | MEDIUM | ĐÚNG | **CHƯA sửa, cần người dùng quyết định** (xem §12) |
+| 10 | Kiểm tra lần 1 bắt buộc trong thời gian đợt chặn ca kiểm tra sau ngày kết thúc | MEDIUM | **Không coi là lỗi**: bảng Đ12 k2 NĐ 158 tính "Tổ chức kiểm tra 02 giờ" trong tổng 24 giờ chương trình, nên bài kiểm tra lần 1 thuộc thời gian đợt | Giữ nguyên |
+| 11 | `phanTichSoGcn` nhận năm ngoài miền | LOW | ĐÚNG | Dùng chung kiểm tra với `taoSoGcn`; thêm test |
+
+## 12. Việc còn mở
+
+1. **Đính chính sau công nhận (Codex vòng 2 #9):** hiện CSDL chặn tuyệt đối mọi sửa đổi học viên, kết quả đã công nhận, và GCN chỉ được thu hồi. Đề xuất (PROPOSED): bảng `tap_huan_dinh_chinh` lưu bản gốc, trường sửa, lý do, số văn bản đính chính, người thực hiện; cấp GCN mới (số mới) và thu hồi GCN cũ với lý do "cấp lại do đính chính". Cần người dùng duyệt trước khi làm.
+2. Định dạng số GCN `<4 số>/<năm>/GCNTH-SXD`: chờ người dùng duyệt (§8.2).
+3. Áp migration 060 vào CSDL thật: HIGH, hỏi riêng, ngoài giờ, sao lưu trước.
+4. API, giao diện, in GCN 90 × 60 mm, mẫu QĐ tổ chức và QĐ công nhận: chưa làm.
