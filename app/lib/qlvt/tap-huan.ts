@@ -190,3 +190,56 @@ export function cheSoDinhDanh(so: string | null | undefined): string {
   if (s.length <= 4) return s ? '*'.repeat(s.length) : ''
   return '*'.repeat(s.length - 4) + s.slice(-4)
 }
+
+// ---------------------------------------------------------------------------
+// Đính chính thông tin nhân thân học viên (người dùng duyệt 01/12/2026; migration 060 v4).
+// Chỉ 4 trường in trên GCN. Điểm, số giờ dự, lớp, kết quả KHÔNG sửa qua đường này.
+// ---------------------------------------------------------------------------
+
+export const TRUONG_DINH_CHINH = ['hoTen', 'ngaySinh', 'diaChiThuongTru', 'soDinhDanh'] as const
+export type TruongDinhChinh = (typeof TRUONG_DINH_CHINH)[number]
+export type NhanThan = Record<TruongDinhChinh, string | null>
+
+const RE_SO_DINH_DANH = /^([0-9]{9}|[0-9]{12})$/
+
+/**
+ * Kiểm nội dung đính chính trước khi gọi hàm CSDL `tap_huan_dinh_chinh_hoc_vien`. Trả các trường THỰC SỰ đổi
+ * (đã chuẩn hoá) để gửi đi, hoặc danh sách lỗi. CSDL vẫn kiểm lại; hàm này để báo lỗi sớm cho cán bộ.
+ */
+export function lapNoiDungDinhChinh(
+  hienTai: NhanThan,
+  deNghi: Record<string, unknown>,
+): { ok: true; thayDoi: Partial<Record<TruongDinhChinh, string>> } | { ok: false; loi: string[] } {
+  const loi: string[] = []
+  const thayDoi: Partial<Record<TruongDinhChinh, string>> = {}
+  for (const [k, v] of Object.entries(deNghi)) {
+    if (!(TRUONG_DINH_CHINH as readonly string[]).includes(k)) {
+      loi.push(`Trường ${k} không đính chính được qua đường này`)
+      continue
+    }
+    const truong = k as TruongDinhChinh
+    if (typeof v !== 'string' || v.trim() === '') {
+      loi.push(`Giá trị mới của ${k} phải là chuỗi không rỗng`)
+      continue
+    }
+    let gt = v.trim()
+    if (truong === 'ngaySinh') {
+      const n = chuanNgay(gt)
+      if (!n) { loi.push('Ngày sinh phải dạng YYYY-MM-DD hợp lệ'); continue }
+      gt = n
+    }
+    if (truong === 'soDinhDanh') {
+      gt = gt.replace(/\s+/g, '')
+      if (!RE_SO_DINH_DANH.test(gt)) { loi.push('Số định danh phải gồm 9 hoặc 12 chữ số'); continue }
+    }
+    if (gt !== hienTai[truong]) thayDoi[truong] = gt
+  }
+  if (loi.length) return { ok: false, loi }
+  if (Object.keys(thayDoi).length === 0) return { ok: false, loi: ['Nội dung đính chính không khác thông tin hiện có'] }
+  return { ok: true, thayDoi }
+}
+
+/** GCN cấp lại do đính chính giữ "giá trị đến" của GCN gốc (người dùng chốt 01/12/2026; trigger 060 kiểm). */
+export function giaTriDenCapLai(gcnGoc: { giaTriDen: NgayISO }): NgayISO | null {
+  return chuanNgay(gcnGoc.giaTriDen)
+}

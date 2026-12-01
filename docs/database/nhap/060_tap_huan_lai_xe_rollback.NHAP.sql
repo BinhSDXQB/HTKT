@@ -1,4 +1,4 @@
--- Hoàn nguyên migration 060 (NHÁP v3): gỡ 8 bảng tập huấn lái xe KDVT và 7 hàm.
+-- Hoàn nguyên migration 060 (NHÁP v4): gỡ 9 bảng tập huấn lái xe KDVT và 9 hàm.
 -- MẤT DỮ LIỆU CÓ CHỦ Ý: đợt, lớp, học viên, kết quả, QĐ công nhận, GCN, người phụ trách.
 -- Từ chối nếu đã có kết quả được công nhận hoặc đã có GCN: đó là hồ sơ phải lưu 05 năm (NĐ 218 Đ4 k1 điểm d),
 -- phải sao lưu và xử lý trước. Chạy lại được: bảng không tồn tại thì không làm gì.
@@ -15,6 +15,7 @@ DO $$ BEGIN
   IF to_regclass('public.tap_huan_ket_qua') IS NOT NULL THEN LOCK TABLE public.tap_huan_ket_qua IN ACCESS EXCLUSIVE MODE; END IF;
   IF to_regclass('public.tap_huan_qd_cong_nhan') IS NOT NULL THEN LOCK TABLE public.tap_huan_qd_cong_nhan IN ACCESS EXCLUSIVE MODE; END IF;
   IF to_regclass('public.tap_huan_dot') IS NOT NULL THEN LOCK TABLE public.tap_huan_dot IN ACCESS EXCLUSIVE MODE; END IF;
+  IF to_regclass('public.tap_huan_dinh_chinh') IS NOT NULL THEN LOCK TABLE public.tap_huan_dinh_chinh IN ACCESS EXCLUSIVE MODE; END IF;
 END $$;
 
 -- v2 (Codex #6): từ chối khi còn BẤT KỲ hồ sơ kết quả nào — GCN, kết quả (kể cả chưa công nhận, người trượt),
@@ -40,6 +41,12 @@ BEGIN
       RAISE EXCEPTION 'Còn % quyết định công nhận: sao lưu rồi xử lý trước khi hoàn nguyên', n;
     END IF;
   END IF;
+  IF to_regclass('public.tap_huan_dinh_chinh') IS NOT NULL THEN
+    EXECUTE 'SELECT count(*) FROM public.tap_huan_dinh_chinh' INTO n;
+    IF n > 0 THEN
+      RAISE EXCEPTION 'Còn % bản đính chính: sao lưu rồi xử lý trước khi hoàn nguyên', n;
+    END IF;
+  END IF;
   IF to_regclass('public.tap_huan_dot') IS NOT NULL THEN
     EXECUTE 'SELECT count(*) FROM public.tap_huan_dot WHERE "ngayBienBanTongKet" IS NOT NULL' INTO n;
     IF n > 0 THEN
@@ -50,6 +57,7 @@ END $$;
 
 -- DROP TABLE kéo theo trigger của bảng đó; không cần tắt trigger.
 DROP TABLE IF EXISTS public.tap_huan_gcn;
+DROP TABLE IF EXISTS public.tap_huan_dinh_chinh;
 DROP TABLE IF EXISTS public.tap_huan_ket_qua;
 DROP TABLE IF EXISTS public.tap_huan_qd_cong_nhan;
 DROP TABLE IF EXISTS public.tap_huan_hoc_vien;
@@ -65,6 +73,8 @@ DROP FUNCTION IF EXISTS public.tap_huan_gcn_kiem();
 DROP FUNCTION IF EXISTS public.tap_huan_dot_kiem();
 DROP FUNCTION IF EXISTS public.tap_huan_lop_kiem();
 DROP FUNCTION IF EXISTS public.tap_huan_dot_da_chot(text);
+DROP FUNCTION IF EXISTS public.tap_huan_dinh_chinh_khoa();
+DROP FUNCTION IF EXISTS public.tap_huan_dinh_chinh_hoc_vien(text, text, jsonb, text, text, date, text);
 -- Tên hàm của bản nháp v1 (nếu bản sao từng áp v1)
 DROP FUNCTION IF EXISTS public.tap_huan_qd_khoa();
 DROP FUNCTION IF EXISTS public.tap_huan_lop_cap_nhat();

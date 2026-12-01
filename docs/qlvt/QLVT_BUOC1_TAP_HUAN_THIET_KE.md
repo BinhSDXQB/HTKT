@@ -1,6 +1,6 @@
 # QLVT Bước 1 — Tập huấn nghiệp vụ vận tải cho lái xe KDVT: thiết kế nháp
 
-Trạng thái: **PROPOSED**, soạn 01/12/2026. Đã có hàm thuần + test và migration NHÁP v3 (thử trên bản sao 107/107, Codex 2 vòng); CHƯA áp CSDL thật, chưa có API, giao diện.
+Trạng thái: **PROPOSED**, soạn 01/12/2026. Đã có hàm thuần + test và migration NHÁP v6 (thử trên bản sao 145/145, Codex 4 vòng); CHƯA áp CSDL thật, chưa có API, giao diện.
 Cấp việc: **L** (bảng mới, mẫu pháp lý, dữ liệu cá nhân của lái xe). Người dùng đã trả lời 6 câu ở mục 8 ngày 01/12/2026.
 Liên quan: `docs/qlvt/QLVT_KHAO_SAT_V11.md` §6 (phương án C, Bước 1), §7 câu 4.
 
@@ -136,7 +136,46 @@ Không dùng LLM cho bất kỳ quy tắc nào ở trên.
 
 ## 12. Việc còn mở
 
-1. **Đính chính sau công nhận (Codex vòng 2 #9):** hiện CSDL chặn tuyệt đối mọi sửa đổi học viên, kết quả đã công nhận, và GCN chỉ được thu hồi. Đề xuất (PROPOSED): bảng `tap_huan_dinh_chinh` lưu bản gốc, trường sửa, lý do, số văn bản đính chính, người thực hiện; cấp GCN mới (số mới) và thu hồi GCN cũ với lý do "cấp lại do đính chính". Cần người dùng duyệt trước khi làm.
+1. **Đính chính sau công nhận:** người dùng duyệt làm (01/12/2026), xem §13.
 2. Định dạng số GCN `<4 số>/<năm>/GCNTH-SXD`: chờ người dùng duyệt (§8.2).
 3. Áp migration 060 vào CSDL thật: HIGH, hỏi riêng, ngoài giờ, sao lưu trước.
 4. API, giao diện, in GCN 90 × 60 mm, mẫu QĐ tổ chức và QĐ công nhận: chưa làm.
+
+## 13. Đính chính thông tin học viên và cấp lại GCN (người dùng duyệt 01/12/2026)
+
+Phạm vi: chỉ sửa **thông tin nhân thân in trên GCN**: họ tên, ngày sinh, địa chỉ thường trú, số định danh. KHÔNG sửa điểm, số giờ dự, lớp, kết quả qua đường này: sai điểm hay sai kết quả là việc phúc tra, xử lý theo quyết định riêng và nằm ngoài Bước 1 (UNKNOWN: chưa có căn cứ quy trình phúc tra trong kho).
+
+Cách làm (migration 060 v6):
+1. Bảng `tap_huan_dinh_chinh`: học viên, giá trị cũ, giá trị mới (đủ 4 trường), lý do, số và ngày văn bản đính chính, người thực hiện, thời điểm (trigger đặt), cờ "đã áp dụng". Bản mới phải ở trạng thái chưa áp dụng; không xoá; cờ chỉ được bật từ bên trong trigger học viên.
+2. Hàm CSDL `tap_huan_dinh_chinh_hoc_vien(...)`: chuẩn hoá (bỏ khoảng trắng đầu/cuối; số định danh bỏ mọi khoảng trắng, như `lapNoiDungDinhChinh`), ghi bản đính chính rồi sửa học viên trong cùng giao dịch.
+3. Trigger học viên chỉ cho sửa học viên đã khoá khi có đúng một bản đính chính **chưa áp dụng**, tạo trong cùng giao dịch, cùng học viên, giá trị cũ/mới khớp từng trường, các cột khác không đổi, 4 trường không trống. Trigger đánh dấu "đã áp dụng" và **thu hồi mọi GCN đang hiệu lực** của học viên (ghi liên kết bản đính chính). Đặt ở trigger để mọi đường đính chính được chấp nhận đều để vết và thu hồi GCN cũ.
+4. Cấp lại GCN: số mới, `capLaiTuId` trỏ GCN cũ **bị thu hồi do chính bản đính chính đó**; GCN thu hồi vì lý do khác không cấp lại được. Mỗi kết quả tối đa một GCN gốc và một GCN đang hiệu lực; mỗi GCN cấp lại tối đa một lần; không cấp lại khi GCN gốc đã hết giá trị.
+5. GCN lưu **ảnh chụp nhân thân** lúc cấp (trigger điền từ học viên), dùng để in.
+6. **Giá trị đến của GCN cấp lại giữ nguyên như GCN gốc**: cấp lại vì sửa thông tin không phải tập huấn lại, nên không kéo dài thời hạn 05 năm. Codex nhận xét câu "05 năm kể từ ngày cấp" (NĐ 218 Đ4 k3 điểm c) cũng có thể đọc là tính từ ngày cấp lại; văn bản không nói rõ. **Người dùng chốt giữ hạn gốc (01/12/2026)**, theo phía chặt.
+
+Giới hạn còn lại: ứng dụng dùng chung một tài khoản CSDL. CSDL bảo đảm mọi lần vượt khoá đều có bản đính chính khớp dữ liệu và thu hồi GCN cũ, nhưng "người thực hiện", "lý do", "văn bản" do ứng dụng khai: CSDL không xác thực được con người. Tầng API phải lấy người thực hiện từ phiên đăng nhập và chỉ cho người trong `tap_huan_phu_trach` gọi.
+
+### Phản biện Codex cho phần đính chính (01/12/2026)
+
+Vòng 3 (bản v4), 7 phát hiện, tôi kiểm chứng cả 7 đúng và đã sửa:
+
+| # | Phát hiện | Mức | Xử lý |
+|---|---|---|---|
+| 1 | Cuộc đua cấp hai GCN gốc (cấp rồi thu hồi chưa commit) | BLOCKER | Khoá kết quả FOR UPDATE khi cấp; chỉ mục duy nhất GCN gốc theo kết quả. Thử bằng hai kết nối |
+| 2 | Ứng dụng tự tạo bản "đã áp dụng" hoặc tự bật cờ | BLOCKER | Bản mới buộc chưa áp dụng; cờ chỉ bật từ trigger (`pg_trigger_depth() >= 2`) |
+| 3 | Đường trực tiếp vượt kiểm tra nội dung (xoá ngày sinh) | HIGH | Cấm để trống 4 trường; bản đính chính phải tạo trong cùng giao dịch |
+| 4 | Hồi sinh GCN thu hồi vì lý do khác | HIGH | Cột `thuHoiDinhChinhId`; cấp lại đòi đúng bản đính chính đã thu hồi GCN cũ |
+| 5 | GCN in thông tin cũ; đính chính không buộc thu hồi | HIGH | Ảnh chụp nhân thân trên GCN; tự thu hồi GCN đang hiệu lực |
+| 6 | Chuẩn hoá khoảng trắng lệch TS/SQL | MEDIUM | SQL chuẩn hoá như TS |
+| 7 | Cấp lại sau khi GCN gốc hết hạn | MEDIUM | Chặn |
+
+Vòng xác nhận (bản v5), 4 phát hiện, cả 4 đúng và đã sửa (v6):
+
+| # | Phát hiện | Mức | Xử lý |
+|---|---|---|---|
+| 1 | Đường trực tiếp không thu hồi GCN (thu hồi chỉ nằm trong hàm) | HIGH | Chuyển thu hồi vào trigger học viên |
+| 2 | Liên kết thu hồi dựa vào biến giao dịch và mốc giờ do bên gọi kiểm soát | HIGH | Chỉ ghi được từ trong trigger (`pg_trigger_depth() >= 2`); mốc giờ do trigger đặt |
+| 3 | `now()` là giờ bắt đầu giao dịch, so mốc giờ chặn nhầm đính chính hợp lệ | MEDIUM | Bỏ so mốc giờ |
+| 4 | `btrim` chỉ bỏ dấu cách: họ tên chỉ có tab lọt | MEDIUM | "Không trống" = `~ '\S'` ở mọi chỗ |
+
+Bằng chứng sau sửa: bản sao 145/145 PASS, gồm từng kịch bản tấn công trên, đường trực tiếp vẫn để vết và tự thu hồi GCN, mốc giờ bên gọi bị bỏ, 3 cuộc đua ghi đồng thời. Test TS 14/14; `npm test` 373/373; ESLint 0 lỗi.

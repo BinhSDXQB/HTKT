@@ -1,11 +1,11 @@
 -- ============================================================================
--- Migration 060 (NHÁP v3) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
--- Trạng thái: NHÁP 01/12/2026, v3 sau Codex vòng 2. Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
+-- Migration 060 (NHÁP v6) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
+-- Trạng thái: NHÁP 01/12/2026, v5: đính chính thông tin học viên + cấp lại GCN (người dùng duyệt 01/12/2026), đã sửa theo Codex vòng 3 và vòng xác nhận (v6). Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
 -- Thiết kế: docs/qlvt/QLVT_BUOC1_TAP_HUAN_THIET_KE.md. Hàm tính: app/lib/qlvt/tap-huan.ts.
 -- Căn cứ: NĐ 158/2024 Đ12 k1–k4; NĐ 218/2026 Đ4 (thay Đ12 k5–k7), hiệu lực 10/8/2026; mẫu GCN Phụ lục VI NĐ 158.
 -- Hoàn tác: 060_tap_huan_lai_xe_rollback.NHAP.sql.
 --
--- Chỉ THÊM 8 bảng + 7 hàm (6 hàm trigger, 1 hàm phụ tap_huan_dot_da_chot); không sửa bảng cũ, không đổi dữ liệu hiện có → tương thích ngược.
+-- Chỉ THÊM 9 bảng + 9 hàm (7 hàm trigger, hàm phụ tap_huan_dot_da_chot, hàm tap_huan_dinh_chinh_hoc_vien); không sửa bảng cũ, không đổi dữ liệu hiện có → tương thích ngược.
 --
 -- Quyết định thiết kế:
 --   - Trạng thái đợt/lớp KHÔNG lưu cờ; suy ra từ dữ liệu (có QĐ tổ chức, có kết quả, có QĐ công nhận…).
@@ -31,6 +31,23 @@
 --     để kiểm; kiểm tra chạy sau khi đã có khoá (READ COMMITTED đọc lại bản mới nhất).
 --   - Số định danh (CCCD) lưu nguyên để in GCN; che ở tầng ứng dụng, chỉ người trong tap_huan_phu_trach và quản trị
 --     xem đủ (quyết định 8.6). Không có bảng nào cho AI ghi.
+--   - Đính chính (v4): chỉ 4 trường nhân thân in trên GCN (họ tên, ngày sinh, địa chỉ thường trú, số định danh), qua hàm
+--     tap_huan_dinh_chinh_hoc_vien: ghi bản đính chính (giá trị cũ, mới, lý do, văn bản, người thực hiện) rồi sửa học viên.
+--     Trigger học viên chỉ cho vượt khoá khi có đúng MỘT bản đính chính chưa áp dụng khớp từng trường, rồi đánh dấu đã
+--     áp dụng (không dùng lại). Bản đính chính chỉ thêm, không xoá, không sửa (trừ cờ đã áp dụng).
+--     Bản đính chính phải tạo ở trạng thái "chưa áp dụng" và chỉ được đánh dấu "đã áp dụng" từ bên trong trigger học viên
+--     (pg_trigger_depth() >= 2), trong cùng giao dịch tạo ra nó (Codex vòng 3 #2, #3). Nhân thân sau đính chính không được trống.
+--     Chính TRIGGER học viên (không phải hàm) THU HỒI mọi GCN đang hiệu lực của học viên khi chấp nhận một đính chính, nên
+--     mọi đường đính chính được chấp nhận đều thu hồi GCN cũ; liên kết thuHoiDinhChinhId chỉ ghi được từ trong trigger
+--     (pg_trigger_depth() >= 2). Mốc giờ (thucHienLuc, createdAt) do trigger đặt, không lấy từ bên gọi, và không dùng để
+--     chứng minh thứ tự (Codex xác nhận #1–#3). "Không trống" = có ít nhất một ký tự không phải khoảng trắng (~ '\S') (#4).
+--     Cấp lại GCN: số mới, trỏ GCN cũ (capLaiTuId) đã bị thu hồi DO CHÍNH bản đính chính đó (dinhChinhId =
+--     cu.thuHoiDinhChinhId) — GCN thu hồi vì lý do khác không cấp lại được (Codex vòng 3 #4). Giữ nguyên "giá trị đến" của GCN
+--     gốc (người dùng chốt 01/12/2026); không cấp lại khi GCN gốc đã hết hạn (#7). Mỗi kết quả tối đa một GCN gốc và
+--     một GCN đang hiệu lực; cấp GCN tuần tự hoá theo kết quả (khoá FOR UPDATE) (Codex vòng 3 #1).
+--     GCN lưu ẢNH CHỤP nhân thân lúc cấp (trigger điền từ học viên), dùng để in; đính chính sau đó không làm đổi GCN đã cấp.
+--     Giới hạn còn lại: ứng dụng dùng chung một tài khoản CSDL nên "người thực hiện", "lý do" do ứng dụng khai; CSDL bảo đảm có
+--     vết và khớp dữ liệu, không xác thực được con người.
 --   - Bảng truy cập bằng SQL thô (không thêm model Prisma), như 058.
 -- ============================================================================
 
@@ -122,7 +139,7 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_hoc_vien (
   CONSTRAINT tap_huan_hoc_vien_dangky_fk FOREIGN KEY ("dotId", "dangKyId") REFERENCES public.tap_huan_don_vi_dang_ky ("dotId", "id"),
   CONSTRAINT tap_huan_hoc_vien_dinhdanh_chk CHECK ("soDinhDanh" IS NULL OR "soDinhDanh" ~ '^([0-9]{9}|[0-9]{12})$'),
   CONSTRAINT tap_huan_hoc_vien_gio_chk CHECK ("soGioDu" IS NULL OR ("soGioDu" >= 0 AND "soGioDu" <> 'NaN')),
-  CONSTRAINT tap_huan_hoc_vien_hoten_chk CHECK (btrim("hoTen") <> '')
+  CONSTRAINT tap_huan_hoc_vien_hoten_chk CHECK ("hoTen" ~ '\S')
 );
 CREATE INDEX IF NOT EXISTS tap_huan_hoc_vien_dot_idx ON public.tap_huan_hoc_vien ("dotId");
 CREATE INDEX IF NOT EXISTS tap_huan_hoc_vien_lop_idx ON public.tap_huan_hoc_vien ("dotId", "lopId");
@@ -168,28 +185,70 @@ CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_ket_qua_hv_lan_uq ON public.tap_huan_
 CREATE INDEX IF NOT EXISTS tap_huan_ket_qua_qd_idx ON public.tap_huan_ket_qua ("qdCongNhanId");
 CREATE INDEX IF NOT EXISTS tap_huan_ket_qua_nhapboi_idx ON public.tap_huan_ket_qua ("nhapBoiId");
 
+-- 6a. Đính chính thông tin nhân thân học viên (v4). giaTriCu/giaTriMoi: đủ 4 khoá hoTen, ngaySinh, diaChiThuongTru, soDinhDanh.
+CREATE TABLE IF NOT EXISTS public.tap_huan_dinh_chinh (
+  "id"              text PRIMARY KEY,
+  "hocVienId"       text        NOT NULL REFERENCES public.tap_huan_hoc_vien("id"),
+  "giaTriCu"        jsonb       NOT NULL,
+  "giaTriMoi"       jsonb       NOT NULL,
+  "lyDo"            text        NOT NULL,
+  "soVbDinhChinh"   text        NOT NULL,
+  "ngayVbDinhChinh" date        NOT NULL,
+  "nguoiThucHienId" text        NOT NULL REFERENCES public.users("id"),
+  "thucHienLuc"     timestamptz NOT NULL DEFAULT now(),
+  "daApDung"        boolean     NOT NULL DEFAULT false,
+  CONSTRAINT tap_huan_dinh_chinh_khoa_chk CHECK (
+    "giaTriCu" ?& ARRAY['hoTen', 'ngaySinh', 'diaChiThuongTru', 'soDinhDanh']
+    AND "giaTriMoi" ?& ARRAY['hoTen', 'ngaySinh', 'diaChiThuongTru', 'soDinhDanh']
+    AND "giaTriCu" <> "giaTriMoi"),
+  CONSTRAINT tap_huan_dinh_chinh_lydo_chk CHECK ("lyDo" ~ '\S' AND "soVbDinhChinh" ~ '\S'),
+  CONSTRAINT tap_huan_dinh_chinh_ngay_chk CHECK ("ngayVbDinhChinh" >= DATE '2026-08-10')
+);
+CREATE INDEX IF NOT EXISTS tap_huan_dinh_chinh_hv_idx ON public.tap_huan_dinh_chinh ("hocVienId");
+CREATE INDEX IF NOT EXISTS tap_huan_dinh_chinh_nguoi_idx ON public.tap_huan_dinh_chinh ("nguoiThucHienId");
+
 -- 7. Giấy chứng nhận (Phụ lục VI NĐ 158)
 CREATE TABLE IF NOT EXISTS public.tap_huan_gcn (
-  "id"          text PRIMARY KEY,
-  "ketQuaId"    text        NOT NULL REFERENCES public.tap_huan_ket_qua("id"),
-  "soGcn"       text        NOT NULL,
-  "ngayCap"     date        NOT NULL,
-  "giaTriDen"   date        NOT NULL,
-  "nguoiKy"     text,
-  "daThuHoi"    boolean     NOT NULL DEFAULT false,
-  "lyDoThuHoi"  text,
-  "createdById" text        REFERENCES public.users("id") ON DELETE SET NULL,
-  "createdAt"   timestamptz NOT NULL DEFAULT now(),
+  "id"                text PRIMARY KEY,
+  "ketQuaId"          text        NOT NULL REFERENCES public.tap_huan_ket_qua("id"),
+  "soGcn"             text        NOT NULL,
+  "ngayCap"           date        NOT NULL,
+  "giaTriDen"         date        NOT NULL,
+  "nguoiKy"           text,
+  -- Ảnh chụp nhân thân in trên GCN, trigger điền từ học viên lúc cấp (giá trị ứng dụng gửi bị ghi đè).
+  "hoTen"             text        NOT NULL,
+  "ngaySinh"          date        NOT NULL,
+  "diaChiThuongTru"   text        NOT NULL,
+  "soDinhDanh"        text        NOT NULL,
+  "daThuHoi"          boolean     NOT NULL DEFAULT false,
+  "lyDoThuHoi"        text,
+  -- Thu hồi do đính chính: chỉ trigger học viên ghi được, khi chấp nhận một đính chính (trigger GCN kiểm).
+  "thuHoiDinhChinhId" text        REFERENCES public.tap_huan_dinh_chinh("id"),
+  -- Cấp lại do đính chính: trỏ GCN đã thu hồi và bản đính chính đã thu hồi nó.
+  "capLaiTuId"        text        REFERENCES public.tap_huan_gcn("id"),
+  "dinhChinhId"       text        REFERENCES public.tap_huan_dinh_chinh("id"),
+  "createdById"       text        REFERENCES public.users("id") ON DELETE SET NULL,
+  "createdAt"         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT tap_huan_gcn_caplai_chk CHECK (("capLaiTuId" IS NULL) = ("dinhChinhId" IS NULL)),
   CONSTRAINT tap_huan_gcn_ngaycap_chk CHECK ("ngayCap" >= DATE '2026-08-10'),
   -- Ngày cấp + 05 năm − 01 ngày. PostgreSQL cộng 5 năm vào 29/02 ra 28/02 (năm thứ 5 không bao giờ nhuận),
   -- mã ứng dụng ra 01/03 − 1 = 28/02: nên 29/02 lấy thẳng mốc, ngày khác lấy mốc − 1.
-  CONSTRAINT tap_huan_gcn_giatri_chk CHECK ("giaTriDen" = CASE
+  -- GCN cấp lại: giữ "giá trị đến" của GCN gốc (trigger kiểm), không theo ngày cấp mới.
+  CONSTRAINT tap_huan_gcn_giatri_chk CHECK ("capLaiTuId" IS NOT NULL OR "giaTriDen" = CASE
     WHEN to_char("ngayCap", 'MM-DD') = '02-29' THEN ("ngayCap" + interval '5 years')::date
     ELSE ("ngayCap" + interval '5 years')::date - 1 END),
-  CONSTRAINT tap_huan_gcn_thuhoi_chk CHECK ("daThuHoi" OR "lyDoThuHoi" IS NULL)
+  CONSTRAINT tap_huan_gcn_thuhoi_chk CHECK (
+    ("daThuHoi" AND coalesce("lyDoThuHoi", '') ~ '\S')
+    OR (NOT "daThuHoi" AND "lyDoThuHoi" IS NULL AND "thuHoiDinhChinhId" IS NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_so_uq ON public.tap_huan_gcn ("soGcn");
-CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_ketqua_uq ON public.tap_huan_gcn ("ketQuaId");
+-- Mỗi kết quả: tối đa MỘT GCN gốc, MỘT GCN đang hiệu lực; mỗi GCN cấp lại tối đa một lần; mỗi bản đính chính dùng một lần.
+CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_ketqua_goc_uq ON public.tap_huan_gcn ("ketQuaId") WHERE "capLaiTuId" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_ketqua_hieuluc_uq ON public.tap_huan_gcn ("ketQuaId") WHERE NOT "daThuHoi";
+CREATE INDEX IF NOT EXISTS tap_huan_gcn_ketqua_idx ON public.tap_huan_gcn ("ketQuaId");
+CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_caplai_uq ON public.tap_huan_gcn ("capLaiTuId");
+CREATE UNIQUE INDEX IF NOT EXISTS tap_huan_gcn_dinhchinh_uq ON public.tap_huan_gcn ("dinhChinhId");
+CREATE INDEX IF NOT EXISTS tap_huan_gcn_thuhoidc_idx ON public.tap_huan_gcn ("thuHoiDinhChinhId");
 CREATE INDEX IF NOT EXISTS tap_huan_gcn_giatri_idx ON public.tap_huan_gcn ("giaTriDen");
 CREATE INDEX IF NOT EXISTS tap_huan_gcn_createdby_idx ON public.tap_huan_gcn ("createdById");
 
@@ -296,7 +355,7 @@ BEGIN
       RAISE EXCEPTION 'Quyết định công nhận (%) trước ngày kiểm tra (%)', qd."ngayQd", NEW."ngayKiemTra";
     END IF;
     IF hv."lopId" IS NULL OR hv."ngaySinh" IS NULL OR hv."soDinhDanh" IS NULL
-       OR coalesce(btrim(hv."diaChiThuongTru"), '') = '' THEN
+       OR coalesce(hv."diaChiThuongTru", '') !~ '\S' OR hv."hoTen" !~ '\S' THEN
       RAISE EXCEPTION 'Học viên % chưa đủ lớp, ngày sinh, địa chỉ thường trú, số định danh: chưa công nhận được', hv."hoTen";
     END IF;
     SELECT "tongGioHoc" INTO gio_lop FROM public.tap_huan_lop WHERE "id" = hv."lopId" FOR SHARE;
@@ -314,11 +373,41 @@ CREATE TRIGGER tap_huan_ket_qua_kiem_trg BEFORE INSERT OR UPDATE OR DELETE ON pu
 -- (b) Học viên: không đổi đợt; có kết quả đã công nhận thì không sửa, không xoá. Đợt đã chốt: không xoá học viên,
 --     chỉ được ĐIỀN trường đang trống (lớp, ngày sinh, địa chỉ, số định danh, số giờ dự) và ghi chú, không ghi đè.
 CREATE OR REPLACE FUNCTION public.tap_huan_hoc_vien_khoa() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_dc text; d public.tap_huan_dinh_chinh%ROWTYPE;
 BEGIN
   IF TG_OP = 'UPDATE' AND NEW."dotId" IS DISTINCT FROM OLD."dotId" THEN
     RAISE EXCEPTION 'Không chuyển học viên sang đợt khác; xoá và nhập lại ở đợt mới';
   END IF;
   PERFORM 1 FROM public.tap_huan_dot WHERE "id" = OLD."dotId" FOR NO KEY UPDATE;
+  -- Đính chính (v4): biến giao dịch tap_huan.dinh_chinh do hàm tap_huan_dinh_chinh_hoc_vien đặt. Ai tự đặt biến cũng
+  -- phải có bản đính chính chưa áp dụng khớp từng trường, nên mọi lần vượt khoá đều có vết.
+  v_dc := nullif(current_setting('tap_huan.dinh_chinh', true), '');
+  IF TG_OP = 'UPDATE' AND v_dc IS NOT NULL THEN
+    SELECT * INTO d FROM public.tap_huan_dinh_chinh WHERE "id" = v_dc FOR UPDATE;
+    IF d."id" IS NULL OR d."daApDung" OR d."hocVienId" <> OLD."id" OR d."thucHienLuc" <> now()
+       OR d."giaTriCu" <> jsonb_build_object('hoTen', OLD."hoTen", 'ngaySinh', OLD."ngaySinh",
+                                             'diaChiThuongTru', OLD."diaChiThuongTru", 'soDinhDanh', OLD."soDinhDanh")
+       OR d."giaTriMoi" <> jsonb_build_object('hoTen', NEW."hoTen", 'ngaySinh', NEW."ngaySinh",
+                                              'diaChiThuongTru', NEW."diaChiThuongTru", 'soDinhDanh', NEW."soDinhDanh")
+       OR (NEW."id", NEW."lopId", NEW."dangKyId", NEW."soGioDu", NEW."ghiChu", NEW."createdAt")
+          IS DISTINCT FROM (OLD."id", OLD."lopId", OLD."dangKyId", OLD."soGioDu", OLD."ghiChu", OLD."createdAt") THEN
+      RAISE EXCEPTION 'Đính chính % không khớp bản đính chính chưa áp dụng của học viên %', v_dc, OLD."id";
+    END IF;
+    IF coalesce(NEW."hoTen", '') !~ '\S' OR NEW."ngaySinh" IS NULL OR NEW."soDinhDanh" IS NULL
+       OR coalesce(NEW."diaChiThuongTru", '') !~ '\S' THEN
+      RAISE EXCEPTION 'Đính chính không được để trống họ tên, ngày sinh, địa chỉ thường trú, số định danh';
+    END IF;
+    UPDATE public.tap_huan_dinh_chinh SET "daApDung" = true WHERE "id" = v_dc;
+    -- GCN đang hiệu lực mang thông tin cũ: thu hồi, ghi liên kết bản đính chính (để cấp lại số mới). Đặt ở trigger để
+    -- mọi đường đính chính được chấp nhận đều thu hồi (Codex xác nhận #1).
+    UPDATE public.tap_huan_gcn g
+       SET "daThuHoi" = true, "lyDoThuHoi" = 'Thu hồi do đính chính thông tin theo văn bản ' || d."soVbDinhChinh",
+           "thuHoiDinhChinhId" = v_dc
+      FROM public.tap_huan_ket_qua k
+     WHERE g."ketQuaId" = k."id" AND k."hocVienId" = OLD."id" AND NOT g."daThuHoi";
+    NEW."updatedAt" := now();
+    RETURN NEW;
+  END IF;
   IF EXISTS (SELECT 1 FROM public.tap_huan_ket_qua WHERE "hocVienId" = OLD."id" AND "qdCongNhanId" IS NOT NULL) THEN
     RAISE EXCEPTION 'Học viên % đã có kết quả được công nhận: không được sửa hoặc xoá', OLD."id";
   END IF;
@@ -366,10 +455,12 @@ DROP TRIGGER IF EXISTS tap_huan_qd_kiem_trg ON public.tap_huan_qd_cong_nhan;
 CREATE TRIGGER tap_huan_qd_kiem_trg BEFORE INSERT OR UPDATE OR DELETE ON public.tap_huan_qd_cong_nhan
   FOR EACH ROW EXECUTE FUNCTION public.tap_huan_qd_kiem();
 
--- (d) GCN: chỉ cấp cho kết quả ĐẠT (>= 5) đã có QĐ công nhận; ngày cấp không trước ngày QĐ.
+-- (d) GCN: chỉ cấp cho kết quả ĐẠT (>= 5) đã có QĐ công nhận; ngày cấp không trước ngày QĐ. Cấp tuần tự theo kết quả.
 --     Sau khi cấp: chỉ được chuyển sang "thu hồi" (kèm lý do), không sửa nội dung khác, không xoá.
+--     Thứ tự khoá: kết quả → học viên → GCN cũ (hàm đính chính: học viên → đợt → GCN; không vòng).
 CREATE OR REPLACE FUNCTION public.tap_huan_gcn_kiem() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE kq public.tap_huan_ket_qua%ROWTYPE; ngay_qd date;
+DECLARE kq public.tap_huan_ket_qua%ROWTYPE; hv public.tap_huan_hoc_vien%ROWTYPE; ngay_qd date;
+        cu public.tap_huan_gcn%ROWTYPE; d public.tap_huan_dinh_chinh%ROWTYPE; v_dc text;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Không xoá Giấy chứng nhận %; dùng thu hồi', OLD."soGcn";
@@ -378,14 +469,27 @@ BEGIN
     IF OLD."daThuHoi" THEN
       RAISE EXCEPTION 'Giấy chứng nhận % đã thu hồi: không được sửa', OLD."soGcn";
     END IF;
-    IF (NEW."id", NEW."ketQuaId", NEW."soGcn", NEW."ngayCap", NEW."giaTriDen", NEW."nguoiKy", NEW."createdById", NEW."createdAt")
-       IS DISTINCT FROM (OLD."id", OLD."ketQuaId", OLD."soGcn", OLD."ngayCap", OLD."giaTriDen", OLD."nguoiKy", OLD."createdById", OLD."createdAt")
+    IF (NEW."id", NEW."ketQuaId", NEW."soGcn", NEW."ngayCap", NEW."giaTriDen", NEW."nguoiKy", NEW."createdById", NEW."createdAt",
+        NEW."capLaiTuId", NEW."dinhChinhId", NEW."hoTen", NEW."ngaySinh", NEW."diaChiThuongTru", NEW."soDinhDanh")
+       IS DISTINCT FROM (OLD."id", OLD."ketQuaId", OLD."soGcn", OLD."ngayCap", OLD."giaTriDen", OLD."nguoiKy", OLD."createdById", OLD."createdAt",
+        OLD."capLaiTuId", OLD."dinhChinhId", OLD."hoTen", OLD."ngaySinh", OLD."diaChiThuongTru", OLD."soDinhDanh")
        OR NOT NEW."daThuHoi" THEN
       RAISE EXCEPTION 'Giấy chứng nhận % đã cấp: chỉ được thu hồi', OLD."soGcn";
     END IF;
+    -- Thu hồi do đính chính: chỉ từ trong trigger học viên (độ sâu >= 2), khớp biến giao dịch, bản đã áp dụng, đúng học viên.
+    IF NEW."thuHoiDinhChinhId" IS NOT NULL THEN
+      v_dc := nullif(current_setting('tap_huan.dinh_chinh', true), '');
+      SELECT * INTO d FROM public.tap_huan_dinh_chinh WHERE "id" = NEW."thuHoiDinhChinhId";
+      IF pg_trigger_depth() < 2 OR v_dc IS DISTINCT FROM NEW."thuHoiDinhChinhId" OR d."id" IS NULL OR NOT d."daApDung"
+         OR d."hocVienId" <> (SELECT "hocVienId" FROM public.tap_huan_ket_qua WHERE "id" = OLD."ketQuaId") THEN
+        RAISE EXCEPTION 'Thu hồi do đính chính chỉ do hệ thống thực hiện khi chấp nhận đính chính';
+      END IF;
+    END IF;
     RETURN NEW;
   END IF;
-  SELECT * INTO kq FROM public.tap_huan_ket_qua WHERE "id" = NEW."ketQuaId" FOR SHARE;
+
+  -- INSERT. Khoá loại trừ kết quả: mọi lần cấp cho cùng kết quả chạy tuần tự (Codex vòng 3 #1).
+  SELECT * INTO kq FROM public.tap_huan_ket_qua WHERE "id" = NEW."ketQuaId" FOR UPDATE;
   IF kq."id" IS NULL OR kq."diem" < 5 THEN
     RAISE EXCEPTION 'Chỉ cấp Giấy chứng nhận cho kết quả từ 5 điểm trở lên';
   END IF;
@@ -396,8 +500,39 @@ BEGIN
   IF NEW."ngayCap" < ngay_qd THEN
     RAISE EXCEPTION 'Ngày cấp Giấy chứng nhận trước ngày quyết định công nhận';
   END IF;
-  IF NEW."daThuHoi" THEN
+  IF NEW."daThuHoi" OR NEW."thuHoiDinhChinhId" IS NOT NULL THEN
     RAISE EXCEPTION 'Không tạo Giấy chứng nhận ở trạng thái đã thu hồi';
+  END IF;
+  NEW."createdAt" := now();
+  -- Ảnh chụp nhân thân từ học viên (khoá chia sẻ: đính chính song song phải chờ hoặc GCN phải chờ đính chính xong)
+  SELECT * INTO hv FROM public.tap_huan_hoc_vien WHERE "id" = kq."hocVienId" FOR SHARE;
+  NEW."hoTen" := hv."hoTen";
+  NEW."ngaySinh" := hv."ngaySinh";
+  NEW."diaChiThuongTru" := hv."diaChiThuongTru";
+  NEW."soDinhDanh" := hv."soDinhDanh";
+  IF NEW."capLaiTuId" IS NULL THEN
+    -- Cấp lần đầu: kết quả chưa từng có GCN (kể cả đã thu hồi) — cấp lại phải qua đính chính.
+    IF EXISTS (SELECT 1 FROM public.tap_huan_gcn WHERE "ketQuaId" = NEW."ketQuaId") THEN
+      RAISE EXCEPTION 'Kết quả đã có Giấy chứng nhận; cấp lại phải kèm bản đính chính và GCN cũ đã thu hồi';
+    END IF;
+  ELSE
+    SELECT * INTO cu FROM public.tap_huan_gcn WHERE "id" = NEW."capLaiTuId" FOR UPDATE;
+    IF cu."id" IS NULL OR cu."ketQuaId" <> NEW."ketQuaId" OR NOT cu."daThuHoi" THEN
+      RAISE EXCEPTION 'GCN cấp lại phải trỏ GCN cũ của cùng kết quả và GCN cũ đã thu hồi';
+    END IF;
+    IF cu."thuHoiDinhChinhId" IS DISTINCT FROM NEW."dinhChinhId" THEN
+      RAISE EXCEPTION 'Chỉ cấp lại GCN đã bị thu hồi do chính bản đính chính này (GCN thu hồi vì lý do khác không cấp lại)';
+    END IF;
+    SELECT * INTO d FROM public.tap_huan_dinh_chinh WHERE "id" = NEW."dinhChinhId";
+    IF d."id" IS NULL OR NOT d."daApDung" OR d."hocVienId" <> kq."hocVienId" THEN
+      RAISE EXCEPTION 'Bản đính chính không thuộc học viên này hoặc chưa áp dụng';
+    END IF;
+    IF NEW."giaTriDen" <> cu."giaTriDen" OR NEW."ngayCap" < cu."ngayCap" OR NEW."ngayCap" < d."ngayVbDinhChinh" THEN
+      RAISE EXCEPTION 'GCN cấp lại giữ "giá trị đến" của GCN gốc (%) và ngày cấp không trước GCN cũ, văn bản đính chính', cu."giaTriDen";
+    END IF;
+    IF NEW."ngayCap" > cu."giaTriDen" THEN
+      RAISE EXCEPTION 'GCN gốc đã hết giá trị (%): không cấp lại; lái xe phải tập huấn định kỳ', cu."giaTriDen";
+    END IF;
   END IF;
   RETURN NEW;
 END $$;
@@ -455,5 +590,83 @@ DROP TRIGGER IF EXISTS tap_huan_lop_cap_nhat_trg ON public.tap_huan_lop;
 DROP TRIGGER IF EXISTS tap_huan_lop_kiem_trg ON public.tap_huan_lop;
 CREATE TRIGGER tap_huan_lop_kiem_trg BEFORE UPDATE OR DELETE ON public.tap_huan_lop
   FOR EACH ROW EXECUTE FUNCTION public.tap_huan_lop_kiem();
+
+-- (g) Bản đính chính: chỉ thêm, ở trạng thái "chưa áp dụng"; không xoá; "đã áp dụng" chỉ được bật từ trigger học viên
+--     (pg_trigger_depth() >= 2) — ứng dụng không tự bật được (Codex vòng 3 #2).
+CREATE OR REPLACE FUNCTION public.tap_huan_dinh_chinh_khoa() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Không xoá bản đính chính %', OLD."id";
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."daApDung" THEN
+      RAISE EXCEPTION 'Bản đính chính mới phải ở trạng thái chưa áp dụng';
+    END IF;
+    NEW."thucHienLuc" := now();
+    RETURN NEW;
+  END IF;
+  IF pg_trigger_depth() < 2 OR OLD."daApDung" OR NOT NEW."daApDung"
+     OR (NEW."id", NEW."hocVienId", NEW."giaTriCu", NEW."giaTriMoi", NEW."lyDo", NEW."soVbDinhChinh", NEW."ngayVbDinhChinh",
+         NEW."nguoiThucHienId", NEW."thucHienLuc")
+        IS DISTINCT FROM (OLD."id", OLD."hocVienId", OLD."giaTriCu", OLD."giaTriMoi", OLD."lyDo", OLD."soVbDinhChinh", OLD."ngayVbDinhChinh",
+         OLD."nguoiThucHienId", OLD."thucHienLuc") THEN
+    RAISE EXCEPTION 'Bản đính chính % không sửa được', OLD."id";
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS tap_huan_dinh_chinh_khoa_trg ON public.tap_huan_dinh_chinh;
+CREATE TRIGGER tap_huan_dinh_chinh_khoa_trg BEFORE INSERT OR UPDATE OR DELETE ON public.tap_huan_dinh_chinh
+  FOR EACH ROW EXECUTE FUNCTION public.tap_huan_dinh_chinh_khoa();
+
+-- (h) Đính chính thông tin nhân thân học viên. p_moi: object chỉ gồm các khoá cần sửa trong
+--     {hoTen, ngaySinh ('YYYY-MM-DD'), diaChiThuongTru, soDinhDanh}; giá trị là chuỗi không rỗng.
+--     Chuẩn hoá như lapNoiDungDinhChinh (TS): bỏ khoảng trắng đầu/cuối; số định danh bỏ mọi khoảng trắng (Codex vòng 3 #6).
+--     Khoá học viên trước (thứ tự: học viên → đợt → GCN). Trigger học viên thu hồi mọi GCN đang hiệu lực của học viên.
+CREATE OR REPLACE FUNCTION public.tap_huan_dinh_chinh_hoc_vien(
+  p_id text, p_hoc_vien text, p_moi jsonb, p_ly_do text, p_so_vb text, p_ngay_vb date, p_nguoi text
+) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE hv public.tap_huan_hoc_vien%ROWTYPE; cu jsonb; moi jsonb; chuan jsonb := '{}'::jsonb; k text; v text;
+BEGIN
+  IF p_moi IS NULL OR jsonb_typeof(p_moi) <> 'object' OR p_moi = '{}'::jsonb THEN
+    RAISE EXCEPTION 'Nội dung đính chính rỗng';
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_moi) LOOP
+    IF k NOT IN ('hoTen', 'ngaySinh', 'diaChiThuongTru', 'soDinhDanh') THEN
+      RAISE EXCEPTION 'Trường % không đính chính được qua đường này (chỉ họ tên, ngày sinh, địa chỉ thường trú, số định danh)', k;
+    END IF;
+    IF jsonb_typeof(p_moi -> k) <> 'string' THEN
+      RAISE EXCEPTION 'Giá trị mới của % phải là chuỗi không rỗng', k;
+    END IF;
+    v := regexp_replace(p_moi ->> k, '^\s+|\s+$', '', 'g');
+    IF k = 'soDinhDanh' THEN v := regexp_replace(v, '\s', '', 'g'); END IF;
+    IF v = '' THEN
+      RAISE EXCEPTION 'Giá trị mới của % phải là chuỗi không rỗng', k;
+    END IF;
+    IF k = 'ngaySinh' THEN
+      chuan := chuan || jsonb_build_object(k, v::date);   -- ngày sai định dạng báo lỗi tại đây
+    ELSE
+      chuan := chuan || jsonb_build_object(k, v);
+    END IF;
+  END LOOP;
+  SELECT * INTO hv FROM public.tap_huan_hoc_vien WHERE "id" = p_hoc_vien FOR UPDATE;
+  IF hv."id" IS NULL THEN
+    RAISE EXCEPTION 'Không có học viên %', p_hoc_vien;
+  END IF;
+  cu := jsonb_build_object('hoTen', hv."hoTen", 'ngaySinh', hv."ngaySinh",
+                           'diaChiThuongTru', hv."diaChiThuongTru", 'soDinhDanh', hv."soDinhDanh");
+  moi := cu || chuan;
+  IF moi = cu THEN
+    RAISE EXCEPTION 'Nội dung đính chính không khác thông tin hiện có';
+  END IF;
+  INSERT INTO public.tap_huan_dinh_chinh ("id", "hocVienId", "giaTriCu", "giaTriMoi", "lyDo", "soVbDinhChinh", "ngayVbDinhChinh", "nguoiThucHienId")
+  VALUES (p_id, p_hoc_vien, cu, moi, p_ly_do, p_so_vb, p_ngay_vb, p_nguoi);
+  PERFORM set_config('tap_huan.dinh_chinh', p_id, true);
+  UPDATE public.tap_huan_hoc_vien
+     SET "hoTen" = moi ->> 'hoTen', "ngaySinh" = (moi ->> 'ngaySinh')::date,
+         "diaChiThuongTru" = moi ->> 'diaChiThuongTru', "soDinhDanh" = moi ->> 'soDinhDanh'
+   WHERE "id" = p_hoc_vien;
+  -- Trigger học viên đã đánh dấu bản đính chính và thu hồi GCN đang hiệu lực.
+  PERFORM set_config('tap_huan.dinh_chinh', '', true);
+END $$;
 
 COMMIT;

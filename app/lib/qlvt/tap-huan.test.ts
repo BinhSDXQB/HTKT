@@ -5,7 +5,7 @@ import {
   TONG_GIO_HOC, TONG_GIO_TOI_THIEU, KHUNG_CHUONG_TRINH,
   kiemTraThongBaoKeHoach, kiemTraNhanDanhSach, duDieuKienKiemTra, diemHopLe, datYeuCau,
   ngaySomNhatKiemTraLai, duocKiemTraLai, giaTriDen, hanLuuTru, conTrongHanLuuTru, tinhTrangGcn,
-  taoSoGcn, phanTichSoGcn, cheSoDinhDanh,
+  taoSoGcn, phanTichSoGcn, cheSoDinhDanh, lapNoiDungDinhChinh, giaTriDenCapLai, type NhanThan,
 } from './tap-huan'
 
 const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
@@ -116,4 +116,27 @@ test('che số định danh, chỉ để 4 số cuối (số giả, không phả
   assert.equal(cheSoDinhDanh('0000 0000 1234'), '********1234')
   assert.equal(cheSoDinhDanh('123'), '***')
   assert.equal(cheSoDinhDanh(null), '')
+})
+
+test('đính chính: chỉ 4 trường nhân thân, chuẩn hoá, chỉ gửi trường thực sự đổi (số giả)', () => {
+  const ht: NhanThan = { hoTen: 'Người Thử', ngaySinh: '1990-01-01', diaChiThuongTru: 'Xã thử', soDinhDanh: '000000000001' }
+  assert.deepEqual(lapNoiDungDinhChinh(ht, { hoTen: ' Người Thử Đúng ', ngaySinh: '1990-01-01' }),
+    { ok: true, thayDoi: { hoTen: 'Người Thử Đúng' } })
+  assert.deepEqual(lapNoiDungDinhChinh(ht, { ngaySinh: ' 1990-01-02', soDinhDanh: '0000 0000 0002' }),
+    { ok: true, thayDoi: { ngaySinh: '1990-01-02', soDinhDanh: '000000000002' } })
+  const r1 = lapNoiDungDinhChinh(ht, { diem: '9', soGioDu: '24' })
+  assert.equal(r1.ok, false)
+  assert.equal(r1.ok ? 0 : r1.loi.length, 2)
+  assert.equal(lapNoiDungDinhChinh(ht, { ngaySinh: '1990-02-30' }).ok, false)
+  assert.equal(lapNoiDungDinhChinh(ht, { soDinhDanh: '1234' }).ok, false)
+  assert.equal(lapNoiDungDinhChinh(ht, { hoTen: '   ' }).ok, false)
+  assert.equal(lapNoiDungDinhChinh(ht, { hoTen: null }).ok, false)
+  assert.deepEqual(lapNoiDungDinhChinh(ht, { hoTen: 'Người Thử' }), { ok: false, loi: ['Nội dung đính chính không khác thông tin hiện có'] })
+  // học viên còn thiếu ngày sinh: điền qua đính chính được
+  assert.deepEqual(lapNoiDungDinhChinh({ ...ht, ngaySinh: null }, { ngaySinh: '1990-01-01' }), { ok: true, thayDoi: { ngaySinh: '1990-01-01' } })
+})
+
+test('GCN cấp lại giữ giá trị đến của GCN gốc', () => {
+  assert.equal(giaTriDenCapLai({ giaTriDen: '2031-12-07' }), '2031-12-07')
+  assert.equal(giaTriDenCapLai({ giaTriDen: 'sai' }), null)
 })
