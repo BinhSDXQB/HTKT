@@ -65,3 +65,13 @@ Làm hẹp theo dữ liệu có thật:
 ## 7. Phát hiện phụ liên quan VT-02
 
 Trên Drive có `Tailieu_VBPL\QLVT\Tập huấn nghiệp vị lái xe\`: **QĐ tổ chức tập huấn Lớp 01-2026** (.doc), Kế hoạch tập huấn 2026 (.pdf), QĐ nội quy, quy chế lớp (.pdf), Danh sách học viên khoá 01 (.xlsx, có dữ liệu cá nhân, **chưa mở**). Có thể dùng QĐ Lớp 01 làm mẫu thật cho "QĐ tổ chức tập huấn" thay vì tự soạn mẫu (việc còn chờ của VT-02). Chưa đọc nội dung.
+
+## 8. Cập nhật 01/12/2026 (chiều): đã có kết nối qlvt.moc.gov.vn ở dự án Excel VBA
+
+Bảng §1 dòng "§5 Kế thừa kết nối" và "toàn bộ file Excel/VBA QLVT" đúng **tại thời điểm rà** (sáng 01/12/2026, VPS). Chiều 01/12/2026 người dùng đổi tên thư mục Sheets đăng kiểm thành `G:\My Drive\QLVT_Dangkiem` (git vẫn ở `C:\Troly\_git\QLVT`, sạch) và đưa vào `G:\My Drive\QLVT` dự án **Excel VBA** `Phuhieu_VBA.xlsm`:
+- lấy dữ liệu qlvt.moc.gov.vn bằng phiên đăng nhập của cán bộ (Chrome profile riêng, CDP cổng 9222, `vuejx.searchES` trong trang);
+- có AGENTS.md riêng, phối hợp Claude và Codex.
+
+Nghiên cứu lấy số cấp phép và TTHC bằng phép tổng hợp trên máy chủ (collection `T_HoSoQLVT`, trang `bao_cao_ho_so_thu_tuc`), cùng thiết kế nút "Lấy số từ QLVT": `G:\My Drive\QLVT\NGHIEN_CUU_API_THONG_KE_TTHC.md`. Script thăm dò chỉ đọc: `tools/thongke_tthc_probe.js` (NOT_RUN trên máy chủ thật).
+
+Khuyến nghị §5 mục 3 ("không tự đăng nhập hay cào trang bằng tài khoản cán bộ") vẫn là rủi ro cần lãnh đạo phòng chấp thuận. Công cụ hiện có do người dùng tự chọn dùng phiên của mình; Claude không đăng nhập, chỉ đọc JS công khai `/assets/<trang>.js`.

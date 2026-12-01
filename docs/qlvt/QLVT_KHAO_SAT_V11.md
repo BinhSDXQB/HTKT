@@ -49,7 +49,7 @@ Kết luận: QLVT hiện là **khung menu + nội dung tĩnh**, chưa có dữ 
 
 ## 3. Ma trận thẩm quyền — QĐ 331/QĐ-SXD, mục 9 Phòng QLVT
 
-Nguồn: `G:\My Drive\Tailieu_VBPL\QĐ 331.pdf`. **Lưu ý: bản trong kho để trống số và ngày ("Số: /QĐ-SXD", "ngày tháng 9 năm 2025")**, còn mã nguồn ghi "05/9/2025". Cần bản đã ký để chốt (NEED_VERIFICATION).
+Nguồn: `G:\My Drive\Tailieu_VBPL\QĐ 331.pdf`. Số, ngày: **331/QĐ-SXD ngày 05/9/2025**, khớp mã nguồn (VERIFIED 01/12/2026 bằng cách vẽ trang 1; văn bản ký số nên trích chữ ra trống số).
 
 Chức năng: tham mưu Giám đốc Sở quản lý nhà nước về **vận tải, phương tiện và người điều khiển phương tiện đường bộ, đường thủy nội địa**.
 
