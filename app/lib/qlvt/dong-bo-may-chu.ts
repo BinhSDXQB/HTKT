@@ -10,7 +10,7 @@ import { isLeadership, laThanhVienPhong, type CurrentUser } from '@/lib/auth'
 import { nguonGocHopLe } from '@/lib/ai-content/nghiep-vu'
 
 export const PHONG_QLVT = 'PHONG_QL_VT'
-export const PHIEN_BAN_061 = '061_v3'
+export const PHIEN_BAN_061 = '061_v4'
 /** Khoá tư vấn dùng chung cho mọi thao tác ghi: nhận gói, duyệt, đổi con trỏ (một luồng ghi mỗi lúc). */
 export const KHOA_DONG_BO = 'qlvt_dong_bo'
 export const BANG_061 = ['qlvt_token', 'qlvt_lan_dong_bo', 'qlvt_pham_vi', 'qlvt_thong_ke_ngay', 'qlvt_ho_so_ngay',

@@ -5,6 +5,7 @@ import { requireDeptAccess } from '@/lib/auth'
 import { daCai061, PHONG_QLVT } from '@/lib/qlvt/dong-bo-may-chu'
 import { tenChiTieu } from '@/lib/qlvt/dong-bo'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { LayTuQlvt } from '@/components/qlvt/lay-tu-qlvt'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ const gio = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia
 const THE_CHINH = ['DV_HL', 'GPKD_HL', 'PH_XT_HL', 'PH_HD_HL', 'PH_CD_HL', 'PH_TX_HL', 'PH_DL_HL', 'LV_HL', 'TB_HL']
 
 export default async function SoLieuQlvtPage() {
-  await requireDeptAccess(PHONG_QLVT)
+  const user = await requireDeptAccess(PHONG_QLVT)
   if (!(await daCai061())) {
     return <KhungTrang><p className="text-muted-foreground">Chức năng đồng bộ số liệu QLVT chưa được cài trên máy chủ (migration 061).</p></KhungTrang>
   }
@@ -28,10 +29,17 @@ export default async function SoLieuQlvtPage() {
     where p.id = 1`)[0]
   const choDuyet = (await db.$queryRaw<{ n: number }[]>`
     select count(*)::int as n from qlvt_lan_dong_bo where "trangThai" = 'CHO_DUYET'`)[0]?.n ?? 0
+  // Nút "Lấy số từ QLVT" (tiện ích trình duyệt): cán bộ đang hoạt động thuộc TRỰC TIẾP Phòng QLVT và đang có token còn
+  // hiệu lực (quyền đồng bộ do lãnh đạo phòng cấp). API và CSDL kiểm lại đúng hai điều này.
+  const coTheDay = ((await db.$queryRaw<{ ok: boolean }[]>`
+    select (u."isActive" and tc.ma = ${PHONG_QLVT}
+            and exists (select 1 from qlvt_token t where t."userId" = u.id and t."thuHoiLuc" is null and t."hetHan" > now())) as ok
+    from users u left join to_chuc tc on tc.id = u."toChucId"
+    where u.id = ${user.id}`)[0]?.ok) === true
 
   if (!p) {
     return (
-      <KhungTrang>
+      <KhungTrang coTheDay={coTheDay}>
         <p className="text-muted-foreground">Chưa có lần đồng bộ nào được công bố.</p>
         {choDuyet > 0 && <BaoChoDuyet n={choDuyet} />}
       </KhungTrang>
@@ -55,7 +63,7 @@ export default async function SoLieuQlvtPage() {
   const khac = hienTai.filter((h) => !THE_CHINH.includes(h.chiTieu))
 
   return (
-    <KhungTrang>
+    <KhungTrang coTheDay={coTheDay}>
       <div className={`flex items-start gap-2 rounded-md border p-3 text-sm ${mau}`}>
         <Clock className="mt-0.5 size-4 shrink-0" />
         <div>
@@ -119,7 +127,7 @@ function BaoChoDuyet({ n }: { n: number }) {
   )
 }
 
-function KhungTrang({ children }: { children: React.ReactNode }) {
+function KhungTrang({ children, coTheDay = false }: { children: React.ReactNode; coTheDay?: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,6 +143,7 @@ function KhungTrang({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/token" className="inline-flex items-center gap-1 underline"><KeyRound className="size-4" />Token đồng bộ</Link>
         </div>
       </div>
+      {coTheDay && <div className="flex justify-end"><LayTuQlvt /></div>}
       {children}
     </div>
   )

@@ -386,3 +386,174 @@ Kịch bản thử giữ lại các dòng nhật ký kiểm toán của lần th
 - giới hạn IIS, header thật qua IIS, tách quyền CSDL;
 - nghiệp vụ xác nhận ma trận quyền, ngưỡng, nguồn phân loại DN/HTX, danh sách thủ tục, thời hạn lưu giữ;
 - áp migration 061 vào CSDL thật (HIGH, hỏi riêng) và triển khai (push `main`, CRITICAL, hỏi riêng).
+
+## 12. Giai đoạn 2: phía Excel (02/12/2026)
+
+Dự án Excel `G:\My Drive\QLVT` (không có git riêng; đã sao lưu bản trước khi sửa vào `backup/truoc_dongbo_<giờ>/`).
+
+**Tệp:**
+
+| Tệp | Nội dung |
+|---|---|
+| `tools/qlvt_dongbo.js` (mới, `DB_JS_v1_20261202`) | Chạy trong trang QLVT đã đăng nhập, chỉ `size:0` + aggs. Lập gói `QLVT_SYNC_v2`, trả về `"OK;"` + base64. Sai bất kỳ kiểm tra nào thì throw, không gửi |
+| `tools/ModQLVT_API.template.bas` (+ `gen_vba.py`) | Thêm `Public Function QLVT_GoiDongBo(verVba)`, nhúng JS qua `'@@JS_DONGBO@@`. `gen_vba.py` kiểm `TU_DIEN` của JS = `PHIEN_BAN` của từ điển. Macro cũ giữ nguyên |
+| `tools/ModDongBoHTKT.template.bas` → `tools/gen_dongbo.py` (mới, `DB_VBA_v1_20261202`) | Macro `DongBoLenPhanMemSo`, `DB_NhapToken`, `DB_XoaToken`, `DB_KiemTraToken`. Token mã hoá DPAPI ở `%LOCALAPPDATA%\QLVT_HTKT\token.dpapi`. POST bằng WinHTTP: không theo chuyển hướng, thử lại cùng gói khi lỗi mạng hoặc 503. Nhật ký ở sheet `Log_DongBo`. `gen_dongbo.py` kiểm ASCII, cấu trúc khối, khai báo trước thủ tục, ghi CRLF |
+| `20261119_API/ModQLVT_API.bas`, `20261119_API/ModDongBoHTKT.bas` | Bản sinh để Import; `HUONG_DAN.md` thêm mục cài đặt |
+
+**Định nghĩa số trong gói (PROPOSED, chờ nghiệp vụ duyệt cùng từ điển):**
+- **Phạm vi:** từ `2024-01-01` đến ngày lấy (giờ VN).
+  - "Ngày tương lai" = ngày cấp **sau ngày lấy** (theo ngày lịch).
+  - "Không có ngày" = thiếu trường ngày.
+- **Thống kê cấp theo ngày** (mọi hiệu lực, `TrangThaiDuLieu = 02`):
+  - `GPKD`: `NgayCap`.
+  - `TB`: `NgayKyThongBao`.
+  - `PH_<mã>`: `LoaiBienHieuPhuHieu.MaMuc` bỏ dấu, gồm cả `DL`. Mã lạ thì dừng, chờ cập nhật từ điển.
+  - `LV`: cơ quan 44, lĩnh vực 01, mỗi lần chạy kiểm tên "Vận tải quốc tế Việt Nam - Lào".
+  - `LV_KHAC`: lĩnh vực khác của cơ quan 44.
+- **Số hiện tại:**
+  - `<chỉ tiêu>_HL` = hiệu lực mã `01` hoặc `001`. Sheet GPKD và Phuhieu chỉ lấy `01`, nên số `GPKD_HL` có thể lớn hơn sheet nếu có mã `001`.
+  - `_HH30/60/90` = còn hiệu lực, hết hạn trong (lúc lấy, lúc lấy + N ngày].
+  - `_QUA_HAN_CON_HL` = còn hiệu lực nhưng `NgayHetHan` đã qua.
+  - `DV_HL` = số đơn vị KDVT, cùng truy vấn với sheet "Đơn vị KDVT". QLVT chưa có trường hiệu lực của đơn vị.
+- **Hồ sơ theo ngày, theo mã thủ tục** (4 mã đã duyệt + `KHONGMA` = không có mã):
+  - `nhan` = trạng thái thuộc {done, processing, unresolved, releasing, waiting} (cột "Nhận giải quyết" của trang báo cáo QLVT), theo `receiveDate_date`;
+  - `xong` = `done`, theo `finishDate`.
+  - Hồ sơ có nhiều mã được tính ở mỗi mã. Đo ngày 01/12/2026: không có hồ sơ như vậy.
+  - Mã ngoài danh sách không gửi.
+- **Số theo doanh nghiệp/HTX:** `donVi: []`, vì nguồn phân loại DN/HTX chưa chốt.
+
+**Kiểm chứng:**
+
+| Bộ thử | Kết quả | Ghi chú |
+|---|---|---|
+| JS trên ES giả lập (`scratchpad/dongbo/thu_dongbo.mjs`) | 15/15 VERIFIED | Gói qua `kiemTraGoi` của HTKT. Số khớp đếm độc lập: GPKD, PH_HD, PH_KHONGMA, LV, LV_KHAC, TB, DV, hồ sơ nhận/xong, HH30, quá hạn. Dừng khi: mã phù hiệu lạ, tên lĩnh vực đổi, `relation=gte`, shard lỗi, terms bị cắt hoặc xấp xỉ, thiếu ngày, ngày lệch múi giờ, `verVba` lạ |
+| Route nhận thật trên bản sao `ql_htkt_thu051` với gói do JS sinh | 11/11 VERIFIED | Header như VBA (UTF-8, có charset). Ghi đủ dòng; lần đầu vào `CHO_DUYET`. Gửi lại cùng gói thì trả `daGuiTruoc`, không ghi thêm. Danh sách phiên bản rỗng thì 422 |
+| Bộ kiểm cấu trúc VBA | VERIFIED | 0 lỗi giả trên 3 module thật đã Compile; bắt 6/6 đột biến; 2 module mới sạch |
+| DPAPI (PowerShell, cùng hàm `crypt32`, cùng cờ và entropy, token giả) | 6/6 VERIFIED | Giải lại được bằng P/Invoke và bằng .NET `ProtectedData`; sai entropy thì không giải được |
+| JS trên QLVT thật (02/12, khung trình duyệt ứng dụng, cán bộ tự đăng nhập; chỉ đọc) | VERIFIED | Xem "Chạy thật" dưới bảng |
+| Compile / chạy VBA trong Excel, WinHTTP thật | **NOT_RUN** | Cần người dùng Import |
+
+**Chạy thật trên QLVT (02/12/2026, VERIFIED):**
+- **Lần 1 bắt được lỗi mà dữ liệu giả lập không bắt được:** ngày nhận hồ sơ nằm ở `ThongTinHoSo.receiveDate_date`, không phải `receiveDate_date` ở cấp gốc (dò bằng `exists`: 0 so với 320 hồ sơ gia hạn).
+  - Đã sửa JS và sửa dữ liệu giả lập theo cấu trúc thật.
+  - JS thêm chốt chặn: tổng hồ sơ "không có ngày nhận" lớn hơn tổng hồ sơ có ngày thì dừng (có test).
+- **Lần 2:**
+  - 6 truy vấn, 0,2–1,3 giây; gói 94 KB; 2.923 dòng thống kê, 500 dòng hồ sơ, 66 mã số hiện tại.
+  - Mã chạy trong trang trùng SHA-256 với `tools/qlvt_dongbo.js` (sau khi đổi 5 ký tự `\uXXXX` bị công cụ chuyển thành ký tự thật về lại dạng cũ).
+- **Đối chiếu với truy vấn đếm độc lập, khớp tất cả:**
+  - tháng 11/2026: GPKD 8, TB 2, PH_XT 237, PH_HD 164, PH_CD 7, PH_TX 0, LV 480;
+  - gia hạn liên vận 01–15/11 = **14**, đúng số đã chốt;
+  - `LV_HL` 6.180, `DV_HL` 925.
+- **Chênh lệch có giải thích:**
+  - `GPKD_HL` 533 so với 532 của sheet (1 giấy mã `001`).
+  - Phù hiệu còn hiệu lực trừ DL: 9.414 trong gói, truy vấn giống sheet Phuhieu ra 9.445.
+- **Phát hiện ở dự án Excel (VERIFIED; xử lý theo người dùng, xem dòng dưới):** `qlvt_fetch.js` CFG PH dùng `must_not term "LoaiBienHieuPhuHieu.MaMuc":"DL"` trên trường văn bản. Lọc này không loại gì (9.445 = không lọc), nên sheet Phuhieu đang chứa 31 biển hiệu DL. Dùng `.keyword` thì loại đúng (9.414 + 31).
+  - **Người dùng chốt (02/12/2026):** trang `quan_ly_phu_hieu` của QLVT cũng hiện "Tổng số: 9445", nên giữ bộ tải và sheet Phuhieu khớp trang web. Tonghop đổi quy tắc trùng: dòng Bienhieu trùng Phuhieu (cùng biển kiểm soát hoặc cùng số giấy) thì **lấy theo Phuhieu**, bỏ dòng Bienhieu (`ModTuDong_TongHop_v4.bas`, hàm `TD_ChuanBien`). Mô phỏng trên dữ liệu đã tải: 31/31 trùng, tổng không đổi.
+- **Gói thật đạt các điều kiện chính của `kiemTraGoi`** (kiểm trong trang):
+  - khoá, mã số hiện tại, mã bắt buộc;
+  - ngày trong phạm vi, cộng ngày bằng tổng;
+  - `syncId` v4, ASCII, không có tên/biển số/MST.
+- **Số hồ sơ** (nhận/xong từ 2024): GIA_HAN 320/290, VN_LAO 6.902/6.187 (9 hồ sơ thiếu ngày nhận), VN_CPC 10/8, VN_LCPC 43/14, không mã 0/0.
+
+**Phản biện Codex (1 vòng, cấp M), Claude kiểm chứng:**
+
+| # | Phát hiện | Mức Codex | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Danh sách phiên bản rỗng, mọi gói bị từ chối | BLOCKER | Đúng, nhưng **có chủ đích** (route đóng tới khi duyệt) | Giữ. Điền `DB_VBA_v1_20261202` / `DB_JS_v1_20261202` chỉ sau khi chạy thật đạt và được duyệt |
+| 2 | Mã thủ tục ngoài danh sách bị bỏ lặng lẽ | HIGH | Đúng là không gửi; không làm sai số của mã đã gửi. Mã bị đổi tên sẽ làm chuỗi quá khứ giảm, ngưỡng biến động bắt được | Ghi vào định nghĩa; không đổi mã |
+| 3 | Hồ sơ nhiều mã bị tính ở nhiều mã | HIGH | Đúng về logic (suy luận); dữ liệu đo 01/12: 0 hồ sơ | Ghi vào định nghĩa |
+| 4 | Báo "dữ liệu giữ nguyên" khi máy chủ có thể đã ghi | HIGH | Đúng | Phân loại lỗi: chắc chắn chưa gửi / **không rõ**. Mọi thông báo kèm `syncId` để tra Lịch sử trước khi chạy lại |
+| 5 | Chạy chồng do `DoEvents` | HIGH | Đúng | Khoá `mDangChay`, nhả ở mọi đường thoát |
+| 6 | Sáu truy vấn không phải một ảnh chụp nguyên tử | HIGH | Đúng, giới hạn vốn có | Ghi giới hạn; số là "ảnh chụp trong khoảng `lucBatDau`–`lucKetThuc`" |
+| 7 | `KHONGMA` phụ thuộc mapping (`ignore_above`…) | MEDIUM | Suy luận, chưa có mapping | Kiểm khi chạy thật |
+| 8 | Trường ngày đa trị | MEDIUM | Suy luận; phép kiểm "cộng ngày = tổng" bắt phần lớn | Kiểm khi chạy thật |
+| 9 | Không kiểm `doc_count_error_upper_bound` | MEDIUM | Đúng (chỉ mục đo được 1 shard, nhưng nên kiểm) | Thêm kiểm, có test |
+| 10 | Ngày tương lai theo ngày lịch | MEDIUM | Đúng; khớp hợp đồng (`denNgay` = ngày lấy) | Ghi định nghĩa |
+| 11 | `finishDate` có mili giây | MEDIUM | Sai: chuỗi `dd/MM/yyyy HH:mm:ss` (đo 01/12) | Không đổi |
+| 12 | `key_as_string` chưa chứng minh đúng múi giờ | MEDIUM | Đúng (thiếu kiểm) | Kiểm `key` = 00:00 +07 của ngày, có test |
+| 13 | Giới hạn 2 MB đếm ký tự | MEDIUM | Đúng | Đếm byte UTF-8, ngưỡng = máy chủ (2.097.152) |
+| 14 | Lỗi đọc phản hồi bị coi là lỗi kết nối | MEDIUM | Đúng | Có mã HTTP thì luôn là "có phản hồi" |
+| 15 | Đọc JSON bằng tìm chuỗi, không chịu khoảng trắng | MEDIUM | Đúng một phần (máy chủ không chèn khoảng trắng) | `DB_JsonVal` chịu khoảng trắng |
+| 16 | Ô log có thể bị hiểu là công thức; lộ token qua phản hồi | MEDIUM | Đúng phần công thức; máy chủ không phản chiếu token | Mọi ô log định dạng văn bản |
+| 17 | Không xoá sạch token khỏi bộ nhớ; InputBox hiện token | MEDIUM | Đúng, giới hạn của VBA | Ghi rõ giới hạn trong module; nhắc xoá clipboard |
+| 18 | Lỗi ghi log bị nuốt | MEDIUM | Đúng | `DB_GhiLog` trả kết quả, thông báo khi không ghi được |
+| 19 | `verVba` nối vào JS trước khi kiểm | LOW | Đúng (hàm Public) | Lọc ký tự trong VBA trước khi nối |
+| 20 | Thông báo không dấu, giờ log theo máy | LOW | Đúng, giới hạn | Tiêu đề cột ghi "đồng hồ máy này" |
+
+**Còn lại trước khi mở nhận:**
+- người dùng Import, Compile, chạy thử `DB_NhapToken`;
+- điền danh sách phiên bản;
+- các việc ở §11 (IIS, tách quyền CSDL, nghiệp vụ, migration 061, triển khai).
+
+## 13. Lấy trực tiếp không qua Excel: K1 công văn + K2 tiện ích trình duyệt (02/12/2026)
+
+Nghiên cứu và lý do chọn: `docs/qlvt/NGHIEN_CUU_LAY_TRUC_TIEP_QLVT.md`. Người dùng chọn làm cả hai.
+
+### K2. Tiện ích trình duyệt (kênh PHIEN)
+
+**Luồng:**
+1. Cán bộ bấm **"Lấy số từ QLVT"** trên trang Tổng quan.
+2. Trang gọi tiện ích có mã cố định `mkkllbgoadnbgmeianjbhcniaahdbnhb`.
+3. Tiện ích chọn tab `qlvt.moc.gov.vn` đã đăng nhập, rồi chạy JS lập gói (cùng tệp `qlvt_dongbo.js` đã chạy thật, SHA-256 `33690e8e…`) ở world `MAIN`. JS chỉ đọc.
+4. Tiện ích trả gói (base64) **về trang HTKT**.
+5. Trang gửi gói lên `POST /api/qlvt/dong-bo/phien` bằng phiên đăng nhập của cán bộ. Không token, không CORS.
+
+**Tệp:**
+
+| Tệp | Nội dung |
+|---|---|
+| `app/lib/qlvt/nhan-goi.ts` (mới) | Lõi nhận gói, tách từ route token cũ, dùng chung hai kênh. Tần suất tính **theo người, mọi kênh** (trước tính theo token) |
+| `app/app/api/qlvt/dong-bo/route.ts` | Kênh TOKEN: chỉ còn phần xác thực token, rồi gọi lõi |
+| `app/app/api/qlvt/dong-bo/phien/route.ts` (mới) | Kênh PHIEN. Điều kiện: đã đăng nhập; **bắt buộc có Origin**, đúng host, JSON; tài khoản đang hoạt động thuộc **trực tiếp** Phòng QLVT; **đang có token còn hiệu lực** |
+| `app/components/qlvt/lay-tu-qlvt.tsx`, trang Tổng quan | Nút chỉ hiện khi đủ điều kiện như API. Kết quả không chắc chắn (mất mạng, 5xx) thì báo "không rõ" và cho **gửi lại đúng gói** (cùng `syncId`). Khoá chống bấm lặp |
+| `app/lib/qlvt/tien-ich.ts` | Mã tiện ích, phiên bản `EXT_v1_20261202` |
+| `tools/qlvt-tien-ich/` | `gen.mjs` sinh thư mục `tien-ich/` (manifest MV3 có khoá công khai, `background.js`, `lap-goi.js`) từ `background.src.js` + JS nguồn; `HUONG_DAN.md` (cài đặt). Không lưu khoá riêng |
+| Migration nháp 061 **v5** (dấu `061_v4`) | Cột `kenh` TOKEN/PHIEN, `tokenId` được để trống, `CHECK ((kenh='TOKEN') = (tokenId is not null))`, `kenh` bất biến, index `(userId, lucNhan)`. Trigger kênh PHIEN: (a) **mọi dòng**, kể cả bị từ chối, phải của cán bộ đang hoạt động thuộc Phòng QLVT; (b) lần có dữ liệu phải có token còn hiệu lực (khoá chia sẻ dòng token để thu hồi phải chờ) |
+
+**Quyết định thiết kế** (quy tắc quyền gửi: **người dùng đồng ý 02/12/2026**, ghi ở `DECISIONS.md`):
+- Quyền gửi qua tiện ích = **đang có token còn hiệu lực** do lãnh đạo phòng cấp. Tiện ích **không dùng giá trị token**; token chỉ là "giấy phép đồng bộ", nên cửa cấp và thu hồi quyền của kênh Excel được giữ nguyên.
+- Máy chủ **không chứng minh được** gói đến từ QLVT, kênh token cũng vậy. Số là "do cán bộ đồng bộ"; lớp kiểm soát là ngưỡng biến động và việc duyệt của lãnh đạo phòng.
+
+**Kiểm chứng trên bản sao `ql_htkt_thu051` (VERIFIED):**
+
+| Bộ thử | Kết quả |
+|---|---|
+| Kênh PHIEN: route thật + phiên giả (`smoke/thu_route_phien.ts`) | **23/23**. Gồm: 401; thiếu Origin / Origin lạ 403; chưa có token 403 `CHUA_CO_QUYEN`; người ngoài phòng 403; 415; 200 `CHO_DUYET` với `kenh=PHIEN`, `tokenId` NULL; gửi lại thì `daGuiTruoc`; `syncId` của người khác 409; gói sai 422 + `BI_TU_CHOI`. Ràng buộc CSDL: PHIEN mang token, TOKEN thiếu token, kênh lạ, người ngoài phòng (có dữ liệu và bị từ chối), đổi kênh, token bị thu hồi (CSDL và API) |
+| `background.js` với API `chrome` giả + trang QLVT giả (`dongbo/thu_tien_ich.mjs`) | **10/10**. Gồm: trang lạ hoặc thiếu origin bị chặn; PING; chưa có tab thì mở trang đăng nhập; tab `/login`; nhiều tab thì chọn tab sẵn sàng; chạy ở world `MAIN`; gói qua `kiemTraGoi`; hai lệnh cùng lúc thì `DANG_CHAY`; QLVT hỏng thì `LOI_LAP_GOI` |
+| Hồi quy | SQL 70/70; route token 20/20; gói từ JS 11/11; API + trang **48/48** (thêm: nút chỉ hiện cho cán bộ thuộc phòng, lãnh đạo Sở ngoài phòng không thấy); JS giả lập 15/15; `npm test` 399/399; ESLint sạch |
+| Nạp tiện ích thật vào Chrome/Edge; thử service worker bị tắt giữa chừng | **NOT_RUN** (cần máy cán bộ) |
+
+### K1. Dự thảo công văn
+
+`docs/qlvt/du-thao/Du_thao_CV_de_nghi_chia_se_du_lieu_QLVT.docx` (+ bản `.md` để rà soát), sinh bằng helper thể thức `app/lib/htkt/van-ban-docx.ts`.
+- **Kính gửi:** Bộ Xây dựng.
+- **Đề nghị:** Bộ giao cơ quan quản lý dữ liệu và đơn vị kỹ thuật; kết nối qua LGSP Bộ hoặc nền tảng chia sẻ, điều phối dữ liệu quốc gia; danh mục 6 nhóm số tổng hợp khớp gói `QLVT_SYNC_v2`, không yêu cầu trường thông tin cá nhân.
+- **Căn cứ, đã xác minh số, ngày, trích yếu:**
+  - NĐ 278/2025/NĐ-CP ngày 22/10/2025, "giữa các cơ quan **thuộc** hệ thống chính trị" (vanban.chinhphu.vn);
+  - QĐ 305/QĐ-BXD ngày 03/03/2026, Khung kiến trúc số Bộ XD phiên bản 4.0 (moc.gov.vn).
+- **Chưa đọc toàn văn NĐ 278**, nên công văn không dẫn số điều và không suy ra nghĩa vụ cụ thể.
+
+### Phản biện Codex (1 vòng, cấp M), Claude kiểm chứng
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Kênh PHIEN mở quyền gửi cho mọi cán bộ trong phòng, bỏ qua cửa cấp token; gói có thể tự tạo | HIGH | Đúng. Phần tự tạo gói thì kênh token cũng vậy (giới hạn vốn có) | Bắt buộc có token còn hiệu lực ở API, CSDL và điều kiện hiện nút; ghi rõ "số do cán bộ đồng bộ" |
+| 2 | Giới hạn tần suất không nguyên tử, không đếm 413/415 | HIGH | Đúng một phần: có từ kênh token; hai tiến trình có thể vượt 1–2 lần | Giữ nguyên; giới hạn IIS là lớp bắt buộc (§10). Ghi là hạn chế |
+| 3 | Giao diện khẳng định "không đổi" khi gặp 5xx từ proxy; lỗi giải mã bị gọi là lỗi gửi | HIGH | Đúng | 5xx/mất mạng: "không rõ" + gửi lại đúng gói; `503 BAN` thì chắc chắn chưa ghi; lỗi trước khi gửi ghi rõ "chưa gửi gì" |
+| 4 | Không có Origin vẫn qua; tin `X-Forwarded-Host` | MEDIUM | Đúng phần Origin | Kênh PHIEN bắt buộc có Origin. `X-Forwarded-Host` là mẫu chung của dự án, kiểm khi cấu hình IIS |
+| 5 | Dòng `BI_TU_CHOI` của kênh PHIEN không kiểm người | MEDIUM | Đúng | Trigger kiểm người cho mọi dòng PHIEN; có test |
+| 6 | Ghi nhật ký từ chối không bảo đảm | MEDIUM | Đúng (cố gắng ghi, lỗi chỉ log) | Giữ nguyên, ghi là hạn chế |
+| 7 | World `MAIN` chịu ảnh hưởng của mã trên trang QLVT | MEDIUM | Đúng, vốn có (cần `vuejx` của trang) | Ghi là giới hạn; bảo đảm nguồn mạnh chỉ có qua K1 |
+| 8 | Vòng đời service worker MV3 chưa thử | MEDIUM | Chưa rõ (chưa thử thật) | NOT_RUN; thử khi cài trên máy cán bộ |
+| 9 | Bấm lặp; chọn tab đầu chưa đăng nhập; thông báo PING mơ hồ | MEDIUM | Đúng | Khoá `useRef`; dò mọi tab, bỏ qua `/login`; thông báo liệt kê nguyên nhân |
+| 10 | Công văn khẳng định Trung tâm CNTT "quản lý, vận hành" | MEDIUM | Đúng (chỉ có chân trang đăng nhập) | Kính gửi Bộ, đề nghị Bộ giao đơn vị; Trung tâm CNTT để ở Nơi nhận |
+| 11 | Căn cứ cần đối chiếu; "trong" sai, đúng là "thuộc" | MEDIUM | Đúng; Claude mở lại hai liên kết Codex dẫn: khớp | Sửa trích yếu; ghi rõ chưa đọc toàn văn |
+| 12 | Câu "không bao gồm thông tin cá nhân" tuyệt đối | MEDIUM | Đúng | Sửa thành "không yêu cầu trường thông tin cá nhân", thêm "trong phạm vi tỉnh" |
+| 13 | Gửi lại tạo `syncId` mới | LOW | Đúng | Nút "Gửi lại gói vừa rồi" |
+| 14 | Câu "API hoặc đồng bộ định kỳ" ghép hai loại khác nhau | LOW | Đúng | Viết lại: "qua API, theo hình thức truy vấn theo yêu cầu hoặc đồng bộ định kỳ hằng ngày" |
+
+**Còn lại:**
+- cài thử tiện ích trên máy cán bộ (Chrome hoặc Edge, truy cập bằng tên miền);
+- đưa `EXT_v1_20261202` / `DB_JS_v1_20261202` vào danh sách phiên bản khi mở nhận;
+- K1: điền đầu mối, người ký, đọc toàn văn NĐ 278 rồi trình ký;
+- các việc ở §11–12 (IIS, tách quyền CSDL, migration thật, triển khai).

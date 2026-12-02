@@ -1,5 +1,7 @@
 -- ============================================================================
--- Migration 061 (NHÁP v4, sau Codex vòng 1–3) — Nhận số liệu TỔNG HỢP QLVT do cán bộ đồng bộ từ Excel (VT-05, giai đoạn 1).
+-- Migration 061 (NHÁP v5, sau Codex vòng 1–3) — Nhận số liệu TỔNG HỢP QLVT do cán bộ đồng bộ (VT-05).
+-- v5 (02/12/2026): thêm kênh PHIEN — tiện ích trình duyệt lập gói, trang HTKT gửi bằng phiên đăng nhập của cán bộ
+--   (không token). Kênh TOKEN (Excel VBA) giữ nguyên. Dấu phiên bản 061_v4.
 -- Trạng thái: NHÁP 02/12/2026. Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
 -- Thiết kế: docs/qlvt/QLVT_BAO_CAO_TU_DONG_THIET_KE.md §9 "Thiết kế chốt (bản 2)".
 -- Hàm kiểm gói: app/lib/qlvt/dong-bo.ts. API: app/app/api/qlvt/dong-bo/route.ts.
@@ -89,7 +91,9 @@ CREATE INDEX qlvt_token_thuhoiboi_idx ON public.qlvt_token ("thuHoiBoiId");
 CREATE TABLE public.qlvt_lan_dong_bo (
   "id"             bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   "syncId"         uuid        UNIQUE,
-  "tokenId"        text        NOT NULL REFERENCES public.qlvt_token("id") ON DELETE RESTRICT,
+  -- Kênh gửi: TOKEN (Excel VBA, có token) hoặc PHIEN (tiện ích trình duyệt + phiên đăng nhập HTKT, không token).
+  "kenh"           text        NOT NULL DEFAULT 'TOKEN',
+  "tokenId"        text        REFERENCES public.qlvt_token("id") ON DELETE RESTRICT,
   "userId"         text        NOT NULL REFERENCES public.users("id") ON DELETE RESTRICT,
   "goiSha256"      text        NOT NULL,
   "goiBytes"       integer     NOT NULL,
@@ -112,6 +116,7 @@ CREATE TABLE public.qlvt_lan_dong_bo (
   "duyetLuc"       timestamptz,
   "ghiChuDuyet"    text,
   CONSTRAINT qlvt_lan_trangthai_chk CHECK ("trangThai" IN ('OK', 'CHO_DUYET', 'BI_TU_CHOI')),
+  CONSTRAINT qlvt_lan_kenh_chk CHECK ("kenh" IN ('TOKEN', 'PHIEN') AND ("kenh" = 'TOKEN') = ("tokenId" IS NOT NULL)),
   CONSTRAINT qlvt_lan_sha_chk CHECK ("goiSha256" ~ '^[0-9a-f]{64}$'),
   CONSTRAINT qlvt_lan_bytes_chk CHECK ("goiBytes" >= 0),
   CONSTRAINT qlvt_lan_sodong_chk CHECK ("soDongPhamVi" >= 0 AND "soDongThongKe" >= 0 AND "soDongHoSo" >= 0
@@ -128,7 +133,7 @@ CREATE TABLE public.qlvt_lan_dong_bo (
                                        AND ("ghiChuDuyet" IS NULL OR "ghiChuDuyet" ~ '\S'))
 );
 CREATE INDEX qlvt_lan_token_idx ON public.qlvt_lan_dong_bo ("tokenId", "lucNhan");
-CREATE INDEX qlvt_lan_user_idx ON public.qlvt_lan_dong_bo ("userId");
+CREATE INDEX qlvt_lan_user_idx ON public.qlvt_lan_dong_bo ("userId", "lucNhan");
 CREATE INDEX qlvt_lan_duyetboi_idx ON public.qlvt_lan_dong_bo ("duyetBoiId");
 CREATE INDEX qlvt_lan_lucnhan_idx ON public.qlvt_lan_dong_bo ("lucNhan");
 
@@ -341,10 +346,35 @@ BEGIN
     IF NEW."duyetBoiId" IS NOT NULL OR NEW."duyetLuc" IS NOT NULL OR NEW."ghiChuDuyet" IS NOT NULL THEN
       RAISE EXCEPTION 'Lần đồng bộ mới không được mang thông tin duyệt';
     END IF;
-    -- Khoá dòng token để thu hồi đồng thời phải chờ (thu hồi xong thì lần sau thấy ngay).
-    SELECT * INTO tk FROM public.qlvt_token WHERE "id" = NEW."tokenId" FOR SHARE;
-    IF NOT FOUND OR tk."userId" IS DISTINCT FROM NEW."userId" THEN
-      RAISE EXCEPTION 'Token không thuộc người đẩy';
+    -- Kênh TOKEN: khoá dòng token để thu hồi đồng thời phải chờ (thu hồi xong thì lần sau thấy ngay).
+    -- Kênh PHIEN: không có token; người đẩy là tài khoản đang đăng nhập (API kiểm phiên), CSDL kiểm user bên dưới.
+    IF NEW."kenh" = 'TOKEN' THEN
+      SELECT * INTO tk FROM public.qlvt_token WHERE "id" = NEW."tokenId" FOR SHARE;
+      IF NOT FOUND OR tk."userId" IS DISTINCT FROM NEW."userId" THEN
+        RAISE EXCEPTION 'Token không thuộc người đẩy';
+      END IF;
+    ELSIF NEW."kenh" = 'PHIEN' THEN
+      IF NEW."tokenId" IS NOT NULL THEN
+        RAISE EXCEPTION 'Kênh PHIEN không mang token';
+      END IF;
+      -- Mọi dòng PHIEN (kể cả bị từ chối) phải của cán bộ đang hoạt động, thuộc trực tiếp Phòng QLVT (Codex K2 #5).
+      SELECT u."isActive", tc."ma" INTO hoat_dong, ma_phong
+        FROM public.users u LEFT JOIN public.to_chuc tc ON tc."id" = u."toChucId"
+       WHERE u."id" = NEW."userId" FOR SHARE OF u;
+      IF hoat_dong IS DISTINCT FROM true OR ma_phong IS DISTINCT FROM 'PHONG_QL_VT' THEN
+        RAISE EXCEPTION 'Kênh PHIEN: người đẩy không phải cán bộ đang hoạt động của Phòng Quản lý vận tải';
+      END IF;
+      -- Lần có dữ liệu: phải đang có token còn hiệu lực (quyền đồng bộ do lãnh đạo phòng cấp, thu hồi được) (Codex K2 #1).
+      -- Khoá chia sẻ các dòng token để thu hồi đồng thời phải chờ.
+      IF NEW."trangThai" <> 'BI_TU_CHOI' THEN
+        PERFORM 1 FROM public.qlvt_token
+         WHERE "userId" = NEW."userId" AND "thuHoiLuc" IS NULL AND "hetHan" > clock_timestamp() FOR SHARE;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Kênh PHIEN: người đẩy chưa được cấp quyền đồng bộ (không có token còn hiệu lực)';
+        END IF;
+      END IF;
+    ELSE
+      RAISE EXCEPTION 'Kênh gửi không hợp lệ';
     END IF;
     IF NEW."trangThai" = 'BI_TU_CHOI' THEN
       IF NEW."soDongPhamVi" + NEW."soDongThongKe" + NEW."soDongHoSo" + NEW."soDongHienTai" + NEW."soDongDonVi" <> 0 THEN
@@ -353,7 +383,7 @@ BEGIN
       NEW."daNiemPhong" := true;
       RETURN NEW;
     END IF;
-    IF tk."thuHoiLuc" IS NOT NULL OR tk."hetHan" <= clock_timestamp() THEN
+    IF NEW."kenh" = 'TOKEN' AND (tk."thuHoiLuc" IS NOT NULL OR tk."hetHan" <= clock_timestamp()) THEN
       RAISE EXCEPTION 'Token đã thu hồi hoặc hết hạn';
     END IF;
     -- Khoá dòng user (chặn khoá tài khoản / chuyển phòng chen giữa) rồi kiểm lại ngay lúc ghi (Codex v1 #1).
@@ -375,6 +405,7 @@ BEGIN
   -- UPDATE: các cột nội dung bất biến.
   IF NEW."id" IS DISTINCT FROM OLD."id" OR NEW."syncId" IS DISTINCT FROM OLD."syncId"
      OR NEW."tokenId" IS DISTINCT FROM OLD."tokenId" OR NEW."userId" IS DISTINCT FROM OLD."userId"
+     OR NEW."kenh" IS DISTINCT FROM OLD."kenh"
      OR NEW."goiSha256" IS DISTINCT FROM OLD."goiSha256" OR NEW."goiBytes" IS DISTINCT FROM OLD."goiBytes"
      OR NEW."phienBanGoi" IS DISTINCT FROM OLD."phienBanGoi" OR NEW."verVba" IS DISTINCT FROM OLD."verVba"
      OR NEW."verJs" IS DISTINCT FROM OLD."verJs" OR NEW."verTuDien" IS DISTINCT FROM OLD."verTuDien"
@@ -537,7 +568,7 @@ CREATE TRIGGER qlvt_lich_su_chi_qua_trigger BEFORE INSERT ON public.qlvt_phien_l
   FOR EACH ROW EXECUTE FUNCTION public.qlvt_lich_su_chi_qua_trigger();
 
 -- Dấu phiên bản migration: API kiểm đúng giá trị này, cài dở hoặc phiên bản khác thì trả 503 (Codex v2 #13).
-CREATE FUNCTION public.qlvt_061_phien_ban() RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT '061_v3'::text $$;
+CREATE FUNCTION public.qlvt_061_phien_ban() RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT '061_v4'::text $$;
 
 -- Thời điểm → chuỗi ISO-8601 UTC do PostgreSQL tự định dạng. Đọc timestamptz qua $queryRaw của Prisma (adapter pg)
 -- trên máy +07 trả Date lệch 7 giờ (xem app/lib/ai-content/kho.ts); API và trang VT-05 chỉ đọc thời điểm qua hàm này.
