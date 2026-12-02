@@ -2,10 +2,11 @@
 -- Migration 061 (NHÁP v5, sau Codex vòng 1–3) — Nhận số liệu TỔNG HỢP QLVT do cán bộ đồng bộ (VT-05).
 -- v5 (02/12/2026): thêm kênh PHIEN — tiện ích trình duyệt lập gói, trang HTKT gửi bằng phiên đăng nhập của cán bộ
 --   (không token). Kênh TOKEN (Excel VBA) giữ nguyên. Dấu phiên bản 061_v4.
--- Trạng thái: NHÁP 02/12/2026. Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
+-- Trạng thái: chuyển từ docs/database/nhap sang migrations_manual 02/12/2026 để AutoDeploy áp (pg_dump trước khi áp).
+--   Áp khi push main: người dùng duyệt riêng. Đã thử áp / hoàn tác / áp lại trên bản sao ql_htkt_thu051 (SQL 70/70).
 -- Thiết kế: docs/qlvt/QLVT_BAO_CAO_TU_DONG_THIET_KE.md §9 "Thiết kế chốt (bản 2)".
 -- Hàm kiểm gói: app/lib/qlvt/dong-bo.ts. API: app/app/api/qlvt/dong-bo/route.ts.
--- Hoàn tác: 061_qlvt_dong_bo_rollback.NHAP.sql.
+-- Hoàn tác: 061_qlvt_dong_bo_rollback.sql (từ chối nếu đã có lần đồng bộ/token, trừ khi SET qlvt.cho_phep_xoa_du_lieu = 'co').
 -- Chấp thuận: lãnh đạo phòng/Sở đồng ý đưa số liệu QLVT lên phần mềm Sở (người dùng báo 02/12/2026).
 --
 -- Chỉ THÊM 9 bảng + hàm trigger; không sửa bảng cũ, không đổi dữ liệu hiện có.

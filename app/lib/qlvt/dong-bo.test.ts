@@ -46,10 +46,20 @@ test('gói mẫu hợp lệ: chuẩn hoá tên, đủ dòng', () => {
   assert.equal(r.goi.hienTai.length, 9)
 })
 
-test('mặc định không có phiên bản VBA/JS nào được chấp nhận (fail-closed)', () => {
+test('phiên bản VBA/JS ngoài danh sách mặc định bị từ chối (fail-closed)', () => {
   const r = kiemTraGoi(goiMau(), NOW)
   assert.equal(r.ok, false)
   if (!r.ok) assert.ok(r.loi.some((l) => l.includes('VBA')) && r.loi.some((l) => l.includes('JS')))
+})
+
+test('danh sách mặc định nhận đúng phiên bản Excel, tiện ích và JS đã chạy thật (mở nhận 02/12/2026)', () => {
+  for (const vba of ['DB_VBA_v1_20261202', 'EXT_v1_20261202']) {
+    const g = goiMau(); g.nguon.vba = vba; g.nguon.js = 'DB_JS_v1_20261202'
+    const r = kiemTraGoi(g, NOW)
+    assert.ok(r.ok, vba + ': ' + (r.ok ? '' : r.loi.join('; ')))
+  }
+  const g = goiMau(); g.nguon.vba = 'DB_VBA_v0'; g.nguon.js = 'DB_JS_v1_20261202'
+  assert.equal(kiemTraGoi(g, NOW).ok, false)
 })
 
 test('khoá lạ, sai phiên bản gói, syncId sai bị từ chối', () => {

@@ -13,12 +13,16 @@ import { createHash, randomBytes } from 'node:crypto'
 export const PHIEN_BAN_GOI = 'QLVT_SYNC_v2'
 
 /**
- * Phiên bản máy khách được chấp nhận. Danh sách RỖNG = từ chối mọi gói (fail-closed) cho tới khi
- * giai đoạn 2 (phía Excel) chốt phiên bản và được duyệt. Từ điển chỉ tiêu: G:\My Drive\QLVT\tools\dinh_nghia_chi_tieu.py.
+ * Phiên bản máy khách được chấp nhận; phiên bản khác bị từ chối (fail-closed). Mở nhận 02/12/2026 (người dùng duyệt):
+ *  - vba: DB_VBA_v1_20261202 = ModDongBoHTKT (Excel, kênh TOKEN); EXT_v1_20261202 = tiện ích trình duyệt (kênh PHIEN,
+ *    app/lib/qlvt/tien-ich.ts);
+ *  - js: DB_JS_v1_20261202 = G:\My Drive\QLVT\tools\qlvt_dongbo.js (đã chạy thật trên QLVT 02/12/2026, sha256 33690e8e…).
+ * Đổi JS/VBA/tiện ích thì nâng phiên bản và thêm vào đây (giữ bản cũ tới khi máy cán bộ cập nhật xong).
+ * Từ điển chỉ tiêu: G:\My Drive\QLVT\tools\dinh_nghia_chi_tieu.py.
  */
 export const PHIEN_BAN_CHAP_NHAN: CauHinhPhienBan = {
-  vba: [],
-  js: [],
+  vba: ['DB_VBA_v1_20261202', 'EXT_v1_20261202'],
+  js: ['DB_JS_v1_20261202'],
   tuDien: ['DN_v2_20261201'],
 }
 

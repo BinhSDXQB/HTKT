@@ -1,6 +1,6 @@
 /**
  * VT-05 kênh TOKEN: nhận gói số liệu TỔNG HỢP QLVT do cán bộ Phòng QLVT đồng bộ từ Excel (Phuhieu_VBA, ModDongBoHTKT).
- * Cần migration nháp 061 (docs/database/nhap/061_qlvt_dong_bo.NHAP.sql); chưa cài thì trả 503.
+ * Cần migration 061 (app/prisma/migrations_manual/061_qlvt_dong_bo.sql); chưa cài thì trả 503.
  * Xác thực token TRƯỚC khi đọc body; phần còn lại dùng chung với kênh PHIEN: lib/qlvt/nhan-goi.ts.
  */
 import { NextRequest } from 'next/server'

@@ -1,5 +1,7 @@
 # VT-05. Báo cáo tự động số liệu QLVT trên phần mềm Sở (không cần mở Excel)
 
+> 02/12/2026: migration 061 chuyển từ `docs/database/nhap/061_*.NHAP.sql` sang `app/prisma/migrations_manual/061_qlvt_dong_bo.sql` (+ `_rollback.sql`) để AutoDeploy áp khi push `main`. Các mục cũ nhắc "nháp 061" chỉ cùng tệp này.
+
 01/12/2026 · Claude Code · Bản nháp thiết kế **chờ phản biện và người dùng duyệt**. Chưa sửa mã, chưa tạo migration.
 
 Nhãn:
@@ -557,3 +559,44 @@ Nghiên cứu và lý do chọn: `docs/qlvt/NGHIEN_CUU_LAY_TRUC_TIEP_QLVT.md`. N
 - đưa `EXT_v1_20261202` / `DB_JS_v1_20261202` vào danh sách phiên bản khi mở nhận;
 - K1: điền đầu mối, người ký, đọc toàn văn NĐ 278 rồi trình ký;
 - các việc ở §11–12 (IIS, tách quyền CSDL, migration thật, triển khai).
+
+## 14. Chuẩn bị triển khai (02/12/2026)
+
+Người dùng yêu cầu làm việc 2 (thử tiện ích trên máy cán bộ) và việc 3 (danh sách phiên bản, migration, triển khai). Làm theo `docs/ai/RUNBOOK_DEPLOY.md`.
+
+**Đã làm (chưa push):**
+- **Mở nhận:** `PHIEN_BAN_CHAP_NHAN` = vba `DB_VBA_v1_20261202` (Excel) + `EXT_v1_20261202` (tiện ích); js `DB_JS_v1_20261202`; từ điển `DN_v2_20261201`. Thêm test: nhận đúng các bản này, từ chối bản khác.
+- **Migration:** chuyển `docs/database/nhap/061_*.NHAP.sql` sang `app/prisma/migrations_manual/061_qlvt_dong_bo.sql` + `_rollback.sql`. AutoDeploy chỉ đọc thư mục này, chạy `pg_dump` trước, áp nguyên khối (tệp tự có `BEGIN`/`COMMIT`), bỏ qua `*_rollback.sql`.
+- **Gói cài tiện ích:** `G:\My Drive\QLVT\20261119_API\TienIch_QLVT_HTKT_v1.zip`, gồm thư mục `tien-ich` sinh từ `gen.mjs`.
+
+**Kiểm trước khi push (VERIFIED, bản sao `ql_htkt_thu051`, migration lấy từ vị trí mới):** SQL 70/70; route token 20/20 + 11/11; kênh phiên 23/23; API + trang 48/48; tiện ích 10/10; `npm test` 400/400; ESLint sạch.
+
+**Lần push `main` mang theo 20 commit** (`origin/main` = `5d83465` = bản đang chạy, là tổ tiên):
+- mã VT-05 (API, trang, menu, `next.config.ts` header chống nhúng khung);
+- thư viện hàm thuần VT-02 `lib/qlvt/tap-huan.ts`, chưa có route dùng;
+- `tools/qlvt-tien-ich`;
+- còn lại là tài liệu.
+
+Migration nháp 060 (VT-02) vẫn ở `docs/database/nhap`, nên **không** được áp.
+
+**Rủi ro:**
+- Migration 061 chỉ THÊM 9 bảng, hàm và trigger; không sửa bảng cũ nên tương thích ngược. Có bảng `qlvt_*` sẵn thì từ chối. Lỗi giữa chừng thì PostgreSQL tự hoàn tác và AutoDeploy dừng, web giữ bản cũ.
+- Sau triển khai, API nhận **mở** cho người có token (kênh Excel) và cán bộ có token (kênh tiện ích). Lần đầu luôn vào `CHO_DUYET`.
+- Tiện ích chỉ dùng được khi vào bằng `https://qlhtkt.htkt.com.vn`.
+
+**Hoàn tác:**
+1. Mã: `git revert` các commit rồi push `main` (cần duyệt).
+2. CSDL: `061_qlvt_dong_bo_rollback.sql`. Script từ chối nếu đã có token hoặc lần đồng bộ, trừ khi `SET qlvt.cho_phep_xoa_du_lieu = 'co'` (mất bằng chứng đồng bộ). Hoặc khôi phục bản `C:\Backup_QLHTKT\predeploy-<sha7>-*.dump`.
+3. Gỡ CSDL khi web vẫn chạy mã VT-05 thì các trang báo "chưa cài migration 061" (503), không sập.
+
+**Kiểm sau triển khai (chỉ đọc):**
+- nhật ký `C:\Troly\deploy\logs\deploy-YYYYMMDD.log` có "Da ap migration 061_qlvt_dong_bo.sql" và "HOAN TAT trien khai <sha7>";
+- `deployed_sha.txt`;
+- `/api/health`, `pm2 list` (2 tiến trình);
+- trang `/dashboard/phong-ql-vt/so-lieu-qlvt` hiện "Chưa có lần đồng bộ nào".
+
+**Việc 2, thử trên máy cán bộ (sau khi triển khai):**
+1. Lãnh đạo phòng cấp token cho cán bộ (trang Token đồng bộ). Cán bộ không cần nhập token vào tiện ích.
+2. Cán bộ giải nén gói cài, rồi vào `chrome://extensions` → Chế độ nhà phát triển → Tải tiện ích đã giải nén. Mã tiện ích phải là `mkkllbgoadnbgmeianjbhcniaahdbnhb`.
+3. Đăng nhập QLVT trong Chrome đó, mở `https://qlhtkt.htkt.com.vn` → Số liệu QLVT → **Lấy số từ QLVT**.
+4. Kết quả mong đợi: lần #1 `CHO_DUYET` (lần đầu). Lãnh đạo phòng mở chi tiết, đối chiếu rồi duyệt; trang Tổng quan hiện số.
