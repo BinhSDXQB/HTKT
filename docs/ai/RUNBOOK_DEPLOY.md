@@ -30,6 +30,8 @@ Lưu ý: AutoDeploy chọn lần build thành công **mới nhất**; một lầ
 
 ## 3. Trước khi push `main` (cần người dùng duyệt)
 1. `npm test` trong `app/` đạt (hiện 24 test). Không chạy `tsc`/`npm run build` toàn dự án trên VPS 6GB.
+   - **Kiểm kiểu các tệp TS/TSX thay đổi** bằng TypeScript API, giới hạn heap 1,5 GB (bài học 128). Test Node chỉ bỏ kiểu nên không bắt lỗi kiểu, mà `next build` trên GitHub thì dừng vì lỗi kiểu.
+   - Sau khi push: xem kết quả build (API GitHub công khai của repo), `deployed_sha.txt`, nhật ký. Bản build đỏ thì AutoDeploy **thoát lặng lẽ**, không ghi nhật ký (bài học 129).
 2. Có migration? Phải **tương thích ngược** (chỉ thêm bảng/cột), vì migration chạy TRƯỚC khi web đổi bản; tệp `NNN_*.sql` kèm `NNN_*_rollback.sql` (quy ước hiện có).
 3. Đã ghi rủi ro + cách hoàn tác (mục 5) vào mô tả commit/PR nếu thay đổi lớn.
 4. Thay đổi quan trọng (pháp lý, phân quyền, CSDL, lương): đã qua skill `phan-bien-codex`.

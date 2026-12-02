@@ -229,8 +229,10 @@ async function xuLyGoi(req: NextRequest, nd: NguoiDay): Promise<Response> {
       })
       return { id, trangThai, lyDo }
     }, { maxWait: 5_000, timeout: 30_000 })
-    if ('phanHoi' in ketQua) return ketQua.phanHoi
-    return traLoi(200, { lanDongBoId: ketQua.id, trangThai: ketQua.trangThai, lyDo: ketQua.lyDo })
+    // Kiểu tường minh: TS suy kiểu kết quả giao dịch thành phanHoi `Response | undefined` → next build báo lỗi (02/12/2026).
+    const kq2 = ketQua as { phanHoi: Response } | { id: string; trangThai: string; lyDo: string[] }
+    if ('phanHoi' in kq2) return kq2.phanHoi
+    return traLoi(200, { lanDongBoId: kq2.id, trangThai: kq2.trangThai, lyDo: kq2.lyDo })
   } catch (e) {
     if (e instanceof TuChoi) {
       if (e.ghiNhatKy) await ghiTuChoi(nd, sha, body.length, e.lyDo)

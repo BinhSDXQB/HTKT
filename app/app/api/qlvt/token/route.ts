@@ -19,7 +19,7 @@ const SO_NGAY_TOI_DA = 180
 const GIOI_HAN_DONG = 500
 const KHONG_LUU = { 'Cache-Control': 'no-store' }
 
-export type DongToken = {
+type DongToken = {
   id: string; userId: string; tenNguoi: string; thietBi: string; tienTo: string
   taoLuc: string; taoBoi: string; hetHan: string; thuHoiLuc: string | null; lyDoThuHoi: string | null; lanDungCuoi: string | null
   conHieuLuc: boolean
