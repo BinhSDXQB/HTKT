@@ -1,11 +1,11 @@
 -- ============================================================================
--- Migration 062 (NHÁP v1, 03/12/2026) — DANH SÁCH TỪNG GIẤY còn hiệu lực lấy từ QLVT (VT-07).
+-- Migration 062 (v1, 03/12/2026) — DANH SÁCH TỪNG GIẤY còn hiệu lực lấy từ QLVT (VT-07).
 -- Phù hiệu/biển hiệu, giấy phép kinh doanh vận tải, giấy phép vận tải quốc tế, giấy phép liên vận.
--- Trạng thái: NHÁP trong docs/database/nhap. Chỉ chuyển vào app/prisma/migrations_manual khi người dùng duyệt (AutoDeploy
---   tự pg_dump rồi áp khi push main). Thử áp / hoàn tác / áp lại trên bản sao ql_htkt_thu051 trước.
+-- Người dùng duyệt áp 03/12/2026 → chuyển từ docs/database/nhap sang đây; AutoDeploy tự pg_dump rồi áp khi push main.
+--   Đã thử áp / hoàn tác trên bản sao ql_htkt_thu051. CSDL thật đã kiểm (chỉ đọc, 03/12/2026): 061_v4, chưa có 062.
 -- Cần migration 061 (dấu 061_v4). Thiết kế: docs/qlvt/VT07_DANH_SACH_GIAY_THIET_KE.md.
 -- Hàm kiểm gói: app/lib/qlvt/danh-sach.ts. API: app/app/api/qlvt/danh-sach/phien/route.ts.
--- Hoàn tác: 062_qlvt_danh_sach_rollback.NHAP.sql.
+-- Hoàn tác: 062_qlvt_danh_sach_rollback.sql.
 -- Chấp thuận: lãnh đạo Phòng QLVT chốt 03/12/2026 đưa ĐỦ danh sách (biển số, tên đơn vị kể cả hộ kinh doanh), chỉ Phòng
 --   QLVT / lãnh đạo Sở / quản trị xem. Mã số dạng CMND/CCCD (9/12 chữ số) bị che trước khi rời trình duyệt.
 --

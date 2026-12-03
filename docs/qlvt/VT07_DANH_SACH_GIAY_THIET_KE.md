@@ -1,6 +1,6 @@
 # VT-07 — Danh sách từng giấy QLVT và dashboard (thiết kế)
 
-Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên bản sao CSDL. Migration 062 vẫn ở dạng nháp và chưa áp lên CSDL thật.
+Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên bản sao CSDL. Migration 062 nằm ở `app/prisma/migrations_manual/062_qlvt_danh_sach.sql` (người dùng duyệt 03/12/2026); AutoDeploy sao lưu rồi áp khi push `main`.
 
 ## 1. Yêu cầu (người dùng chốt 03/12/2026)
 - Bản VT-06 "chỉ có số, thiếu danh sách". Cần danh sách từng giấy giống các sheet Excel (Phuhieu, GPKD, GP quốc tế, GP_Lienvan). Mỗi dòng gồm số giấy, biển số, đơn vị, ngày cấp, ngày hết hạn. Danh sách phải tìm, lọc và xuất Excel được.
@@ -46,7 +46,7 @@ Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên b
 - **Ghi dữ liệu:** dòng được chèn theo lô 5000 bằng `unnest` trong cùng giao dịch, sau đó ghi `auditLog` `QLVT_DANH_SACH`.
 - **Giữ lại:** danh sách của lần đang công bố, mọi danh sách đang chờ duyệt, danh sách vừa nhận và 2 danh sách mới nhất khác. Các danh sách cũ hơn được đánh dấu `daDonDong` và xoá dòng trong cùng giao dịch; bản ghi `qlvt_ds_lan` vẫn giữ để tra lịch sử.
 
-## 5. CSDL (nháp `docs/database/nhap/062_qlvt_danh_sach.NHAP.sql`, cần có 061_v4 trước)
+## 5. CSDL (`app/prisma/migrations_manual/062_qlvt_danh_sach.sql`, cần có 061_v4 trước)
 - **Bảng `qlvt_ds_lan`:** khoá là `lanDongBoId`. Bảng lưu người gửi, sha256, kích thước gói, phiên bản JS, thời điểm lấy, số dòng khai cho mỗi loại, cảnh báo và cờ dọn.
 - **Bảng `qlvt_ds_giay`:** khoá là `(lanDongBoId, loai, stt)`. CHECK ràng buộc loại, mã theo loại, MST đã che, độ dài trường và ngày.
 - **Trigger chống sửa tay:**
@@ -54,7 +54,7 @@ Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên b
   - không sửa và không xoá được danh sách, chỉ được đổi `daDonDong` từ false sang true, và không áp cho lần đang công bố hay đang chờ duyệt;
   - dòng giấy chỉ được thêm hoặc xoá trong chính giao dịch tạo hoặc dọn danh sách. Không được sửa dòng, không được truncate;
   - trigger ràng buộc trì hoãn kiểm lúc commit rằng số dòng thật bằng số khai, hoặc bằng 0 nếu danh sách đã dọn.
-- **Hoàn tác:** `062_qlvt_danh_sach_rollback.NHAP.sql` từ chối khi đã có dữ liệu, trừ khi chạy `SET qlvt.cho_phep_xoa_du_lieu='co'` trước. Dữ liệu này chỉ là bản chụp nên lấy lại được.
+- **Hoàn tác:** `062_qlvt_danh_sach_rollback.sql` từ chối khi đã có dữ liệu, trừ khi chạy `SET qlvt.cho_phep_xoa_du_lieu='co'` trước. Dữ liệu này chỉ là bản chụp nên lấy lại được.
 
 ## 6. Hiển thị
 - **Trang `/dashboard/phong-ql-vt/so-lieu-qlvt/danh-sach`:**
@@ -97,4 +97,5 @@ Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên b
 - Mock Elasticsearch cho JS danh sách: 23/23 đạt, có cả CCCD chứa dấu gạch và MST chi nhánh dạng 10-3 số.
 - Thử trên bản sao CSDL (`ql_htkt_thu051`): 57/57 đạt. Phạm vi gồm cài và gỡ 062, gửi, duyệt, lọc, Excel, phân quyền, các trường hợp từ chối, CCCD có dấu gạch, biểu thức CHECK, trigger và cơ chế giữ lại.
 - Kiểm kiểu 11 tệp đổi: 0 lỗi. ESLint sạch.
-- NOT_RUN: chạy thật trên qlvt.moc.gov.vn với tiện ích 1.2.0; áp 062 lên CSDL thật.
+- CSDL thật (chỉ đọc, 03/12/2026): `ql_htkt`, PostgreSQL 16.14, 061 đúng `061_v4`, chưa có 062.
+- NOT_RUN: chạy thật trên qlvt.moc.gov.vn với tiện ích 1.2.0; áp 062 lên CSDL thật (AutoDeploy làm khi push `main`).
