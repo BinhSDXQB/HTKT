@@ -142,6 +142,7 @@ Khi cả bảng trên đã "xong" hoặc "chờ duyệt": ghi một dòng "HẾT
 | 03/12/2026 (phiên tự chạy theo lịch, lần 8) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC. Không làm gì thêm, không kiểm health/RAM/bản sao. Ghi nhận: `app/lib/qlvt/danh-sach*.ts` sửa chưa commit và tệp mới `app/lib/qlvt/hieu-chinh.ts`, `docs/database/nhap/063_qlvt_hieu_chinh*.NHAP.sql`, `docs/qlvt/VT08_BANG_LAM_VIEC_THIET_KE.md` — của việc khác (QLVT VT-08), không đụng tới | hết việc tự làm được |
 | 04/12/2026 (phiên tự chạy theo lịch) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
 | 04/12/2026 (phiên tự chạy theo lịch, lần 2) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
+| 04/12/2026 (phiên tự chạy theo lịch, lần 3) | phiên tự chạy | mục "Việc tiếp theo" vẫn ghi HẾT VIỆC TỰ LÀM ĐƯỢC; git sạch. Không làm gì thêm, không kiểm health/RAM/bản sao | hết việc tự làm được |
 
 Trạng thái bản sao `ql_htkt_thu051` sau phiên 17/11/2026 (như sau phiên 16/11/2026, riêng 053 nay là v3): ĐÃ áp 052 v2, 053 v2, 054 v2, 056 v2, 057 v2 (các bảng mới đều rỗng; 3 bảng có cột `version`, mọi dòng bằng 1); CHƯA áp 051 (`phan_cong` 103 dòng) và 055 (`projects` 0 dòng, `ds_du_an_gpmb.projectId` trống). Phiên sau cần biết điều này khi so số liệu. Nếu sửa 053 thì phải hoàn tác 057 trước (057 có khoá ngoại sang `doi_soat_hang_doi`).
 
