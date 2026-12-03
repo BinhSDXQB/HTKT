@@ -8,6 +8,7 @@ import 'server-only'
  */
 import { type NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { Prisma } from '@/lib/generated/prisma'
 import { sha256Hex, ngayVietNam } from '@/lib/qlvt/dong-bo'
 import { ghiLoi, KHOA_DONG_BO } from '@/lib/qlvt/dong-bo-may-chu'
 import { traLoi } from '@/lib/qlvt/nhan-goi'
@@ -190,6 +191,22 @@ export async function docDsHienHanh(): Promise<{ ds: DsHienHanh | null; lanCongB
 }
 
 /** Ngày hôm nay theo giờ Việt Nam (mốc tính "sắp hết hạn"). */
+/** Mảnh SQL (đã tham số hoá): stt các dòng NGHI TRÙNG trong một loại giấy của một danh sách — cùng số giấy, hoặc cùng biển số
+ *  (bỏ ký tự phân cách) và cùng mã loại/lĩnh vực. Dùng chung cho lọc, đếm, dashboard để cùng một định nghĩa. */
+export function sqlTrung(lanId: string, loai: LoaiGiay, chiConHanTu: string | null = null): Prisma.Sql {
+  // chiConHanTu (YYYY-MM-DD): chỉ xét trùng GIỮA các giấy còn hạn theo ngày (hoặc không ghi hạn) — "trùng thật";
+  // null: xét trên cả danh sách (Codex VT-07.1: nhóm trùng phải tính sau bộ lọc hạn khi người xem chọn "còn hạn").
+  return Prisma.sql`
+    select x.stt from (
+      select stt, "soGiay",
+        nullif(regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g'), '') as b,
+        count(*) over (partition by "soGiay") as c1,
+        count(*) over (partition by nullif(regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g'), ''), "maLoai") as c2
+      from qlvt_ds_giay where "lanDongBoId" = ${lanId}::bigint and loai = ${loai}
+        and (${chiConHanTu}::date is null or "ngayHetHan" is null or "ngayHetHan" >= ${chiConHanTu}::date)) x
+    where (x."soGiay" is not null and x.c1 > 1) or (x.b is not null and x.c2 > 1)`
+}
+
 export function homNay(): string {
   return ngayVietNam(new Date())
 }
@@ -206,11 +223,14 @@ export type DongDs = {
  */
 export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua: number): Promise<{ tong: number; dong: DongDs[] }> {
   const hn = homNay()
-  const tu = l.hh === null ? null : l.hh === -1 ? '1900-01-01' : hn
-  const den = l.hh === null ? null : l.hh === -1 ? congNgay(hn, -1) : congNgay(hn, l.hh)
+  // hh: -1 đã quá ngày hết hạn; 0 còn hạn theo ngày (kể cả không ghi hạn); 30/60/90 sắp hết hạn.
+  const conHan = l.hh === 0
+  const tu = l.hh === null || conHan ? null : l.hh === -1 ? '1900-01-01' : hn
+  const den = l.hh === null || conHan ? null : l.hh === -1 ? congNgay(hn, -1) : congNgay(hn, l.hh)
   const tim = l.tim ? '%' + l.tim.toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c) + '%' : null
   const timBien = l.tim ? l.tim.toUpperCase().replace(/[^A-Z0-9]/g, '') : ''
   const timBienMau = timBien.length >= 3 ? '%' + timBien + '%' : null
+  // Nghi trùng (B): cùng số giấy, hoặc cùng biển số (bỏ ký tự phân cách) + cùng mã loại/lĩnh vực, trong cùng loại giấy.
   const [dem, dong] = await Promise.all([
     db.$queryRaw<{ n: number }[]>`
       select count(*)::int as n from qlvt_ds_giay
@@ -218,6 +238,8 @@ export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua:
         and (${l.ma}::text is null or "maLoai" = ${l.ma}) and (${l.ldv}::text is null or "loaiDonVi" = ${l.ldv})
         and (${l.kv}::text is null or "khuVuc" = ${l.kv})
         and (${tu}::date is null or "ngayHetHan" between ${tu}::date and ${den}::date)
+        and (not ${conHan}::boolean or "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)
+        and (not ${l.trung}::boolean or stt in (${sqlTrung(lanId, l.loai, conHan ? hn : null)}))
         and (${tim}::text is null or lower(coalesce("soGiay", '')) like ${tim} or lower(coalesce(mst, '')) like ${tim}
              or lower(coalesce("tenDonVi", '')) like ${tim}
              or (${timBienMau}::text is not null and regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g') like ${timBienMau}))`,
@@ -229,10 +251,18 @@ export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua:
         and (${l.ma}::text is null or "maLoai" = ${l.ma}) and (${l.ldv}::text is null or "loaiDonVi" = ${l.ldv})
         and (${l.kv}::text is null or "khuVuc" = ${l.kv})
         and (${tu}::date is null or "ngayHetHan" between ${tu}::date and ${den}::date)
+        and (not ${conHan}::boolean or "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)
+        and (not ${l.trung}::boolean or stt in (${sqlTrung(lanId, l.loai, conHan ? hn : null)}))
         and (${tim}::text is null or lower(coalesce("soGiay", '')) like ${tim} or lower(coalesce(mst, '')) like ${tim}
              or lower(coalesce("tenDonVi", '')) like ${tim}
              or (${timBienMau}::text is not null and regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g') like ${timBienMau}))
-      order by "ngayHetHan" asc nulls last, stt
+      order by
+        -- xem trùng: sắp theo biển số → mã loại → số giấy (cặp cùng biển số + cùng mã đứng cạnh nhau; cặp chỉ trùng số
+        -- giấy mà khác biển số có thể nằm xa nhau — trang ghi rõ cách sắp)
+        case when ${l.trung}::boolean then nullif(regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g'), '') end nulls last,
+        case when ${l.trung}::boolean then "maLoai" end nulls last,
+        case when ${l.trung}::boolean then "soGiay" end nulls last,
+        "ngayHetHan" asc nulls last, stt
       limit ${gioiHan} offset ${boQua}`,
   ])
   return { tong: dem[0]?.n ?? 0, dong }
@@ -241,14 +271,22 @@ export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua:
 /** Số giấy sắp hết hạn (tính từ hôm nay) và đã quá ngày hết hạn nhưng còn ghi hiệu lực, theo loại giấy. */
 export async function demHetHan(lanId: string) {
   const hn = homNay()
-  const r = await db.$queryRaw<{ loai: LoaiGiay; qua: number; d30: number; d60: number; d90: number }[]>`
-    select loai,
+  const [r, trung] = await Promise.all([db.$queryRaw<{ loai: LoaiGiay; tong: number; con: number; khong: number; qua: number; d30: number; d60: number; d90: number }[]>`
+    select loai, count(*)::int as tong,
+      -- còn hạn theo NGÀY (QLVT không tự chuyển giấy hết hạn sang hết hiệu lực — liên vận 03/12/2026: 3.292/6.227 đã quá hạn).
+      -- con GỒM giấy không ghi hạn (khong) — hiển thị tách riêng để không hiểu nhầm là chắc chắn còn dùng được (Codex VT-07.1).
+      count(*) filter (where "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)::int as con,
+      count(*) filter (where "ngayHetHan" is null)::int as khong,
       count(*) filter (where "ngayHetHan" < ${hn}::date)::int as qua,
       count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 30)}::date)::int as d30,
       count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 60)}::date)::int as d60,
       count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 90)}::date)::int as d90
-    from qlvt_ds_giay where "lanDongBoId" = ${lanId}::bigint group by loai`
-  return { homNay: hn, theoLoai: new Map(r.map((x) => [x.loai, x])) }
+    from qlvt_ds_giay where "lanDongBoId" = ${lanId}::bigint group by loai`,
+  // Số dòng nghi trùng từng loại: cùng định nghĩa với bộ lọc trung=1 (sqlTrung).
+  Promise.all(LOAI_GIAY.map(async (l) => [l, (await db.$queryRaw<{ n: number }[]>`select count(*)::int as n from (${sqlTrung(lanId, l)}) t`)[0]?.n ?? 0] as const)),
+  ])
+  const nTrung = new Map(trung)
+  return { homNay: hn, theoLoai: new Map(r.map((x) => [x.loai, { ...x, trung: nTrung.get(x.loai) ?? 0 }])) }
 }
 
 /** Liên vận theo cửa khẩu (chuỗi cửa khẩu ghi trên giấy, gộp theo tên) — 10 nhóm lớn nhất. */

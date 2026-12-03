@@ -107,6 +107,8 @@ export default async function SoLieuQlvtPage() {
   const phuHieu = MA_PHU_HIEU.reduce((a, x) => a + v(`PH_${x}_HL`), 0)
   const tongQT = LINH_VUC_QT.reduce((a, x) => a + v(`TH_QT_${x}`), 0)
   const tongLV = LINH_VUC_QT.reduce((a, x) => a + v(`TH_LV_${x}`), 0)
+  // Số còn hạn theo ngày (từ danh sách): QLVT không tự chuyển giấy quá hạn sang hết hiệu lực.
+  const conHan = (l: LoaiGiay) => { const r = hetHan?.theoLoai.get(l); return r ? ` · còn hạn theo ngày: ${so(r.con)}${r.khong ? ` (gồm ${so(r.khong)} không ghi hạn)` : ''}` : '' }
 
   return (
     <KhungTrang coTheDay={coTheDay} coDs={!!ds}>
@@ -126,13 +128,13 @@ export default async function SoLieuQlvtPage() {
             phu={`DN ${so(v('TH_DV_DN'))} · HTX ${so(v('TH_DV_HTX'))} · Hộ KD ${so(v('TH_DV_HKD'))}${v('TH_DV_CPL') ? ` · chưa phân loại ${so(v('TH_DV_CPL'))}` : ''}`} />
           <The ten="Phương tiện (xe có phù hiệu/biển hiệu)" so={v('TH_XE')} href={`${GOC}/tong-hop`}
             phu={`DN ${so(v('TH_XE_DN'))} · HTX ${so(v('TH_XE_HTX'))} · Hộ KD ${so(v('TH_XE_HKD'))}`} />
-          <The ten="Phù hiệu, biển hiệu còn hiệu lực" so={phuHieu} href={ds ? `${DS}?loai=PH` : undefined} phu={`trong đó biển hiệu xe du lịch: ${so(v('PH_DL_HL'))}`} />
+          <The ten="Phù hiệu, biển hiệu còn hiệu lực" so={phuHieu} href={ds ? `${DS}?loai=PH` : undefined} phu={`trong đó biển hiệu xe du lịch: ${so(v('PH_DL_HL'))}${conHan('PH')}`} />
           <The ten="Giấy phép kinh doanh vận tải" so={v('GPKD_HL')} href={ds ? `${DS}?loai=GPKD` : undefined}
             phu={`DN ${so(v('TH_GPKD_DN'))} · HTX ${so(v('TH_GPKD_HTX'))} · Hộ KD ${so(v('TH_GPKD_HKD'))}`} />
           <The ten="Giấy phép vận tải quốc tế" so={tongQT} href={ds ? `${DS}?loai=QT` : undefined}
             phu={LINH_VUC_QT.filter((x) => v(`TH_QT_${x}`)).map((x) => `${TEN_LINH_VUC[x]} ${so(v(`TH_QT_${x}`))}`).join(' · ')} />
           <The ten="Giấy phép liên vận" so={tongLV} href={ds ? `${DS}?loai=LV` : undefined}
-            phu={LINH_VUC_QT.filter((x) => v(`TH_LV_${x}`)).map((x) => `${TEN_LINH_VUC[x]} ${so(v(`TH_LV_${x}`))}`).join(' · ')} />
+            phu={LINH_VUC_QT.filter((x) => v(`TH_LV_${x}`)).map((x) => `${TEN_LINH_VUC[x]} ${so(v(`TH_LV_${x}`))}`).join(' · ') + conHan('LV')} />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -175,10 +177,12 @@ export default async function SoLieuQlvtPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sắp hết hạn</CardTitle>
+          <CardTitle className="text-base">Hạn và trùng lặp</CardTitle>
           <CardDescription>
             {hetHan
-              ? <>Tính từ hôm nay ({ngayVn(hetHan.homNay)}) trên danh sách giấy còn hiệu lực lúc chụp. Bấm số để xem danh sách.</>
+              ? <>Tính từ hôm nay ({ngayVn(hetHan.homNay)}) trên danh sách giấy QLVT ghi còn hiệu lực lúc chụp. QLVT không tự chuyển giấy
+                  đã quá ngày hết hạn sang hết hiệu lực, nên cần xem &quot;còn hạn theo ngày&quot; (chưa quá ngày hết hạn; gồm cả giấy QLVT không ghi hạn — số này ghi riêng trong ngoặc). &quot;Nghi trùng&quot;: cùng số giấy,
+                  hoặc cùng biển số và cùng loại phù hiệu/lĩnh vực. Bấm số để xem danh sách.</>
               : <>Tính tại lúc chụp ({gio(p.lucLay)}) từ số tổng hợp; chưa có danh sách từng giấy.</>}
           </CardDescription>
         </CardHeader>
@@ -187,10 +191,13 @@ export default async function SoLieuQlvtPage() {
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="py-1.5 pr-3 font-medium">Loại giấy</th>
+                <th className="py-1.5 text-right font-medium">QLVT ghi còn hiệu lực</th>
+                <th className="py-1.5 text-right font-medium">Còn hạn theo ngày</th>
                 <th className="py-1.5 text-right font-medium">Đã quá hạn, còn ghi hiệu lực</th>
                 <th className="py-1.5 text-right font-medium">Trong 30 ngày</th>
                 <th className="py-1.5 text-right font-medium">Trong 60 ngày</th>
                 <th className="py-1.5 text-right font-medium">Trong 90 ngày</th>
+                <th className="py-1.5 text-right font-medium">Nghi trùng</th>
               </tr>
             </thead>
             <tbody>
@@ -203,10 +210,15 @@ export default async function SoLieuQlvtPage() {
                 return (
                   <tr key={l} className="border-b last:border-0">
                     <td className="py-1.5 pr-3">{TEN_LOAI_GIAY[l]}</td>
+                    <td className="py-1.5 text-right tabular-nums">{r ? <Link className="underline" href={`${DS}?loai=${l}`}>{so(r.tong)}</Link> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="py-1.5 text-right tabular-nums">{r ? <><Link className="font-semibold text-emerald-700 underline" href={`${DS}?loai=${l}&hh=0`}>{so(r.con)}</Link>
+                      {r.khong > 0 && <span className="block text-xs text-muted-foreground">gồm {so(r.khong)} không ghi hạn</span>}</> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="py-1.5 text-right tabular-nums">{o(-1, hetHan ? r?.qua ?? 0 : tuGoi.qua)}</td>
                     <td className="py-1.5 text-right tabular-nums">{o(30, hetHan ? r?.d30 ?? 0 : tuGoi.d30)}</td>
                     <td className="py-1.5 text-right tabular-nums">{o(60, hetHan ? r?.d60 ?? 0 : tuGoi.d60)}</td>
                     <td className="py-1.5 text-right tabular-nums">{o(90, hetHan ? r?.d90 ?? 0 : tuGoi.d90)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{!r ? <span className="text-muted-foreground">—</span>
+                      : r.trung > 0 ? <Link className="font-semibold text-amber-700 underline" href={`${DS}?loai=${l}&trung=1`}>{so(r.trung)}</Link> : so(0)}</td>
                   </tr>
                 )
               })}

@@ -20,7 +20,7 @@ const MOI_TRANG = 50
 const so = (n: number) => n.toLocaleString('vi-VN')
 const gio = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })
 const GOC = '/dashboard/phong-ql-vt/so-lieu-qlvt'
-const NHAN_HH: Record<string, string> = { '30': 'Hết hạn trong 30 ngày', '60': 'Hết hạn trong 60 ngày', '90': 'Hết hạn trong 90 ngày', '-1': 'Đã quá ngày hết hạn (QLVT vẫn ghi còn hiệu lực)' }
+const NHAN_HH: Record<string, string> = { '0': 'Còn hạn theo ngày (kể cả giấy không ghi hạn)', '30': 'Hết hạn trong 30 ngày', '60': 'Hết hạn trong 60 ngày', '90': 'Hết hạn trong 90 ngày', '-1': 'Đã quá ngày hết hạn (QLVT vẫn ghi còn hiệu lực)' }
 
 type SP = Record<string, string | string[] | undefined>
 
@@ -66,6 +66,16 @@ export default async function DanhSachGiayPage({ searchParams }: { searchParams:
         </details>
       )}
 
+      {l.trung && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
+          Đang xem giấy <b>nghi trùng</b>: cùng số giấy, hoặc cùng biển số và cùng loại phù hiệu/lĩnh vực. Sắp theo biển số → loại →
+          số giấy (giấy trùng số nhưng khác biển số: tìm theo số giấy để xem cặp). Thường là giấy cũ chưa thu hồi khi cấp lại.
+          {l.hh === 0
+            ? <> Đang lọc &quot;Còn hạn theo ngày&quot;: chỉ xét trùng <b>giữa các giấy còn hạn</b> (trùng thật).</>
+            : <> Liên vận hay có giấy cũ đã quá hạn cùng giấy mới: chọn Hạn = &quot;Còn hạn theo ngày&quot; để chỉ xét trùng giữa các giấy còn hạn.</>}
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-1.5">
         {LOAI_GIAY.map((x) => (
           <Link key={x} href={`${GOC}/danh-sach?loai=${x}`}
@@ -87,6 +97,7 @@ export default async function DanhSachGiayPage({ searchParams }: { searchParams:
         <Chon ten="ldv" nhan="Loại đơn vị" giaTri={l.ldv} lua={LOAI_DON_VI.map((x) => [x, TEN_LOAI[x]])} />
         <Chon ten="kv" nhan="Khu vực" giaTri={l.kv} lua={KHU_VUC.map((x) => [x, TEN_KHU_VUC[x]])} />
         <Chon ten="hh" nhan="Hạn" giaTri={l.hh === null ? null : String(l.hh)} lua={Object.entries(NHAN_HH)} />
+        <Chon ten="trung" nhan="Trùng lặp" giaTri={l.trung ? '1' : null} lua={[['1', 'Chỉ giấy nghi trùng']]} />
         <button type="submit" className="inline-flex h-9 items-center gap-1 rounded-md bg-emerald-600 px-3 text-white"><Search className="size-4" />Lọc</button>
         <Link href={`${GOC}/danh-sach?loai=${l.loai}`} className="h-9 content-center px-2 underline">Bỏ lọc</Link>
         <a href={`/api/qlvt/danh-sach/xuat?${chuoiLoc(l, { trang: 1 })}`} className="ml-auto inline-flex h-9 items-center gap-1 rounded-md border px-3 hover:bg-muted">

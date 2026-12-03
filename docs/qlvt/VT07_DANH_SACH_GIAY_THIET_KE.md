@@ -99,3 +99,34 @@ Trạng thái: PROPOSED (03/12/2026). Mã viết xong, đã chạy thử trên b
 - Kiểm kiểu 11 tệp đổi: 0 lỗi. ESLint sạch.
 - CSDL thật (chỉ đọc, 03/12/2026): `ql_htkt`, PostgreSQL 16.14, 061 đúng `061_v4`, chưa có 062.
 - NOT_RUN: chạy thật trên qlvt.moc.gov.vn với tiện ích 1.2.0; áp 062 lên CSDL thật (AutoDeploy làm khi push `main`).
+
+## 9. VT-07.1 — Còn hạn theo ngày và nghi trùng (03/12/2026)
+Rà số liệu thật của lần #6 (17:09, 03/12/2026; chỉ đọc, chỉ số đếm) cho thấy:
+- Danh sách khớp số tổng ở mọi mã phù hiệu, GPKD, QT và LV theo lĩnh vực. Số biển số khác nhau cũng bằng `TH_XE` (9.409).
+- **Liên vận:** 3.292/6.227 giấy đã quá ngày hết hạn nhưng QLVT vẫn ghi còn hiệu lực. QLVT không tự chuyển trạng thái khi hết hạn.
+- **Phù hiệu:** 51 xe có 2 phù hiệu cùng loại. Ngoài ra có 6 số phù hiệu và 5 số GPKD bị lặp.
+- 48% liên vận không có MST/tên đơn vị. Toàn bộ 26 GP quốc tế không có ngày hết hạn: UNKNOWN, cần xem cấu trúc bản ghi trên QLVT.
+
+Đã thêm:
+- **A — Còn hạn theo ngày:**
+  - bộ lọc `hh=0`: `ngayHetHan` trống hoặc từ hôm nay (giờ VN) trở đi;
+  - dashboard có cột "QLVT ghi còn hiệu lực", "Còn hạn theo ngày" và "Đã quá hạn"; thẻ PH/LV ghi thêm số còn hạn;
+  - quy tắc: còn hạn + đã quá hạn = tổng.
+- **B — Nghi trùng:** `sqlTrung` gom các dòng cùng số giấy, hoặc cùng biển số (bỏ ký tự phân cách) và cùng mã loại/lĩnh vực, trong cùng loại giấy. Cùng một định nghĩa dùng cho bộ lọc `trung=1`, cho số đếm trên dashboard và cho thứ tự sắp xếp (các dòng trùng đứng cạnh nhau).
+- Tiêu đề tệp Excel ghi bộ lọc đang áp dụng.
+
+Chưa làm (PROPOSED):
+- C: suy đơn vị cho liên vận thiếu MST từ phù hiệu cùng biển số;
+- kiểm hạn của GP quốc tế;
+- loại giấy trùng hoặc quá hạn khỏi thống kê: thuộc lớp hiệu chỉnh của VT-08.
+
+Codex phản biện VT-07.1 (1 vòng, cấp M), 4 điểm, đã kiểm chứng và sửa cả 4:
+- "Còn hạn theo ngày" gồm cả giấy không ghi hạn. Dashboard giờ ghi riêng "gồm N không ghi hạn" (GPKD thật: 526/534).
+- Khi lọc trùng kết hợp với "còn hạn", nhóm trùng chỉ xét giữa các giấy còn hạn (tham số `chiConHanTu` của `sqlTrung`).
+- Thứ tự sắp: biển số → mã loại → số giấy. Trang ghi rõ cách sắp.
+- Tệp Excel ghi đủ mọi bộ lọc (`moTaLoc`).
+
+Kiểm thử:
+- Test đơn vị qlvt: 64/64.
+- Bản sao CSDL: 67/67. Có ca 2 cặp trùng, trong đó 1 cặp chứa giấy quá hạn: khi lọc còn hạn thì cặp này không bị tính.
+- NOT_RUN: đo hiệu năng truy vấn trùng trên dữ liệu thật (lệnh chỉ đọc bị chặn, chờ người dùng quyết). Mỗi lần đếm là một hàm cửa sổ trên tối đa 30.000 dòng của một loại giấy.

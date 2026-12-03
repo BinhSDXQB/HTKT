@@ -251,8 +251,14 @@ export function congNgay(ngay: string, n: number): string {
 }
 
 /** Bộ lọc trang danh sách (đọc từ query string; giá trị lạ → bỏ). */
-export type LocDs = { loai: LoaiGiay; tim: string; ma: string | null; ldv: LoaiDonVi | null; kv: string | null; hh: number | null; trang: number }
-export const HH_CHO_PHEP = [-1, 30, 60, 90] as const // -1 = đã quá ngày hết hạn nhưng còn ghi hiệu lực
+export type LocDs = {
+  loai: LoaiGiay; tim: string; ma: string | null; ldv: LoaiDonVi | null; kv: string | null; hh: number | null
+  /** Nghi trùng: cùng số giấy, hoặc cùng biển số + cùng mã loại/lĩnh vực trong cùng loại giấy (VT-07 B, 03/12/2026). */
+  trung: boolean
+  trang: number
+}
+/** -1 = đã quá ngày hết hạn nhưng QLVT còn ghi hiệu lực; 0 = còn hạn theo ngày (kể cả giấy không ghi hạn); 30/60/90 = sắp hết hạn. */
+export const HH_CHO_PHEP = [-1, 0, 30, 60, 90] as const
 
 export function docLoc(sp: Record<string, string | string[] | undefined>): LocDs {
   const mot = (k: string) => { const v = sp[k]; return typeof v === 'string' ? v : Array.isArray(v) ? v[0] ?? '' : '' }
@@ -261,11 +267,12 @@ export function docLoc(sp: Record<string, string | string[] | undefined>): LocDs
   const ma = (maHopLe as readonly string[]).includes(mot('ma')) ? mot('ma') : null
   const ldv = (LOAI_DON_VI as readonly string[]).includes(mot('ldv')) ? (mot('ldv') as LoaiDonVi) : null
   const kv = (KHU_VUC as readonly string[]).includes(mot('kv')) ? mot('kv') : null
-  const hhSo = Number(mot('hh'))
-  const hh = (HH_CHO_PHEP as readonly number[]).includes(hhSo) ? hhSo : null
+  // Number('') = 0 = "còn hạn": phải loại chuỗi rỗng, không thì trang mặc định lọc mất giấy quá hạn (bắt khi thử 03/12/2026).
+  const hhChu = mot('hh').trim(), hhSo = Number(hhChu)
+  const hh = hhChu !== '' && (HH_CHO_PHEP as readonly number[]).includes(hhSo) ? hhSo : null
   const tim = mot('tim').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)
   const tr = Number(mot('trang'))
-  return { loai, tim, ma, ldv, kv, hh, trang: Number.isInteger(tr) && tr >= 1 && tr <= 10_000 ? tr : 1 }
+  return { loai, tim, ma, ldv, kv, hh, trung: mot('trung') === '1', trang: Number.isInteger(tr) && tr >= 1 && tr <= 10_000 ? tr : 1 }
 }
 
 /** Query string của bộ lọc (bỏ giá trị mặc định), dùng cho liên kết trang và xuất Excel. */
@@ -278,6 +285,7 @@ export function chuoiLoc(l: LocDs, sua: Partial<LocDs> = {}): string {
   if (x.ldv) p.set('ldv', x.ldv)
   if (x.kv) p.set('kv', x.kv)
   if (x.hh !== null) p.set('hh', String(x.hh))
+  if (x.trung) p.set('trung', '1')
   if (x.trang > 1) p.set('trang', String(x.trang))
   return p.toString()
 }
@@ -328,4 +336,18 @@ export function luaChonMa(loai: LoaiGiay): { ma: string; ten: string }[] {
   if (loai === 'PH') return MA_PHU_HIEU.map((m) => ({ ma: m, ten: TEN_PHU_HIEU[m] ?? m }))
   if (loai === 'QT' || loai === 'LV') return LINH_VUC_QT.map((m) => ({ ma: m, ten: TEN_LINH_VUC[m] ?? m }))
   return []
+}
+
+/** Mô tả ĐỦ bộ lọc (ghi vào đầu tệp Excel để tệp chia sẻ không bị hiểu là danh sách đầy đủ — Codex VT-07.1). */
+export function moTaLoc(l: LocDs): string {
+  const p: string[] = []
+  if (l.ma) p.push(`${l.loai === 'PH' ? 'Loại phù hiệu' : 'Lĩnh vực'}: ${luaChonMa(l.loai).find((x) => x.ma === l.ma)?.ten ?? l.ma}`)
+  if (l.ldv) p.push(`Loại đơn vị: ${TEN_LOAI[l.ldv]}`)
+  if (l.kv) p.push(`Khu vực: ${TEN_KHU_VUC[l.kv] ?? l.kv}`)
+  if (l.hh === 0) p.push('Hạn: còn hạn theo ngày (gồm giấy không ghi hạn)')
+  else if (l.hh === -1) p.push('Hạn: đã quá ngày hết hạn (QLVT vẫn ghi hiệu lực)')
+  else if (l.hh !== null) p.push(`Hạn: hết hạn trong ${l.hh} ngày`)
+  if (l.trung) p.push(l.hh === 0 ? 'Nghi trùng giữa các giấy còn hạn' : 'Nghi trùng')
+  if (l.tim) p.push(`Tìm: "${l.tim}"`)
+  return p.length ? 'Bộ lọc: ' + p.join('; ') + '.' : 'Không lọc: toàn bộ danh sách loại giấy này.'
 }

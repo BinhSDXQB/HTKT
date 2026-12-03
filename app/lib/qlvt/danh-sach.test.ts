@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   kiemTraGoiDs, doiChieuDs, COT_DS, LOAI_GIAY, PHIEN_BAN_GOI_DS, cheMaSo, chuanChu, docLoc, chuoiLoc, congNgay,
-  laGiayToCaNhan, oHienThi,
+  laGiayToCaNhan, oHienThi, moTaLoc,
 } from './danh-sach'
 import { MA_PHU_HIEU, LINH_VUC_QT, LOAI_DON_VI, KHU_VUC, MA_TONG_HOP } from './tong-hop-don-vi'
 
@@ -198,12 +198,31 @@ test('đối chiếu: số giấy/biển số trống — lẻ tẻ cảnh báo,
 
 test('bộ lọc trang danh sách: giá trị lạ bị bỏ, chuỗi lọc đi-về', () => {
   const l = docLoc({ loai: 'LV', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: '30', tim: ' 73H\u0000 ', trang: '3' })
-  assert.deepEqual(l, { loai: 'LV', tim: '73H', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: 30, trang: 3 })
-  const x = docLoc({ loai: 'ABC', ma: 'XT', hh: '45', trang: '-1' })
-  assert.deepEqual(x, { loai: 'PH', tim: '', ma: 'XT', ldv: null, kv: null, hh: null, trang: 1 })
+  assert.deepEqual(l, { loai: 'LV', tim: '73H', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: 30, trung: false, trang: 3 })
+  const x = docLoc({ loai: 'ABC', ma: 'XT', hh: '45', trung: 'co', trang: '-1' })
+  assert.deepEqual(x, { loai: 'PH', tim: '', ma: 'XT', ldv: null, kv: null, hh: null, trung: false, trang: 1 })
   assert.equal(docLoc({ loai: 'GPKD', ma: 'XT' }).ma, null)
   assert.deepEqual(docLoc(Object.fromEntries(new URLSearchParams(chuoiLoc(l)))), l)
+  // không chọn hạn (thiếu hoặc rỗng, như form gửi "Tất cả") → KHÔNG lọc, không bị hiểu thành hh=0
+  assert.equal(docLoc({ loai: 'PH' }).hh, null)
+  assert.equal(docLoc({ loai: 'PH', hh: '' }).hh, null)
+  assert.equal(docLoc({ loai: 'PH', hh: ' ' }).hh, null)
+  // còn hạn theo ngày (hh=0) và nghi trùng đi-về qua chuỗi lọc
+  const y = docLoc({ loai: 'LV', hh: '0', trung: '1' })
+  assert.equal(y.hh, 0)
+  assert.equal(y.trung, true)
+  assert.deepEqual(docLoc(Object.fromEntries(new URLSearchParams(chuoiLoc(y)))), y)
   assert.equal(chuoiLoc(l, { trang: 1 }).includes('trang'), false)
+})
+
+test('moTaLoc: ghi đủ mọi bộ lọc cho đầu tệp Excel; không lọc thì nói rõ', () => {
+  assert.equal(moTaLoc(docLoc({ loai: 'PH' })), 'Không lọc: toàn bộ danh sách loại giấy này.')
+  const m = moTaLoc(docLoc({ loai: 'LV', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: '0', trung: '1', tim: '73H' }))
+  for (const x of ['Lĩnh vực:', 'Loại đơn vị: Hộ kinh doanh', 'Khu vực: Quảng Bình cũ', 'còn hạn theo ngày', 'Nghi trùng giữa các giấy còn hạn', 'Tìm: "73H"']) {
+    assert.ok(m.includes(x), x)
+  }
+  assert.ok(moTaLoc(docLoc({ loai: 'PH', hh: '-1' })).includes('đã quá ngày hết hạn'))
+  assert.ok(moTaLoc(docLoc({ loai: 'PH', hh: '30' })).includes('hết hạn trong 30 ngày'))
 })
 
 test('congNgay qua tháng, năm', () => {

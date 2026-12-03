@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs'
 import { xacThucApiQuyen } from '@/lib/auth'
 import { daCai061, coTheXem } from '@/lib/qlvt/dong-bo-may-chu'
 import { daCai062, docDsHienHanh, docDongDs, ghiNhatKyDs } from '@/lib/qlvt/danh-sach-may-chu'
-import { docLoc, COT_HIEN_THI, TEN_LOAI_GIAY, oHienThi, GIOI_HAN_DS } from '@/lib/qlvt/danh-sach'
+import { docLoc, COT_HIEN_THI, TEN_LOAI_GIAY, oHienThi, GIOI_HAN_DS, moTaLoc } from '@/lib/qlvt/danh-sach'
 
 // VT-07: xuất Excel danh sách giấy (lần đang công bố) theo đúng bộ lọc đang xem. Có biển số, tên đơn vị: chỉ coTheXem;
 // mỗi lần xuất ghi nhật ký QLVT_XUAT_DS. Không công thức, chỉ giá trị.
@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
     wb.creator = 'QL HTKT - Sở Xây dựng Quảng Trị'
     const ws = wb.addWorksheet(l.loai)
     const tieuDe = [
-      `DANH SÁCH ${TEN_LOAI_GIAY[l.loai].toUpperCase()} CÒN HIỆU LỰC`,
+      `DANH SÁCH ${TEN_LOAI_GIAY[l.loai].toUpperCase()} QLVT GHI CÒN HIỆU LỰC`,
+      moTaLoc(l),
       `Nguồn: hệ thống QLVT (qlvt.moc.gov.vn), ảnh chụp lúc ${luc}, lần đồng bộ #${ds.lanId} do ${ds.nguoiDay} thực hiện. ${tong.toLocaleString('vi-VN')} giấy theo bộ lọc.`,
       'Tài liệu có biển số, tên đơn vị (kể cả hộ kinh doanh): chỉ dùng cho công tác quản lý của Sở, không chia sẻ ra ngoài.',
     ]
