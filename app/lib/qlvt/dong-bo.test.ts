@@ -309,3 +309,45 @@ test('tên hiển thị chỉ tiêu; mã chưa rõ nghĩa giữ nguyên mã', as
   assert.equal(tenChiTieu('PH_TC_HL'), 'PH_TC còn hiệu lực')
   assert.equal(tenChiTieu('GPKD'), 'Giấy phép kinh doanh vận tải')
 })
+
+/** Gói v3 nhất quán dựng từ gói mẫu: mọi đơn vị, xe, phù hiệu thuộc doanh nghiệp ở Quảng Bình cũ. */
+async function goiV3(): Promise<Record<string, any>> {
+  const { MA_TONG_HOP, MA_PHU_HIEU } = await import('./tong-hop-don-vi')
+  const g = goiMau()
+  g.phienBanGoi = 'QLVT_SYNC_v3'
+  const ht: Record<string, number> = { DV_HL: 927, GPKD_HL: 532, LV_HL: 3000 }
+  for (const k of MA_TONG_HOP) ht[k] = 0
+  const ph: Record<string, number> = { XT: 5000, HD: 2000, CD: 300, TX: 100 }
+  for (const m of MA_PHU_HIEU) {
+    ht[`PH_${m}_HL`] = ph[m] ?? 0
+    ht[`TH_PH_${m}_DN`] = ph[m] ?? 0
+    ht[`TH_PH_${m}_KV_QB`] = ph[m] ?? 0
+  }
+  Object.assign(ht, { TH_DV_DN: 927, TH_DV_DN_TT_HD: 927, TH_DV_DN_KV_QB: 927, TH_GPKD_DN: 532, TH_XE: 7000, TH_XE_DN: 7000,
+    TH_XE_KV_QB: 7000, TH_LV_LAO: 3000, TH_LV_CK_TAT_CA: 3000 })
+  g.hienTai = ht
+  g.donVi = [{ mst: '3100123456', ten: 'Công ty vận tải A', loai: 'DN', so: { PH_XT_HL: 5, XE_HL: 3, GPKD_HL: 1 } }]
+  return g
+}
+
+test('v3 (VT-06): gói nhất quán đạt; mã HKD_* cũ bị từ chối; tổng hợp lệch bị từ chối', async () => {
+  assert.deepEqual(loiCua(await goiV3()), [])
+  let g = await goiV3(); g.hienTai.HKD_SO_DON_VI = 40
+  assert.ok(loiCua(g).some((x) => x.includes('gói v3 không dùng mã HKD_SO_DON_VI')))
+  g = await goiV3(); g.hienTai.TH_XE_HTX = 1
+  assert.ok(loiCua(g).some((x) => x.startsWith('Phương tiện theo loại đơn vị')))
+  g = await goiV3(); g.donVi[0].so.LV_HL = 1
+  assert.ok(loiCua(g).some((x) => x.includes('mã không nhận LV_HL')))
+  g = goiMau(); g.hienTai.TH_XE = 1
+  assert.ok(loiCua(g).some((x) => x.includes('mã không nhận TH_XE')), 'gói v2 không nhận mã TH_')
+})
+
+test('v3 (VT-06): lần đầu có số tổng hợp thì chờ duyệt; chuyển xe giữa loại đơn vị dù tổng giữ nguyên thì chờ duyệt', async () => {
+  const v3 = toanCanh(await goiV3())
+  assert.ok(soSanhBatThuong(v3, toanCanh(goiMau())).some((x) => x.startsWith('Lần đầu có số tổng hợp')))
+  assert.deepEqual(soSanhBatThuong(v3, v3), [])
+  const g = await goiV3(); g.hienTai.TH_XE_DN = 4000; g.hienTai.TH_XE_HTX = 3000
+  const l = soSanhBatThuong(toanCanh(g), v3)
+  assert.ok(l.some((x) => x.startsWith('TH_XE_DN: giảm')) && l.some((x) => x.startsWith('TH_XE_HTX: đổi')), l.join('; '))
+  assert.ok(!l.some((x) => x.startsWith('TH_XE:')), 'tổng TH_XE không đổi')
+})

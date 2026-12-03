@@ -1,5 +1,6 @@
 // Sinh tiện ích "QLVT - Lấy số tổng hợp cho phần mềm Sở" (VT-05 K2, 02/12/2026) vào thư mục ./tien-ich.
-// Nguồn JS lập gói DUY NHẤT: G:\My Drive\QLVT\tools\qlvt_dongbo.js (đã chạy thật trên QLVT 02/12/2026).
+// Nguồn JS lập gói DUY NHẤT: G:\My Drive\QLVT\tools\qlvt_dongbo_v3.js (gói QLVT_SYNC_v3, VT-06; phần tổng hợp đã chạy
+// thật trên QLVT 02/12/2026). Bản v1 của tiện ích dùng qlvt_dongbo.js (gói v2).
 // Chạy: node tools/qlvt-tien-ich/gen.mjs   (từ C:\Troly\HTKT)
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -8,18 +9,19 @@ import { fileURLToPath } from 'node:url'
 
 const DAY = dirname(fileURLToPath(import.meta.url))
 const RA = join(DAY, 'tien-ich')
-const NGUON_JS = 'G:/My Drive/QLVT/tools/qlvt_dongbo.js'
-const PHIEN_BAN_TIEN_ICH = 'EXT_v1_20261202'   // ghi vào goi.nguon.vba; máy chủ phải đưa vào danh sách chấp nhận
-const PHIEN_BAN_MANIFEST = '1.0.0'
+const NGUON_JS = 'G:/My Drive/QLVT/tools/qlvt_dongbo_v3.js'
+const PHIEN_BAN_TIEN_ICH = 'EXT_v2_20261202'   // ghi vào goi.nguon.vba; máy chủ phải đưa vào danh sách chấp nhận
+const PHIEN_BAN_MANIFEST = '1.1.0'
 const HTKT = ['https://qlhtkt.htkt.com.vn']
 
 const [khoa, id] = readFileSync(join(DAY, 'khoa_cong_khai.txt'), 'utf8').trim().split(/\r?\n/)
-// gen_vba.py ghi tệp bằng CRLF trên Windows: chuẩn về LF để mã băm khớp bản đã kiểm trên QLVT thật (33690e8e…).
+// Chuẩn về LF để mã băm không phụ thuộc kiểu xuống dòng.
 const js = readFileSync(NGUON_JS, 'utf8').split(String.fromCharCode(13)).join('').trim()
-if (!js.startsWith('(async function(VBA_VER)')) throw new Error('qlvt_dongbo.js: đầu tệp không đúng')
-if (/[^\x00-\x7f]/.test(js)) throw new Error('qlvt_dongbo.js phải ASCII (chạy gen_vba.py trước)')
+if (!js.startsWith('(async function(VBA_VER)')) throw new Error('qlvt_dongbo_v3.js: đầu tệp không đúng')
+if (/[^\x00-\x7f]/.test(js)) throw new Error('qlvt_dongbo_v3.js phải ASCII')
+if (!js.includes("phienBanGoi: 'QLVT_SYNC_v3'")) throw new Error('qlvt_dongbo_v3.js phải lập gói QLVT_SYNC_v3')
 const m = /var VER = '([A-Za-z0-9_]+)';/.exec(js)
-if (!m) throw new Error('Không tìm thấy VER trong qlvt_dongbo.js')
+if (!m) throw new Error('Không tìm thấy VER trong qlvt_dongbo_v3.js')
 const sha = createHash('sha256').update(js).digest('hex')
 
 // Hằng số ở app phải khớp mã tiện ích (trang HTKT gọi đúng tiện ích).
@@ -48,7 +50,7 @@ writeFileSync(join(RA, 'manifest.json'), JSON.stringify({
   manifest_version: 3,
   name: 'QLVT - Lấy số tổng hợp cho phần mềm Sở',
   version: PHIEN_BAN_MANIFEST,
-  description: 'Lập gói số liệu TỔNG HỢP (chỉ đọc) trong tab qlvt.moc.gov.vn đã đăng nhập và trả về trang phần mềm Sở Xây dựng Quảng Trị. Không gửi tên, biển số, MST; không lưu mật khẩu.',
+  description: 'Lập gói số liệu TỔNG HỢP (chỉ đọc) trong tab qlvt.moc.gov.vn đã đăng nhập và trả về trang phần mềm Sở Xây dựng Quảng Trị. Có MST, tên doanh nghiệp/HTX; không có biển số, không có tên/mã hộ kinh doanh; không lưu mật khẩu.',
   key: khoa,
   minimum_chrome_version: '102',
   permissions: ['scripting'],

@@ -9,8 +9,15 @@
  * sơ, phân bổ theo đơn vị, lệch từng ngày; danh sách mã thủ tục; kiểm tên DN/HTX; không phản chiếu ký tự lạ.
  */
 import { createHash, randomBytes } from 'node:crypto'
+import { MA_PHU_HIEU, MA_DON_VI_V3, laMaTongHop, kiemTongHop, tenTongHop } from './tong-hop-don-vi'
 
+export { MA_PHU_HIEU }
 export const PHIEN_BAN_GOI = 'QLVT_SYNC_v2'
+/**
+ * VT-06 (02/12/2026): gói v3 = v2 + ĐỦ 142 mã tổng hợp `TH_*` (lib/qlvt/tong-hop-don-vi.ts) + số theo DN/HTX theo
+ * MA_DON_VI_V3. Gói v2 (Excel, tiện ích cũ) vẫn nhận tới khi mọi máy cập nhật.
+ */
+export const PHIEN_BAN_GOI_V3 = 'QLVT_SYNC_v3'
 
 /**
  * Phiên bản máy khách được chấp nhận; phiên bản khác bị từ chối (fail-closed). Mở nhận 02/12/2026 (người dùng duyệt):
@@ -21,8 +28,9 @@ export const PHIEN_BAN_GOI = 'QLVT_SYNC_v2'
  * Từ điển chỉ tiêu: G:\My Drive\QLVT\tools\dinh_nghia_chi_tieu.py.
  */
 export const PHIEN_BAN_CHAP_NHAN: CauHinhPhienBan = {
-  vba: ['DB_VBA_v1_20261202', 'EXT_v1_20261202'],
-  js: ['DB_JS_v1_20261202'],
+  // VT-06: EXT_v2_20261202 = tiện ích lập gói v3; DB_JS_v2_20261202 = G:\My Drive\QLVT\tools\qlvt_dongbo_v3.js.
+  vba: ['DB_VBA_v1_20261202', 'EXT_v1_20261202', 'EXT_v2_20261202'],
+  js: ['DB_JS_v1_20261202', 'DB_JS_v2_20261202'],
   tuDien: ['DN_v2_20261201'],
 }
 
@@ -46,8 +54,7 @@ export const GIOI_HAN = {
 /** Mọi phạm vi phải bắt đầu không muộn hơn ngày này và kết thúc đúng ngày lấy (chặn thu hẹp lịch sử). */
 export const PHAM_VI_TU_TOI_THIEU = '2024-01-01'
 
-/** Mã chỉ tiêu cấp theo ngày (khớp khoá của tools/qlvt_thongke.js TK_v2). */
-export const MA_PHU_HIEU = ['XT', 'HD', 'CD', 'TX', 'TC', 'XB', 'DK', 'CO', 'DL', 'CH', 'KHONGMA'] as const
+/** Mã chỉ tiêu cấp theo ngày (khớp khoá của tools/qlvt_thongke.js TK_v2). MA_PHU_HIEU ở tong-hop-don-vi.ts. */
 export const CHI_TIEU_THONG_KE: readonly string[] = ['GPKD', 'TB', 'LV', 'LV_KHAC', ...MA_PHU_HIEU.map((m) => 'PH_' + m)]
 
 /** Bắt buộc có trong mỗi gói (các chỉ tiêu QLVT của từ điển 11 chỉ tiêu). PROPOSED, chờ nghiệp vụ duyệt. */
@@ -193,7 +200,8 @@ function kiemTraGoiTrong(raw: unknown, now: Date, phienBan: CauHinhPhienBan): Ke
 
   const thua = thuaKhoa(raw, KHOA_GOI)
   if (thua.length) them('Khoá không nhận: ' + thua.slice(0, 5).map(hien).join(', '))
-  if (raw.phienBanGoi !== PHIEN_BAN_GOI) them(`phienBanGoi phải là ${PHIEN_BAN_GOI}`)
+  const laV3 = raw.phienBanGoi === PHIEN_BAN_GOI_V3
+  if (raw.phienBanGoi !== PHIEN_BAN_GOI && !laV3) them(`phienBanGoi phải là ${PHIEN_BAN_GOI} hoặc ${PHIEN_BAN_GOI_V3}`)
   const syncId = chuoi(raw.syncId).toLowerCase()
   if (!RE_UUID.test(syncId)) them('syncId phải là UUID v4')
 
@@ -341,7 +349,9 @@ function kiemTraGoiTrong(raw: unknown, now: Date, phienBan: CauHinhPhienBan): Ke
     if (ks.length > GIOI_HAN.chiTieuHienTai) them(`hienTai quá ${GIOI_HAN.chiTieuHienTai} mã`)
     else for (const k of ks) {
       const v = raw.hienTai[k]
-      if (!laMaHienTai(k)) { them(`hienTai: mã không nhận ${hien(k)}`); continue }
+      if (!laMaHienTai(k) && !(laV3 && laMaTongHop(k))) { them(`hienTai: mã không nhận ${hien(k)}`); continue }
+      // v3: số hộ kinh doanh chỉ qua mã TH_*_HKD; mã HKD_* cũ sẽ là nguồn số thứ hai có thể mâu thuẫn (Codex VT-06 #2).
+      if (laV3 && k.startsWith('HKD_')) { them(`hienTai: gói v3 không dùng mã ${hien(k)} (dùng TH_*_HKD)`); continue }
       if (!soNguyen(v, 0, GIOI_HAN.giaTriToiDa)) { them(`hienTai ${k}: phải là số nguyên không âm`); continue }
       hienTai.push({ chiTieu: k, giaTri: v })
       mHienTai.set(k, v)
@@ -374,7 +384,7 @@ function kiemTraGoiTrong(raw: unknown, now: Date, phienBan: CauHinhPhienBan): Ke
       if (ks.length === 0 || ks.length > GIOI_HAN.chiTieuMoiDonVi) { them(`${vt}: số mã phải từ 1 đến ${GIOI_HAN.chiTieuMoiDonVi}`); continue }
       for (const k of ks) {
         const v = d.so[k]
-        if (!laMaDonVi(k)) { them(`${vt}: mã không nhận ${hien(k)}`); continue }
+        if (laV3 ? !MA_DON_VI_V3.includes(k) : !laMaDonVi(k)) { them(`${vt}: mã không nhận ${hien(k)}`); continue }
         if (!soNguyen(v, 1, GIOI_HAN.giaTriToiDa)) { them(`${vt} ${k}: phải là số nguyên dương`); continue }
         donVi.push({ mst, ten, loai: d.loai, chiTieu: k, giaTri: v })
         congDonVi.set(k, (congDonVi.get(k) ?? 0) + v)
@@ -382,8 +392,10 @@ function kiemTraGoiTrong(raw: unknown, now: Date, phienBan: CauHinhPhienBan): Ke
     }
   }
 
-  // Nhất quán: DN/HTX + hộ kinh doanh gộp không vượt tổng còn hiệu lực (phần còn lại là đơn vị không phân bổ).
-  for (const [k, s] of congDonVi) {
+  // v3: số tổng hợp phải cộng khớp số còn hiệu lực; DN/HTX không vượt số của loại đó (thay cho kiểm v2 ngay dưới).
+  if (laV3) for (const l of kiemTongHop(mHienTai, donVi)) them(l)
+  // Nhất quán v2: DN/HTX + hộ kinh doanh gộp không vượt tổng còn hiệu lực (phần còn lại là đơn vị không phân bổ).
+  if (!laV3) for (const [k, s] of congDonVi) {
     const tong = mHienTai.get(k)
     if (tong === undefined) { them(`donVi có ${k} nhưng hienTai thiếu ${k}`); continue }
     const hkd = mHienTai.get('HKD_' + k) ?? 0
@@ -400,7 +412,7 @@ function kiemTraGoiTrong(raw: unknown, now: Date, phienBan: CauHinhPhienBan): Ke
   return {
     ok: true,
     goi: {
-      syncId, phienBanGoi: PHIEN_BAN_GOI, verVba, verJs, verTuDien,
+      syncId, phienBanGoi: laV3 ? PHIEN_BAN_GOI_V3 : PHIEN_BAN_GOI, verVba, verJs, verTuDien,
       lucBatDau: lucBatDau as Date, lucKetThuc: lucKetThuc as Date,
       phamVi, thongKe, hoSo, hienTai, donVi,
     },
@@ -481,8 +493,11 @@ function soMst(dv: Map<string, number>): number {
 export function soSanhBatThuong(moi: ToanCanh, cu: ToanCanh | null): string[] {
   if (!cu) return ['Lần đồng bộ đầu tiên: cần lãnh đạo phòng duyệt']
   const lyDo: string[] = []
+  // v3: lần đầu có số tổng hợp theo loại đơn vị thì chưa có mốc so phân bổ → chờ duyệt (Codex VT-06 #5).
+  if (moi.hienTai.has('TH_XE') && !cu.hienTai.has('TH_XE')) lyDo.push('Lần đầu có số tổng hợp theo loại đơn vị, khu vực (gói v3): cần lãnh đạo phòng duyệt')
   for (const [k, a] of cu.hienTai) {
-    if (!k.endsWith('_HL')) continue
+    // v3: so MỌI mã TH_ (từng chiều phân bổ), để chuyển số giữa các loại đơn vị/khu vực mà tổng giữ nguyên vẫn bị bắt (Codex VT-06 #1).
+    if (!k.endsWith('_HL') && !k.startsWith('TH_')) continue
     const b = moi.hienTai.get(k)
     if (b === undefined) { lyDo.push(`${k}: lần trước có (${a}), lần này không có`); continue }
     if (a >= NGUONG.soNho) {
@@ -586,6 +601,8 @@ const TEN_HAU_TO: Record<string, string> = {
 
 /** Tên hiển thị của mã số hiện tại / chỉ tiêu, ví dụ "PH_XT_HL" → "Phù hiệu xe tải còn hiệu lực". */
 export function tenChiTieu(ma: string): string {
+  const th = tenTongHop(ma)
+  if (th) return th
   if (ma === 'HKD_SO_DON_VI') return 'Hộ kinh doanh (số đơn vị, gộp)'
   const hkd = ma.startsWith('HKD_')
   const goc = hkd ? ma.slice(4) : ma

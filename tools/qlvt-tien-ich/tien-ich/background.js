@@ -4,7 +4,7 @@
 // không đọc cookie, không lưu gì. Trang phần mềm Sở gửi gói lên máy chủ bằng phiên đăng nhập của cán bộ.
 import { lapGoi, PHIEN_BAN_JS } from './lap-goi.js'
 
-const PHIEN_BAN_TIEN_ICH = 'EXT_v1_20261202'
+const PHIEN_BAN_TIEN_ICH = 'EXT_v2_20261202'
 const NGUON_HTKT = ["https://qlhtkt.htkt.com.vn"]
 const QLVT = 'https://qlvt.moc.gov.vn/'
 const TRANG_QLVT = 'https://qlvt.moc.gov.vn/group/bao_cao_ho_so'

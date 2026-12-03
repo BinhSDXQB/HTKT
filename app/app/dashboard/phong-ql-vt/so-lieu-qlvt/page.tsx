@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { BarChart3, AlertTriangle, History, KeyRound, Clock } from 'lucide-react'
+import { BarChart3, AlertTriangle, History, KeyRound, Clock, Building2 } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireDeptAccess } from '@/lib/auth'
 import { daCai061, PHONG_QLVT } from '@/lib/qlvt/dong-bo-may-chu'
 import { tenChiTieu } from '@/lib/qlvt/dong-bo'
+import { laMaTongHop } from '@/lib/qlvt/tong-hop-don-vi'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { LayTuQlvt } from '@/components/qlvt/lay-tu-qlvt'
 
@@ -60,7 +61,8 @@ export default async function SoLieuQlvtPage() {
   const m = new Map(hienTai.map((h) => [h.chiTieu, h.giaTri]))
   const soNgay = p.soNgay
   const mau = soNgay > 30 ? 'border-red-300 bg-red-50 text-red-800' : soNgay > 7 ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-  const khac = hienTai.filter((h) => !THE_CHINH.includes(h.chiTieu))
+  // Mã TH_* (gói v3, VT-06) hiện ở trang Tổng hợp đơn vị, không lặp ở đây.
+  const khac = hienTai.filter((h) => !THE_CHINH.includes(h.chiTieu) && !laMaTongHop(h.chiTieu))
 
   return (
     <KhungTrang coTheDay={coTheDay}>
@@ -139,6 +141,7 @@ function KhungTrang({ children, coTheDay = false }: { children: React.ReactNode;
           </div>
         </div>
         <div className="flex gap-3 text-sm">
+          <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/tong-hop" className="inline-flex items-center gap-1 underline"><Building2 className="size-4" />Tổng hợp đơn vị</Link>
           <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/lich-su" className="inline-flex items-center gap-1 underline"><History className="size-4" />Lịch sử đồng bộ</Link>
           <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/token" className="inline-flex items-center gap-1 underline"><KeyRound className="size-4" />Token đồng bộ</Link>
         </div>

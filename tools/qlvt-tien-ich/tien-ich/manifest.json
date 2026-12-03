@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "QLVT - Lấy số tổng hợp cho phần mềm Sở",
-  "version": "1.0.0",
-  "description": "Lập gói số liệu TỔNG HỢP (chỉ đọc) trong tab qlvt.moc.gov.vn đã đăng nhập và trả về trang phần mềm Sở Xây dựng Quảng Trị. Không gửi tên, biển số, MST; không lưu mật khẩu.",
+  "version": "1.1.0",
+  "description": "Lập gói số liệu TỔNG HỢP (chỉ đọc) trong tab qlvt.moc.gov.vn đã đăng nhập và trả về trang phần mềm Sở Xây dựng Quảng Trị. Có MST, tên doanh nghiệp/HTX; không có biển số, không có tên/mã hộ kinh doanh; không lưu mật khẩu.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkWvrEI1IzroxzT2B4QupishHTFdn10NBrXk+bLGn5jWiBHEw+IOQ+fPVPNnoujzYClsEkZVctdPZaXWRNy75MsH84M08P8XGY4DpOk4qoyEZheBKFd8Snf7zYkvsj8ru5UirKNN6Tao7XdfygbMzN9hcBAf2cSiCYx35HKLzyqAHDCNjPlVu131VhnupKPznBuEDRnhnPBf+wWTIKMDezzxRfSGRXbdT/wiVbz7MoIa1g0yTI0Aoq4e2rZnf2UG1ho6k4Frg/WyywSk6DVE2xVoFAJCWzB4t84lWpQtocP5qNsURUyP0W9uqoqkn85bVFGonXOI3JMklEUI14Ch8PQIDAQAB",
   "minimum_chrome_version": "102",
   "permissions": [

@@ -5,4 +5,4 @@
  */
 export const MA_TIEN_ICH_QLVT = 'mkkllbgoadnbgmeianjbhcniaahdbnhb'
 /** Phiên bản tiện ích = goi.nguon.vba khi lập gói qua tiện ích; máy chủ phải đưa vào PHIEN_BAN_CHAP_NHAN.vba khi mở nhận. */
-export const PHIEN_BAN_TIEN_ICH_QLVT = 'EXT_v1_20261202'
+export const PHIEN_BAN_TIEN_ICH_QLVT = 'EXT_v2_20261202' // VT-06: lập gói QLVT_SYNC_v3 (qlvt_dongbo_v3.js)
