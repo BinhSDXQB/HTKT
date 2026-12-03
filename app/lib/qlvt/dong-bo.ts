@@ -29,7 +29,8 @@ export const PHIEN_BAN_GOI_V3 = 'QLVT_SYNC_v3'
  */
 export const PHIEN_BAN_CHAP_NHAN: CauHinhPhienBan = {
   // VT-06: EXT_v2_20261202 = tiện ích lập gói v3; DB_JS_v2_20261202 = G:\My Drive\QLVT\tools\qlvt_dongbo_v3.js.
-  vba: ['DB_VBA_v1_20261202', 'EXT_v1_20261202', 'EXT_v2_20261202'],
+  // VT-07: EXT_v3_20261203 = tiện ích 1.2.0 (cùng JS v3 cho gói số; danh sách giấy gửi riêng, lib/qlvt/danh-sach.ts).
+  vba: ['DB_VBA_v1_20261202', 'EXT_v1_20261202', 'EXT_v2_20261202', 'EXT_v3_20261203'],
   js: ['DB_JS_v1_20261202', 'DB_JS_v2_20261202'],
   tuDien: ['DN_v2_20261201'],
 }

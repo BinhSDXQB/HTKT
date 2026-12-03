@@ -1,7 +1,10 @@
 // SINH TỰ ĐỘNG bởi tools/qlvt-tien-ich/gen.mjs từ G:/My Drive/QLVT/tools/qlvt_dongbo_v3.js — KHÔNG sửa tay.
 // sha256 nguồn: beb83e1678c4f024b4ff5f48936e73139d49c3730e96d72449bb14b0dc8fc930
+// sha256 nguồn danh sách (G:/My Drive/QLVT/tools/qlvt_danhsach_v1.js): 1ebfa233e9693ceb296b167b8b8a5ee0e4b3b8082d5425e0e02dbc13e17c23f0
 export const PHIEN_BAN_JS = 'DB_JS_v2_20261202'
 export const SHA256_NGUON = 'beb83e1678c4f024b4ff5f48936e73139d49c3730e96d72449bb14b0dc8fc930'
+export const PHIEN_BAN_JS_DS = 'DS_JS_v1_20261203'
+export const SHA256_NGUON_DS = '1ebfa233e9693ceb296b167b8b8a5ee0e4b3b8082d5425e0e02dbc13e17c23f0'
 // Chạy trong tab QLVT (world MAIN) qua chrome.scripting.executeScript: hàm phải tự chứa, không tham chiếu biến ngoài.
 export const lapGoi = async function (VER) {
   try {
@@ -475,6 +478,244 @@ export const lapGoi = async function (VER) {
   for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
   return 'OK;' + btoa(bin);
 }))(VER)
+  } catch (e) {
+    return 'ERR:' + String((e && e.message) || e).slice(0, 300)
+  }
+}
+export const lapDanhSach = async function () {
+  try {
+    return await ((async function() {
+  // qlvt_danhsach_v1.js (03/12/2026) - VT-07: lap goi QLVT_DS_v1 = DANH SACH TUNG GIAY con hieu luc tren QLVT:
+  //   PH   phu hieu + bien hieu (T_GiayCapPhepPhuongTien)        - cung bo loc voi PH_<ma>_HL cua goi v3
+  //   GPKD giay phep kinh doanh van tai (T_GiayCapPhepKinhDoanh) - cung bo loc voi GPKD_HL
+  //   QT   giay phep van tai quoc te, co quan cap 44              - cung bo loc voi TH_QT_*
+  //   LV   giay phep lien van quoc te, co quan cap 44             - cung bo loc voi TH_LV_*
+  // Nguoi dung (lanh dao Phong QLVT) chot 03/12/2026: dua DU danh sach (bien so, ten don vi ke ca ho kinh doanh),
+  // chi Phong QLVT / lanh dao So / quan tri xem tren phan mem So.
+  // CHI DOC: search + search_after, khong ghi gi len QLVT. Chay trong tab QLVT da dang nhap (tien ich HTKT goi sau goi v3).
+  // Tra "OK;" + base64 UTF-8 cua JSON. Moi kiem tra o day sai -> throw (khong gui goi do).
+  // Hop dong goi = HTKT app/lib/qlvt/danh-sach.ts (kiemTraGoiDs). Cot cua tung loai: COT ben duoi = COT_DS cua HTKT.
+  var VER = 'DS_JS_v1_20261203';
+  var MA_PH = ['XT', 'HD', 'CD', 'TX', 'TC', 'XB', 'DK', 'CO', 'DL', 'CH', 'KHONGMA']; // = MA_PHU_HIEU cua HTKT
+  var HL = ['01', '001'];
+  var GIO7 = 7 * 3600000, TRANG = 2500, TOI_DA = 40000;
+  var COT = {
+    PH: ['soGiay', 'bienSo', 'mst', 'tenDonVi', 'loaiDonVi', 'khuVuc', 'maLoai', 'mauPhuHieu', 'ngayCap', 'ngayHetHan'],
+    GPKD: ['soGiay', 'mst', 'tenDonVi', 'loaiDonVi', 'khuVuc', 'capLanThu', 'ngayCap', 'ngayHetHan'],
+    QT: ['soGiay', 'mst', 'tenDonVi', 'loaiDonVi', 'khuVuc', 'maLinhVuc', 'loaiHinh', 'ngayCap', 'ngayHetHan'],
+    LV: ['soGiay', 'bienSo', 'mst', 'tenDonVi', 'loaiDonVi', 'khuVuc', 'maLinhVuc', 'cuaKhau', 'hanNgach', 'ngayCap', 'ngayHetHan']
+  };
+  var MA_GIAY = { '01': 'DN', '02': 'HTX', '03': 'HKD' };
+  var MA_LHDN = { '001': 'DN', '004': 'DN', '002': 'HTX', '006': 'HTX', '003': 'HKD', '005': 'HKD' };
+  var MA_KV = { '44': 'QB', '45': 'QT' };
+  var MA_LVQ = { '01': 'LAO', '02': 'CPC', '03': 'LAO_CPC' };
+
+  function sleep(n) { return new Promise(function(r) { setTimeout(r, n); }); }
+  // Phan hoi phai DAY DU (nhu qlvt_dongbo_v3.js): khong timed_out, khong loi shard, hits.total chinh xac.
+  async function es(col, body) {
+    var last = '';
+    for (var k = 0; k < 3; k++) {
+      try {
+        var x = await Promise.race([vuejx.searchES(col, body), sleep(30000).then(function() { return null; })]);
+        var s = x && x.search;
+        if (s) {
+          if (s.timed_out !== false) last = 'timed_out=' + s.timed_out;
+          else if (!s._shards || s._shards.failed !== 0) last = 'shard loi/thieu _shards';
+          else if (s.terminated_early === true) last = 'may chu dung som';
+          else if (!s.hits || !s.hits.total || typeof s.hits.total.value !== 'number') last = 'thieu hits.total';
+          else if (s.hits.total.relation !== 'eq') last = 'tong khong chinh xac';
+          else return s;
+        } else last = x ? 'tra rong' : 'qua 30 giay';
+      } catch (e) { last = String((e && e.message) || e).slice(0, 120); }
+      await sleep(800 * (k + 1));
+    }
+    throw new Error(col + ': khong co phan hoi day du sau 3 lan (' + last + '; het phien dang nhap?)');
+  }
+  function q(m) { return { bool: { filter: { match: { site: 'guest' } }, must: [{ match: { 'TrangThaiDuLieu.MaMuc': '02' } }].concat(m) } }; }
+  function hlq(f) { var t = {}; t[f] = HL; return { terms: t }; }
+  var CQ44 = { match: { 'CoQuanCap.MaSoCoQuan.keyword': '44' } };
+  function khoa(s) {
+    return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D')
+      .toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+  // Gia tri dau tien theo duong dan (qua mang lay phan tu dau) - nhu g() cua qlvt_fetch.js; null neu khong co.
+  function g1(o, p) {
+    var a = p.split('.');
+    for (var i = 0; i < a.length; i++) {
+      if (o == null) return null;
+      if (Array.isArray(o)) o = o[0];
+      if (o == null) return null;
+      o = o[a[i]];
+    }
+    if (Array.isArray(o)) o = o[0];
+    return o == null || o === '' ? null : o;
+  }
+  // Moi gia tri theo duong dan (qua mang o bat ky cap nao), bo trung, noi ', ' - nhu ga() cua qlvt_fetch.js.
+  function ga(o, p) {
+    var a = p.split('.'), out = [];
+    (function w(x, i) {
+      if (x == null) return;
+      if (Array.isArray(x)) { x.forEach(function(y) { w(y, i); }); return; }
+      if (i === a.length) { var s = chu(x); if (s && out.indexOf(s) < 0) out.push(s); return; }
+      w(x[a[i]], i + 1);
+    })(o, 0);
+    return out.length ? out.join(', ') : null;
+  }
+  function chu(v, max) {
+    if (v == null) return null;
+    var s = String(v).replace(/\s+/g, ' ').trim();
+    if (!s) return null;
+    return s.slice(0, max || 300);
+  }
+  // Ngay -> 'YYYY-MM-DD' theo gio VN: so epoch ms, chuoi so, dd/mm/yyyy, ISO (thieu mui gio coi la +07:00). Khong doc duoc -> null.
+  function ngay(v) {
+    if (v == null || v === '') return null;
+    var s = String(v).trim(), m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+    if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    var n = Number(s);
+    if (!isFinite(n)) {
+      if (/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(s)) s += '+07:00';
+      n = Date.parse(s);
+    }
+    if (!isFinite(n) || n <= 0) return null;
+    var d = new Date(n + GIO7).toISOString().slice(0, 10);
+    return d >= '1990-01-01' && d <= '2100-12-31' ? d : null;
+  }
+
+  // Lay MOI ban ghi cua truy van: search_after theo id.keyword. Dau van tay (so luong + max modifiedAt/createdAt)
+  // truoc va sau phai giong nhau, so dong = tong, khong trung _id; khong khop thi thu lai toi 3 lan roi throw.
+  async function dauVanTay(col, query) {
+    var s = await es(col, { size: 0, track_total_hits: true, query: query,
+      aggs: { m: { max: { field: 'modifiedAt' } }, c: { max: { field: 'createdAt' } } } });
+    var a = s.aggregations || {};
+    return { n: s.hits.total.value, key: s.hits.total.value + '/' + (a.m ? a.m.value : '') + '/' + (a.c ? a.c.value : '') };
+  }
+  async function tatCa(col, query, truong, ten) {
+    var why = '';
+    for (var lan = 1; lan <= 3; lan++) {
+      var f1 = await dauVanTay(col, query);
+      if (f1.n > TOI_DA) throw new Error(ten + ': ' + f1.n + ' ban ghi, vuot gioi han ' + TOI_DA);
+      var ds = [], ids = {}, sau = null, trung = 0;
+      for (var t = 0; t < 100; t++) {
+        var b = { size: TRANG, track_total_hits: true, query: query, _source: { includes: truong }, sort: [{ 'id.keyword': 'asc' }] };
+        if (sau) b.search_after = sau;
+        var s = await es(col, b), h = s.hits.hits;
+        if (!Array.isArray(h)) throw new Error(ten + ': thieu hits');
+        for (var j = 0; j < h.length; j++) {
+          if (ids[h[j]._id]) { trung++; continue; }
+          ids[h[j]._id] = 1; ds.push(h[j]._source || {});
+        }
+        if (h.length < TRANG) break;
+        sau = h[h.length - 1].sort;
+      }
+      var f2 = await dauVanTay(col, query);
+      if (f1.key !== f2.key) why = 'du lieu thay doi trong luc tai';
+      else if (trung) why = trung + ' ban ghi trung';
+      else if (ds.length !== f2.n) why = 'tai ' + ds.length + ' dong, tong ' + f2.n;
+      else return ds;
+      await sleep(1500);
+    }
+    throw new Error(ten + ': doi soat khong khop sau 3 lan (' + why + '): chay lai');
+  }
+
+  for (var w = 0; w < 40 && !(window.vuejx && vuejx.searchES); w++) await sleep(500);
+  if (!(window.vuejx && vuejx.searchES)) throw new Error('vuejx chua san sang (chua dang nhap?)');
+  var lucBatDau = new Date();
+
+  // 1. Phan loai don vi theo MST (nhu qlvt_dongbo_v3.js buoc 1): loai giay dang ky -> loai hinh DN -> CPL; khu vuc theo tinh.
+  // MST trung nhieu ban ghi: dem tung ma trong nhom MST, chon ma nhieu nhat, hoa thi ma nho nhat - dung thu tu bucket
+  // "terms" (doc_count giam, key tang) ma v3 lay g[0]/h[0]/k[0]. Khu vuc tinh ca ban ghi trong tinh ('_' -> KXD) nhu v3.
+  var DV = {}, NHOM = {};
+  var dvDs = await tatCa('T_DonViKinhDoanh', q([]), ['MaSoDoanhNghiep', 'GiayDangKyToChuc.LoaiGiayDangKyToChuc.MaMuc',
+    'LoaiHinhDoanhNghiep.MaMuc', 'DiaChiHoatDong.TinhThanh.MaMuc'], 'DV');
+  function dem(o, k) { if (k != null) o[String(k)] = (o[String(k)] || 0) + 1; }
+  function nhat(o) {
+    var ks = Object.keys(o);
+    ks.sort(function(a, b) { return (o[b] - o[a]) || (a < b ? -1 : a > b ? 1 : 0); });
+    return ks.length ? ks[0] : null;
+  }
+  dvDs.forEach(function(s) {
+    var m = g1(s, 'MaSoDoanhNghiep');
+    if (m == null) return;
+    var lg = g1(s, 'GiayDangKyToChuc.LoaiGiayDangKyToChuc.MaMuc'), lh = g1(s, 'LoaiHinhDoanhNghiep.MaMuc');
+    if (lg != null && !MA_GIAY[lg]) throw new Error('DV: loai giay dang ky chua co trong tu dien: ' + String(lg).slice(0, 10));
+    if (lh != null && !MA_LHDN[lh]) throw new Error('DV: loai hinh doanh nghiep chua co trong tu dien: ' + String(lh).slice(0, 10));
+    var o = NHOM[String(m)] || (NHOM[String(m)] = { g: {}, h: {}, k: {} });
+    dem(o.g, lg); dem(o.h, lh);
+    var t = g1(s, 'DiaChiHoatDong.TinhThanh.MaMuc'); dem(o.k, t == null ? '_' : t);
+  });
+  Object.keys(NHOM).forEach(function(m) {
+    var o = NHOM[m], lg = nhat(o.g), lh = nhat(o.h), k = nhat(o.k);
+    DV[m] = { l: lg != null ? MA_GIAY[lg] : (lh != null ? MA_LHDN[lh] : 'CPL'), kv: (k != null && MA_KV[k]) || 'KXD' };
+  });
+  function dvCua(m) {
+    return (m != null && Object.prototype.hasOwnProperty.call(DV, String(m))) ? DV[String(m)] : { l: 'CPL', kv: 'KXD' };
+  }
+  // MST hien thi: bo khoang trang; ma 9 hoac 12 chu so (CMND/CCCD nhap nham vao o MST) CHE NGAY TAI DAY, khong roi trinh duyet.
+  function mst(v) {
+    if (v == null) return null;
+    // Bo ca dau phan cach . - / _ truoc khi nhan dien (MST that la 10 so hoac 10-3 so nen khong bi bat nham).
+    var s = chu(String(v).replace(/\s+/g, ''), 20), so = s ? s.replace(/[.\-\/_]/g, '') : '';
+    if (/^(\d{9}|\d{12})$/.test(so)) s = so.slice(0, 3) + new Array(so.length - 5).join('*') + so.slice(-3);
+    return s;
+  }
+
+  // 2. Phu hieu, bien hieu con hieu luc
+  var phDs = await tatCa('T_GiayCapPhepPhuongTien', q([hlq('HieuLucGiayToVanBan.MaMuc.keyword')]),
+    ['SoGiay', 'XeCoGioi.BienSoXe', 'XeCoGioi.DonViKinhDoanh.MaSoDoanhNghiep', 'XeCoGioi.DonViKinhDoanh.TenCoSoToChuc',
+     'LoaiBienHieuPhuHieu.MaMuc', 'MauPhuHieu.TenMuc', 'NgayCap', 'NgayHetHan'], 'PH');
+  var PH = phDs.map(function(s) {
+    var l = g1(s, 'LoaiBienHieuPhuHieu.MaMuc'), M = l == null ? 'KHONGMA' : khoa(l);
+    if (MA_PH.indexOf(M) < 0) throw new Error('PH: loai phu hieu chua co trong tu dien: ' + String(l).slice(0, 20));
+    var m = g1(s, 'XeCoGioi.DonViKinhDoanh.MaSoDoanhNghiep'), u = dvCua(m);
+    return [chu(g1(s, 'SoGiay'), 100), chu(g1(s, 'XeCoGioi.BienSoXe'), 30), mst(m), chu(g1(s, 'XeCoGioi.DonViKinhDoanh.TenCoSoToChuc')),
+      u.l, u.kv, M, chu(g1(s, 'MauPhuHieu.TenMuc'), 100), ngay(g1(s, 'NgayCap')), ngay(g1(s, 'NgayHetHan'))];
+  });
+
+  // 3. GPKD con hieu luc
+  var gpDs = await tatCa('T_GiayCapPhepKinhDoanh', q([hlq('HieuLucGiayToVanBan.MaMuc.keyword')]),
+    ['SoGiay', 'ToChuc.MaSoDoanhNghiep', 'ToChuc.TenCoSoToChuc', 'CapLanThu', 'NgayCap', 'NgayHetHan'], 'GPKD');
+  var GPKD = gpDs.map(function(s) {
+    var m = g1(s, 'ToChuc.MaSoDoanhNghiep'), u = dvCua(m);
+    return [chu(g1(s, 'SoGiay'), 100), mst(m), chu(g1(s, 'ToChuc.TenCoSoToChuc')), u.l, u.kv, chu(g1(s, 'CapLanThu'), 20),
+      ngay(g1(s, 'NgayCap')), ngay(g1(s, 'NgayHetHan'))];
+  });
+
+  // 4. GP van tai quoc te (co quan 44, con hieu luc)
+  var qtDs = await tatCa('T_GiayPhepVanTaiQuocTe', q([CQ44, hlq('HieuLucGiayTo.MaMuc.keyword')]),
+    ['SoGiayPhep', 'ToChuc.MaSoDoanhNghiep', 'ToChuc.TenCoSoToChuc', 'LinhVuc.MaMuc', 'LoaiHinhKinhDoanhVanTai.TenMuc', 'NgayCap', 'NgayHetHan'], 'QT');
+  var QT = qtDs.map(function(s) {
+    var m = g1(s, 'ToChuc.MaSoDoanhNghiep'), u = dvCua(m);
+    return [chu(g1(s, 'SoGiayPhep'), 100), mst(m), chu(g1(s, 'ToChuc.TenCoSoToChuc')), u.l, u.kv,
+      MA_LVQ[g1(s, 'LinhVuc.MaMuc')] || 'KHAC', ga(s, 'LoaiHinhKinhDoanhVanTai.TenMuc'), ngay(g1(s, 'NgayCap')), ngay(g1(s, 'NgayHetHan'))];
+  });
+
+  // 5. GP lien van (co quan 44, con hieu luc). Gan nua giay trong MST (tham do 02/12/2026): loai don vi = CPL.
+  var lvDs = await tatCa('T_GiayPhepLienVanQuocTe', q([CQ44, hlq('HieuLucGiayTo.MaMuc.keyword')]),
+    ['SoGiayPhep', 'PhuongTien.BienSoXe', 'ToChuc.MaSoDoanhNghiep', 'ToChuc.TenCoSoToChuc', 'LinhVuc.MaMuc', 'CuaKhau.TenGoi',
+     'HanNgach.TenHanNgach', 'NgayCap', 'NgayHetHan'], 'LV');
+  var LV = lvDs.map(function(s) {
+    var m = g1(s, 'ToChuc.MaSoDoanhNghiep'), u = dvCua(m);
+    return [chu(g1(s, 'SoGiayPhep'), 100), chu(ga(s, 'PhuongTien.BienSoXe'), 100), mst(m), chu(g1(s, 'ToChuc.TenCoSoToChuc')), u.l, u.kv,
+      MA_LVQ[g1(s, 'LinhVuc.MaMuc')] || 'KHAC', chu(ga(s, 'CuaKhau.TenGoi'), 300), chu(ga(s, 'HanNgach.TenHanNgach'), 200),
+      ngay(g1(s, 'NgayCap')), ngay(g1(s, 'NgayHetHan'))];
+  });
+
+  var goi = {
+    phienBanGoi: 'QLVT_DS_v1',
+    verJs: VER,
+    lucBatDau: lucBatDau.toISOString(),
+    lucKetThuc: new Date().toISOString(),
+    cot: COT,
+    ds: { PH: PH, GPKD: GPKD, QT: QT, LV: LV }
+  };
+  Object.keys(COT).forEach(function(k) {
+    goi.ds[k].forEach(function(r) { if (r.length !== COT[k].length) throw new Error(k + ': dong sai so cot'); });
+  });
+  var u8 = new TextEncoder().encode(JSON.stringify(goi)), bin = '';
+  for (var i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return 'OK;' + btoa(bin);
+}))()
   } catch (e) {
     return 'ERR:' + String((e && e.message) || e).slice(0, 300)
   }

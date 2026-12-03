@@ -1,8 +1,11 @@
 // Tiện ích "QLVT - Lấy số tổng hợp cho phần mềm Sở" — service worker (MV3). VT-05 K2, 02/12/2026.
+// VT-07 (03/12/2026, bản 1.2.0): sau gói số tổng hợp, chạy thêm lapDanhSach (qlvt_danhsach_v1.js) trong CÙNG tab để lấy
+// danh sách từng giấy còn hiệu lực (phù hiệu, GPKD, GP quốc tế, liên vận) — có biển số, tên đơn vị; trả cả hai về trang Sở.
+// Lập danh sách lỗi thì vẫn trả gói số (dsLoi) để trang gửi số tổng hợp như cũ.
 // Nhận lệnh CHỈ từ trang phần mềm Sở (externally_connectable + kiểm sender.origin), tìm tab qlvt.moc.gov.vn đã đăng nhập,
 // chạy lapGoi (chỉ đọc: size:0 + aggs) trong tab đó và TRẢ gói về trang phần mềm Sở. Tiện ích KHÔNG tự gửi đi đâu,
 // không đọc cookie, không lưu gì. Trang phần mềm Sở gửi gói lên máy chủ bằng phiên đăng nhập của cán bộ.
-import { lapGoi, PHIEN_BAN_JS } from './lap-goi.js'
+import { lapGoi, lapDanhSach, PHIEN_BAN_JS, PHIEN_BAN_JS_DS } from './lap-goi.js'
 
 const PHIEN_BAN_TIEN_ICH = '__PHIEN_BAN_TIEN_ICH__'
 const NGUON_HTKT = __NGUON_HTKT__
@@ -17,7 +20,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   }
   const lenh = msg && typeof msg === 'object' ? msg.lenh : null
   if (lenh === 'PING') {
-    sendResponse({ ok: true, phienBan: PHIEN_BAN_TIEN_ICH, js: PHIEN_BAN_JS })
+    sendResponse({ ok: true, phienBan: PHIEN_BAN_TIEN_ICH, js: PHIEN_BAN_JS, jsDs: PHIEN_BAN_JS_DS })
     return false
   }
   if (lenh !== 'LAP_GOI') {
@@ -72,5 +75,13 @@ async function lap() {
   const kq = r && r.result
   if (typeof kq !== 'string') return { ok: false, ma: 'LOI', loi: 'Không nhận được kết quả từ trang QLVT' }
   if (!kq.startsWith('OK;')) return { ok: false, ma: 'LOI_LAP_GOI', loi: kq.replace(/^ERR:/, '').slice(0, 300) }
-  return { ok: true, goiB64: kq.slice(3), phienBan: PHIEN_BAN_TIEN_ICH, js: PHIEN_BAN_JS }
+  const goi = { ok: true, goiB64: kq.slice(3), phienBan: PHIEN_BAN_TIEN_ICH, js: PHIEN_BAN_JS, jsDs: PHIEN_BAN_JS_DS }
+  try {
+    const [d] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: lapDanhSach, args: [] })
+    const ds = d && d.result
+    if (typeof ds === 'string' && ds.startsWith('OK;')) return { ...goi, dsB64: ds.slice(3) }
+    return { ...goi, dsLoi: typeof ds === 'string' ? ds.replace(/^ERR:/, '').slice(0, 300) : 'không nhận được kết quả' }
+  } catch (e) {
+    return { ...goi, dsLoi: String((e && e.message) || e).slice(0, 300) }
+  }
 }
