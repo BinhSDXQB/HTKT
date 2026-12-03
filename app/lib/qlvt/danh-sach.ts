@@ -255,8 +255,16 @@ export type LocDs = {
   loai: LoaiGiay; tim: string; ma: string | null; ldv: LoaiDonVi | null; kv: string | null; hh: number | null
   /** Nghi trùng: cùng số giấy, hoặc cùng biển số + cùng mã loại/lĩnh vực trong cùng loại giấy (VT-07 B, 03/12/2026). */
   trung: boolean
+  /** VT-08: true = xem số QLVT GỐC (không áp hiệu chỉnh); mặc định xem số đã hiệu chỉnh (người dùng chốt 03/12/2026). */
+  goc: boolean
+  /** VT-08: lọc theo hiệu chỉnh (CO / LOAI / BO_SUNG); bỏ qua khi xem số gốc. */
+  hc: LocHc | null
   trang: number
 }
+/** VT-08: lọc danh sách theo hiệu chỉnh — CO: có hiệu chỉnh bất kỳ; LOAI: đã loại khỏi thống kê; BO_SUNG: giấy bổ sung tay. */
+export const LOC_HC = ['CO', 'LOAI', 'BO_SUNG'] as const
+export type LocHc = (typeof LOC_HC)[number]
+export const TEN_LOC_HC: Record<LocHc, string> = { CO: 'Có hiệu chỉnh', LOAI: 'Đã loại khỏi thống kê', BO_SUNG: 'Giấy bổ sung tay' }
 /** -1 = đã quá ngày hết hạn nhưng QLVT còn ghi hiệu lực; 0 = còn hạn theo ngày (kể cả giấy không ghi hạn); 30/60/90 = sắp hết hạn. */
 export const HH_CHO_PHEP = [-1, 0, 30, 60, 90] as const
 
@@ -272,7 +280,9 @@ export function docLoc(sp: Record<string, string | string[] | undefined>): LocDs
   const hh = hhChu !== '' && (HH_CHO_PHEP as readonly number[]).includes(hhSo) ? hhSo : null
   const tim = mot('tim').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)
   const tr = Number(mot('trang'))
-  return { loai, tim, ma, ldv, kv, hh, trung: mot('trung') === '1', trang: Number.isInteger(tr) && tr >= 1 && tr <= 10_000 ? tr : 1 }
+  const goc = mot('cd') === 'goc'
+  const hc = !goc && (LOC_HC as readonly string[]).includes(mot('hc')) ? (mot('hc') as LocHc) : null
+  return { loai, tim, ma, ldv, kv, hh, trung: mot('trung') === '1', goc, hc, trang:Number.isInteger(tr) && tr >= 1 && tr <= 10_000 ? tr : 1 }
 }
 
 /** Query string của bộ lọc (bỏ giá trị mặc định), dùng cho liên kết trang và xuất Excel. */
@@ -286,6 +296,8 @@ export function chuoiLoc(l: LocDs, sua: Partial<LocDs> = {}): string {
   if (x.kv) p.set('kv', x.kv)
   if (x.hh !== null) p.set('hh', String(x.hh))
   if (x.trung) p.set('trung', '1')
+  if (x.goc) p.set('cd', 'goc')
+  else if (x.hc) p.set('hc', x.hc)
   if (x.trang > 1) p.set('trang', String(x.trang))
   return p.toString()
 }
@@ -348,6 +360,7 @@ export function moTaLoc(l: LocDs): string {
   else if (l.hh === -1) p.push('Hạn: đã quá ngày hết hạn (QLVT vẫn ghi hiệu lực)')
   else if (l.hh !== null) p.push(`Hạn: hết hạn trong ${l.hh} ngày`)
   if (l.trung) p.push(l.hh === 0 ? 'Nghi trùng giữa các giấy còn hạn' : 'Nghi trùng')
+  if (l.hc) p.push(`Hiệu chỉnh: ${TEN_LOC_HC[l.hc]}`)
   if (l.tim) p.push(`Tìm: "${l.tim}"`)
   return p.length ? 'Bộ lọc: ' + p.join('; ') + '.' : 'Không lọc: toàn bộ danh sách loại giấy này.'
 }

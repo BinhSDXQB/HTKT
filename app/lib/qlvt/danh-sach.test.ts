@@ -198,9 +198,9 @@ test('đối chiếu: số giấy/biển số trống — lẻ tẻ cảnh báo,
 
 test('bộ lọc trang danh sách: giá trị lạ bị bỏ, chuỗi lọc đi-về', () => {
   const l = docLoc({ loai: 'LV', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: '30', tim: ' 73H\u0000 ', trang: '3' })
-  assert.deepEqual(l, { loai: 'LV', tim: '73H', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: 30, trung: false, trang: 3 })
+  assert.deepEqual(l, { loai: 'LV', tim: '73H', ma: 'CPC', ldv: 'HKD', kv: 'QB', hh: 30, trung: false, goc: false, hc: null, trang: 3 })
   const x = docLoc({ loai: 'ABC', ma: 'XT', hh: '45', trung: 'co', trang: '-1' })
-  assert.deepEqual(x, { loai: 'PH', tim: '', ma: 'XT', ldv: null, kv: null, hh: null, trung: false, trang: 1 })
+  assert.deepEqual(x, { loai: 'PH', tim: '', ma: 'XT', ldv: null, kv: null, hh: null, trung: false, goc: false, hc: null, trang: 1 })
   assert.equal(docLoc({ loai: 'GPKD', ma: 'XT' }).ma, null)
   assert.deepEqual(docLoc(Object.fromEntries(new URLSearchParams(chuoiLoc(l)))), l)
   // không chọn hạn (thiếu hoặc rỗng, như form gửi "Tất cả") → KHÔNG lọc, không bị hiểu thành hh=0

@@ -174,14 +174,19 @@ export type DsHienHanh = {
  * Danh sách của LẦN ĐANG CÔNG BỐ (chưa dọn). null: chưa có lần công bố, hoặc lần công bố không kèm danh sách (gói v2, tiện ích
  * cũ, gửi danh sách lỗi) — khi đó `lanCongBo` cho trang báo lý do.
  */
-export async function docDsHienHanh(): Promise<{ ds: DsHienHanh | null; lanCongBo: string | null }> {
-  const r = (await db.$queryRaw<(DsHienHanh & { coDs: boolean; lanCongBo: string })[]>`
+export async function docDsHienHanh(
+  tx: Prisma.TransactionClient | typeof db = db,
+  giuKhoa = false,
+): Promise<{ ds: DsHienHanh | null; lanCongBo: string | null }> {
+  // giuKhoa (trong giao dịch ghi VT-08): FOR SHARE dòng qlvt_phien_hien_hanh → việc công bố lần mới (upsert dòng này) phải
+  // chờ giao dịch ghi hiệu chỉnh kết thúc; không chạy đua đọc lần cũ rồi ghi khi lần mới đã công bố (Codex VT-08 #6).
+  const r = (await tx.$queryRaw<(DsHienHanh & { coDs: boolean; lanCongBo: string })[]>`
     select p."lanDongBoId"::text as "lanCongBo", d."lanDongBoId" is not null and not d."daDonDong" as "coDs",
            d."lanDongBoId"::text as "lanId", qlvt_iso(d."lucKetThucLay") as "lucLay", u.name as "nguoiDay",
            d."soPH", d."soGPKD", d."soQT", d."soLV", d."canhBao"
     from qlvt_phien_hien_hanh p left join qlvt_ds_lan d on d."lanDongBoId" = p."lanDongBoId"
       left join users u on u.id = d."userId"
-    where p.id = 1`)[0]
+    where p.id = 1 ${giuKhoa ? Prisma.sql`for share of p` : Prisma.empty}`)[0]
   if (!r) return { ds: null, lanCongBo: null }
   if (!r.coDs) return { ds: null, lanCongBo: r.lanCongBo }
   return {
@@ -190,10 +195,92 @@ export async function docDsHienHanh(): Promise<{ ds: DsHienHanh | null; lanCongB
   }
 }
 
-/** Ngày hôm nay theo giờ Việt Nam (mốc tính "sắp hết hạn"). */
+/**
+ * VT-08a: nguồn dòng của MỘT loại giấy trong một danh sách — mọi chỗ đọc (danh sách, đếm, nghi trùng, dashboard, xuất) dùng
+ * chung để cùng một định nghĩa.
+ * - apHc = false: ảnh chụp QLVT gốc.
+ * - apHc = true (cần migration 063): áp hiệu chỉnh CÒN HIỆU LỰC theo khoá nhận diện (qlvt_khoa_giay):
+ *   SUA thay trường (ưu tiên SUA > BO_SUNG > QLVT); LOAI đánh dấu biLoai (loaiBanSao: chỉ các dòng sau dòng đầu cùng khoá);
+ *   chỉ áp khi mọi giấy cùng khoá giống hệt nhau (khoá khớp nhiều giấy khác nhau → không áp);
+ *   BO_SUNG chưa có trên QLVT thành dòng mới (stt âm = -id, nguon 'BO_SUNG'); BO_SUNG đã có trên QLVT thì giữ giá trị của
+ *   lãnh đạo phòng cho các trường so sánh (người dùng chốt "giữ của anh, báo xung đột"). Trạng thái xung đột tính ở trang
+ *   hiệu chỉnh (lib/qlvt/hieu-chinh.ts), không ảnh hưởng việc áp.
+ * Cột trả về: như qlvt_ds_giay (ngày là date) + loai, khoa, biLoai, nguon ('QLVT' | 'BO_SUNG'), coHc.
+ */
+export function sqlNguon(lanId: string, loai: LoaiGiay, apHc: boolean): Prisma.Sql {
+  if (!apHc) {
+    return Prisma.sql`
+      select g.loai, g.stt, g."soGiay", g."bienSo", g.mst, g."tenDonVi", g."loaiDonVi", g."khuVuc", g."maLoai", g."mauPhuHieu",
+             g."capLanThu", g."loaiHinh", g."cuaKhau", g."hanNgach", g."ngayCap", g."ngayHetHan",
+             null::text as khoa, false as "biLoai", 'QLVT'::text as nguon, false as "coHc"
+      from qlvt_ds_giay g where g."lanDongBoId" = ${lanId}::bigint and g.loai = ${loai}`
+  }
+  const tr = (f: string) => Prisma.raw(`case when s.truong ? '${f}' then s.truong->'${f}'->>'moi' when bs.giay ? '${f}' then bs.giay->>'${f}' end`)
+  // b1/b2: nd = số giấy KHÁC nhau cùng khoá (vân tay); ndBs = như vậy theo "khoaBs" (GPKD: số giấy, mọi MST — khoá của giấy
+  // bổ sung tay không có MST, Codex VT-08 #1). Hiệu chỉnh chỉ áp khi mọi giấy khớp giống hệt nhau (nd = 1), khoá khớp nhiều
+  // giấy khác nhau → không áp, trang hiệu chỉnh báo MO_HO (#2).
+  return Prisma.sql`
+    select * from (
+      with b as (
+        select g.*, k.khoa, case when g.loai = 'GPKD' then split_part(k.khoa, '|M', 1) || '|M' else k.khoa end as "khoaBs",
+          ${sqlVanTay('g')} as "vanTay"
+        from qlvt_ds_giay g
+          cross join lateral (select public.qlvt_khoa_giay(g.loai, g."maLoai", g."soGiay", g."bienSo", g.mst, g."ngayCap") as khoa) k
+        where g."lanDongBoId" = ${lanId}::bigint and g.loai = ${loai}
+      ), b1 as (
+        select b.*, row_number() over (partition by b.khoa order by b.stt) as rn,
+          dense_rank() over (partition by b.khoa order by b."vanTay") as dr,
+          dense_rank() over (partition by b."khoaBs" order by b."vanTay") as "drBs"
+        from b
+      ), b2 as (
+        select b1.*, max(b1.dr) over (partition by b1.khoa) as nd, max(b1."drBs") over (partition by b1."khoaBs") as "ndBs" from b1
+      ), h as (
+        select * from qlvt_hc_giay where loai = ${loai} and "trangThai" = 'HIEU_LUC'
+      )
+      select b2.loai, b2.stt, b2."soGiay", b2."bienSo", b2.mst,
+        coalesce(${tr('tenDonVi')}, b2."tenDonVi") as "tenDonVi",
+        coalesce(${tr('loaiDonVi')}, b2."loaiDonVi") as "loaiDonVi",
+        coalesce(${tr('khuVuc')}, b2."khuVuc") as "khuVuc",
+        b2."maLoai", b2."mauPhuHieu", b2."capLanThu", b2."loaiHinh", b2."cuaKhau", b2."hanNgach",
+        -- ngày: chỉ áp khi cặp sau khi ghép còn đúng thứ tự (QLVT lần sau có thể đổi ngày cấp — Codex VT-08 vòng 2 #1);
+        -- mâu thuẫn → giữ cả hai ngày QLVT, trang hiệu chỉnh báo XUNG_DOT.
+        case when nd.ok then nd.cap else b2."ngayCap" end as "ngayCap",
+        case when nd.ok then nd.het else b2."ngayHetHan" end as "ngayHetHan",
+        b2.khoa,
+        (l.id is not null and (not l."loaiBanSao" or b2.rn > 1)) as "biLoai",
+        'QLVT'::text as nguon,
+        exists (select 1 from h x where x.khoa = b2.khoa or (x.kieu = 'BO_SUNG' and x.khoa = b2."khoaBs")) as "coHc"
+      from b2
+        left join h s on s.kieu = 'SUA' and s.khoa = b2.khoa and b2.nd = 1
+        left join h l on l.kieu = 'LOAI' and l.khoa = b2.khoa and b2.nd = 1
+        left join h bs on bs.kieu = 'BO_SUNG' and bs.khoa = b2."khoaBs" and b2."ndBs" = 1
+        cross join lateral (
+          select x.cap, x.het, (x.cap is null or x.het is null or x.het >= x.cap) as ok
+          from (select coalesce((${tr('ngayCap')})::date, b2."ngayCap") as cap,
+                       coalesce((${tr('ngayHetHan')})::date, b2."ngayHetHan") as het) x
+        ) nd
+      union all
+      select h.loai, (-h.id)::int, h.giay->>'soGiay', h.giay->>'bienSo', null::text, h.giay->>'tenDonVi', h.giay->>'loaiDonVi',
+        h.giay->>'khuVuc', h.giay->>'maLoai', h.giay->>'mauPhuHieu', h.giay->>'capLanThu', h.giay->>'loaiHinh',
+        h.giay->>'cuaKhau', h.giay->>'hanNgach', (h.giay->>'ngayCap')::date, (h.giay->>'ngayHetHan')::date,
+        h.khoa, false, 'BO_SUNG'::text, true
+      from h where h.kieu = 'BO_SUNG' and not exists (select 1 from b where b."khoaBs" = h.khoa)
+    ) nguon_hc`
+}
+
+/**
+ * Vân tay một giấy QLVT (md5 mọi trường nghiệp vụ, không gồm stt) — so "các giấy cùng khoá có giống hệt nhau" ở sqlNguon và
+ * trang hiệu chỉnh (cùng một định nghĩa). `a` là bí danh bảng qlvt_ds_giay, chỉ hằng trong mã.
+ */
+export function sqlVanTay(a: 'g'): Prisma.Sql {
+  return Prisma.raw(`md5(row(${a}."soGiay", ${a}."bienSo", ${a}.mst, ${a}."tenDonVi", ${a}."loaiDonVi", ${a}."khuVuc", ${a}."maLoai",
+    ${a}."mauPhuHieu", ${a}."capLanThu", ${a}."loaiHinh", ${a}."cuaKhau", ${a}."hanNgach", ${a}."ngayCap", ${a}."ngayHetHan")::text)`)
+}
+
 /** Mảnh SQL (đã tham số hoá): stt các dòng NGHI TRÙNG trong một loại giấy của một danh sách — cùng số giấy, hoặc cùng biển số
- *  (bỏ ký tự phân cách) và cùng mã loại/lĩnh vực. Dùng chung cho lọc, đếm, dashboard để cùng một định nghĩa. */
-export function sqlTrung(lanId: string, loai: LoaiGiay, chiConHanTu: string | null = null): Prisma.Sql {
+ *  (bỏ ký tự phân cách) và cùng mã loại/lĩnh vực. Dùng chung cho lọc, đếm, dashboard để cùng một định nghĩa.
+ *  apHc: xét trên số đã hiệu chỉnh và BỎ giấy đã loại (loại giấy cũ → cặp trùng tự hết). */
+export function sqlTrung(lanId: string, loai: LoaiGiay, chiConHanTu: string | null = null, apHc = false): Prisma.Sql {
   // chiConHanTu (YYYY-MM-DD): chỉ xét trùng GIỮA các giấy còn hạn theo ngày (hoặc không ghi hạn) — "trùng thật";
   // null: xét trên cả danh sách (Codex VT-07.1: nhóm trùng phải tính sau bộ lọc hạn khi người xem chọn "còn hạn").
   return Prisma.sql`
@@ -202,11 +289,12 @@ export function sqlTrung(lanId: string, loai: LoaiGiay, chiConHanTu: string | nu
         nullif(regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g'), '') as b,
         count(*) over (partition by "soGiay") as c1,
         count(*) over (partition by nullif(regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g'), ''), "maLoai") as c2
-      from qlvt_ds_giay where "lanDongBoId" = ${lanId}::bigint and loai = ${loai}
+      from (${sqlNguon(lanId, loai, apHc)}) g where not "biLoai"
         and (${chiConHanTu}::date is null or "ngayHetHan" is null or "ngayHetHan" >= ${chiConHanTu}::date)) x
     where (x."soGiay" is not null and x.c1 > 1) or (x.b is not null and x.c2 > 1)`
 }
 
+/** Ngày hôm nay theo giờ Việt Nam (mốc tính "sắp hết hạn"). */
 export function homNay(): string {
   return ngayVietNam(new Date())
 }
@@ -215,13 +303,17 @@ export type DongDs = {
   stt: number; soGiay: string | null; bienSo: string | null; mst: string | null; tenDonVi: string | null; loaiDonVi: string
   khuVuc: string; maLoai: string | null; mauPhuHieu: string | null; capLanThu: string | null; loaiHinh: string | null
   cuaKhau: string | null; hanNgach: string | null; ngayCap: string | null; ngayHetHan: string | null
+  /** VT-08a (chỉ có nghĩa khi áp hiệu chỉnh) */
+  khoa: string | null; biLoai: boolean; nguon: 'QLVT' | 'BO_SUNG'; coHc: boolean
 }
 
 /**
  * Đọc dòng theo bộ lọc (tham số hoá hoàn toàn; giá trị null = không lọc). `tim` khớp số giấy, MST, tên đơn vị (không phân
  * biệt hoa thường) hoặc biển số đã bỏ dấu gạch/chấm/khoảng trắng.
+ * apHc (VT-08a): áp hiệu chỉnh — mặc định ẩn giấy đã loại; l.hc = LOAI chỉ xem giấy đã loại, CO giấy có hiệu chỉnh,
+ * BO_SUNG giấy bổ sung tay.
  */
-export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua: number): Promise<{ tong: number; dong: DongDs[] }> {
+export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua: number, apHc = false): Promise<{ tong: number; dong: DongDs[] }> {
   const hn = homNay()
   // hh: -1 đã quá ngày hết hạn; 0 còn hạn theo ngày (kể cả không ghi hạn); 30/60/90 sắp hết hạn.
   const conHan = l.hh === 0
@@ -230,32 +322,25 @@ export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua:
   const tim = l.tim ? '%' + l.tim.toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c) + '%' : null
   const timBien = l.tim ? l.tim.toUpperCase().replace(/[^A-Z0-9]/g, '') : ''
   const timBienMau = timBien.length >= 3 ? '%' + timBien + '%' : null
-  // Nghi trùng (B): cùng số giấy, hoặc cùng biển số (bỏ ký tự phân cách) + cùng mã loại/lĩnh vực, trong cùng loại giấy.
+  const hc = apHc ? l.hc : null
+  const dieuKien = Prisma.sql`
+    where (${l.ma}::text is null or "maLoai" = ${l.ma}) and (${l.ldv}::text is null or "loaiDonVi" = ${l.ldv})
+      and (${l.kv}::text is null or "khuVuc" = ${l.kv})
+      and (${tu}::date is null or "ngayHetHan" between ${tu}::date and ${den}::date)
+      and (not ${conHan}::boolean or "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)
+      and (not ${l.trung}::boolean or stt in (${sqlTrung(lanId, l.loai, conHan ? hn : null, apHc)}))
+      and (case ${hc}::text when 'LOAI' then "biLoai" when 'CO' then "coHc" and not "biLoai" when 'BO_SUNG' then nguon = 'BO_SUNG' else not "biLoai" end)
+      and (${tim}::text is null or lower(coalesce("soGiay", '')) like ${tim} or lower(coalesce(mst, '')) like ${tim}
+           or lower(coalesce("tenDonVi", '')) like ${tim}
+           or (${timBienMau}::text is not null and regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g') like ${timBienMau}))`
+  const nguon = sqlNguon(lanId, l.loai, apHc)
   const [dem, dong] = await Promise.all([
-    db.$queryRaw<{ n: number }[]>`
-      select count(*)::int as n from qlvt_ds_giay
-      where "lanDongBoId" = ${lanId}::bigint and loai = ${l.loai}
-        and (${l.ma}::text is null or "maLoai" = ${l.ma}) and (${l.ldv}::text is null or "loaiDonVi" = ${l.ldv})
-        and (${l.kv}::text is null or "khuVuc" = ${l.kv})
-        and (${tu}::date is null or "ngayHetHan" between ${tu}::date and ${den}::date)
-        and (not ${conHan}::boolean or "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)
-        and (not ${l.trung}::boolean or stt in (${sqlTrung(lanId, l.loai, conHan ? hn : null)}))
-        and (${tim}::text is null or lower(coalesce("soGiay", '')) like ${tim} or lower(coalesce(mst, '')) like ${tim}
-             or lower(coalesce("tenDonVi", '')) like ${tim}
-             or (${timBienMau}::text is not null and regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g') like ${timBienMau}))`,
+    db.$queryRaw<{ n: number }[]>`select count(*)::int as n from (${nguon}) g ${dieuKien}`,
     db.$queryRaw<DongDs[]>`
       select stt, "soGiay", "bienSo", mst, "tenDonVi", "loaiDonVi", "khuVuc", "maLoai", "mauPhuHieu", "capLanThu", "loaiHinh",
-             "cuaKhau", "hanNgach", to_char("ngayCap", 'YYYY-MM-DD') as "ngayCap", to_char("ngayHetHan", 'YYYY-MM-DD') as "ngayHetHan"
-      from qlvt_ds_giay
-      where "lanDongBoId" = ${lanId}::bigint and loai = ${l.loai}
-        and (${l.ma}::text is null or "maLoai" = ${l.ma}) and (${l.ldv}::text is null or "loaiDonVi" = ${l.ldv})
-        and (${l.kv}::text is null or "khuVuc" = ${l.kv})
-        and (${tu}::date is null or "ngayHetHan" between ${tu}::date and ${den}::date)
-        and (not ${conHan}::boolean or "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)
-        and (not ${l.trung}::boolean or stt in (${sqlTrung(lanId, l.loai, conHan ? hn : null)}))
-        and (${tim}::text is null or lower(coalesce("soGiay", '')) like ${tim} or lower(coalesce(mst, '')) like ${tim}
-             or lower(coalesce("tenDonVi", '')) like ${tim}
-             or (${timBienMau}::text is not null and regexp_replace(upper(coalesce("bienSo", '')), '[^A-Z0-9]', '', 'g') like ${timBienMau}))
+             "cuaKhau", "hanNgach", to_char("ngayCap", 'YYYY-MM-DD') as "ngayCap", to_char("ngayHetHan", 'YYYY-MM-DD') as "ngayHetHan",
+             khoa, "biLoai", nguon, "coHc"
+      from (${nguon}) g ${dieuKien}
       order by
         -- xem trùng: sắp theo biển số → mã loại → số giấy (cặp cùng biển số + cùng mã đứng cạnh nhau; cặp chỉ trùng số
         -- giấy mà khác biển số có thể nằm xa nhau — trang ghi rõ cách sắp)
@@ -268,22 +353,36 @@ export async function docDongDs(lanId: string, l: LocDs, gioiHan: number, boQua:
   return { tong: dem[0]?.n ?? 0, dong }
 }
 
-/** Số giấy sắp hết hạn (tính từ hôm nay) và đã quá ngày hết hạn nhưng còn ghi hiệu lực, theo loại giấy. */
-export async function demHetHan(lanId: string) {
+/** VT-08a: số giấy ĐÃ HIỆU CHỈNH theo loại (bỏ giấy đã loại, cộng giấy bổ sung) — cho tab loại giấy của danh sách. */
+export async function demTongHc(lanId: string): Promise<Record<LoaiGiay, number>> {
+  const tatCa = Prisma.join(LOAI_GIAY.map((l) => Prisma.sql`(${sqlNguon(lanId, l, true)})`), ' union all ')
+  const r = await db.$queryRaw<{ loai: LoaiGiay; tong: number }[]>`
+    select loai, count(*) filter (where not "biLoai")::int as tong from (${tatCa}) x group by loai`
+  const ra = Object.fromEntries(LOAI_GIAY.map((l) => [l, 0])) as Record<LoaiGiay, number>
+  for (const x of r) ra[x.loai] = x.tong
+  return ra
+}
+
+/** Số giấy sắp hết hạn (tính từ hôm nay) và đã quá ngày hết hạn nhưng còn ghi hiệu lực, theo loại giấy.
+ *  apHc (VT-08a): đếm trên số đã hiệu chỉnh, bỏ giấy đã loại; thêm `loai_` = số giấy đã loại, `boSung` = giấy bổ sung tay. */
+export async function demHetHan(lanId: string, apHc = false) {
   const hn = homNay()
-  const [r, trung] = await Promise.all([db.$queryRaw<{ loai: LoaiGiay; tong: number; con: number; khong: number; qua: number; d30: number; d60: number; d90: number }[]>`
-    select loai, count(*)::int as tong,
+  const tatCa = Prisma.join(LOAI_GIAY.map((l) => Prisma.sql`(${sqlNguon(lanId, l, apHc)})`), ' union all ')
+  const [r, trung] = await Promise.all([db.$queryRaw<{ loai: LoaiGiay; tong: number; con: number; khong: number; qua: number; d30: number; d60: number; d90: number; daLoai: number; boSung: number }[]>`
+    select loai, count(*) filter (where not "biLoai")::int as tong,
       -- còn hạn theo NGÀY (QLVT không tự chuyển giấy hết hạn sang hết hiệu lực — liên vận 03/12/2026: 3.292/6.227 đã quá hạn).
       -- con GỒM giấy không ghi hạn (khong) — hiển thị tách riêng để không hiểu nhầm là chắc chắn còn dùng được (Codex VT-07.1).
-      count(*) filter (where "ngayHetHan" is null or "ngayHetHan" >= ${hn}::date)::int as con,
-      count(*) filter (where "ngayHetHan" is null)::int as khong,
-      count(*) filter (where "ngayHetHan" < ${hn}::date)::int as qua,
-      count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 30)}::date)::int as d30,
-      count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 60)}::date)::int as d60,
-      count(*) filter (where "ngayHetHan" between ${hn}::date and ${congNgay(hn, 90)}::date)::int as d90
-    from qlvt_ds_giay where "lanDongBoId" = ${lanId}::bigint group by loai`,
+      count(*) filter (where not "biLoai" and ("ngayHetHan" is null or "ngayHetHan" >= ${hn}::date))::int as con,
+      count(*) filter (where not "biLoai" and "ngayHetHan" is null)::int as khong,
+      count(*) filter (where not "biLoai" and "ngayHetHan" < ${hn}::date)::int as qua,
+      count(*) filter (where not "biLoai" and "ngayHetHan" between ${hn}::date and ${congNgay(hn, 30)}::date)::int as d30,
+      count(*) filter (where not "biLoai" and "ngayHetHan" between ${hn}::date and ${congNgay(hn, 60)}::date)::int as d60,
+      count(*) filter (where not "biLoai" and "ngayHetHan" between ${hn}::date and ${congNgay(hn, 90)}::date)::int as d90,
+      count(*) filter (where "biLoai")::int as "daLoai",
+      count(*) filter (where nguon = 'BO_SUNG')::int as "boSung"
+    from (${tatCa}) g group by loai`,
   // Số dòng nghi trùng từng loại: cùng định nghĩa với bộ lọc trung=1 (sqlTrung).
-  Promise.all(LOAI_GIAY.map(async (l) => [l, (await db.$queryRaw<{ n: number }[]>`select count(*)::int as n from (${sqlTrung(lanId, l)}) t`)[0]?.n ?? 0] as const)),
+  Promise.all(LOAI_GIAY.map(async (l) => [l, (await db.$queryRaw<{ n: number }[]>`select count(*)::int as n from (${sqlTrung(lanId, l, null, apHc)}) t`)[0]?.n ?? 0] as const)),
   ])
   const nTrung = new Map(trung)
   return { homNay: hn, theoLoai: new Map(r.map((x) => [x.loai, { ...x, trung: nTrung.get(x.loai) ?? 0 }])) }
@@ -304,7 +403,7 @@ export async function ghiNhatKyDs(userId: string, action: 'QLVT_XEM_DS' | 'QLVT_
     await db.auditLog.create({
       data: {
         userId, action, module: 'qlvt', targetId: lanId, targetType: 'qlvt_ds_lan',
-        detail: JSON.stringify({ loai: l.loai, ma: l.ma, ldv: l.ldv, kv: l.kv, hh: l.hh, coTim: !!l.tim, trang: l.trang, soDong }),
+        detail: JSON.stringify({ loai: l.loai, ma: l.ma, ldv: l.ldv, kv: l.kv, hh: l.hh, trung: l.trung, goc: l.goc, hc: l.hc, coTim: !!l.tim, trang: l.trang, soDong }),
       },
     })
     return true

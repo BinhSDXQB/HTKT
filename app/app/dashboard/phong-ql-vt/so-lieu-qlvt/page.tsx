@@ -10,6 +10,7 @@ import {
 } from '@/lib/qlvt/tong-hop-don-vi'
 import { daCai062, docDsHienHanh, demHetHan, type DsHienHanh } from '@/lib/qlvt/danh-sach-may-chu'
 import { LOAI_GIAY, TEN_LOAI_GIAY, ngayVn, type LoaiGiay } from '@/lib/qlvt/danh-sach'
+import { daCai063, demHieuChinh } from '@/lib/qlvt/hieu-chinh-may-chu'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { LayTuQlvt } from '@/components/qlvt/lay-tu-qlvt'
 import { CotNgang, CotThang } from '@/components/qlvt/bieu-do-qlvt'
@@ -87,7 +88,12 @@ export default async function SoLieuQlvtPage() {
   // Chỉ dùng danh sách của CHÍNH lần đang hiển thị: nếu giữa hai truy vấn có lần khác được công bố thì bỏ, không ghép số
   // lần này với hạn của lần kia (Codex VT-07 #14).
   const ds = dsHH.ds && dsHH.ds.lanId === p.lanId ? dsHH.ds : null
-  const hetHan = ds ? await demHetHan(ds.lanId) : null
+  // VT-08a: số mặc định là số ĐÃ HIỆU CHỈNH (bỏ giấy lãnh đạo phòng đã loại, cộng giấy bổ sung tay), luôn kèm số QLVT gốc.
+  const co063 = ds ? await daCai063() : false
+  const [hetHanGoc, hetHanHc, demHc] = ds
+    ? await Promise.all([demHetHan(ds.lanId), co063 ? demHetHan(ds.lanId, true) : null, co063 ? demHieuChinh() : null])
+    : [null, null, null]
+  const hetHan = hetHanHc ?? hetHanGoc
 
   const soNgay = p.soNgay
   const mau = soNgay > 30 ? 'border-red-300 bg-red-50 text-red-800' : soNgay > 7 ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-emerald-300 bg-emerald-50 text-emerald-800'
@@ -187,6 +193,21 @@ export default async function SoLieuQlvtPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
+          {demHc && (
+            <p className="mb-2 text-xs text-muted-foreground">
+              Số trong bảng là số <b>đã hiệu chỉnh</b> ({so(demHc.tong)} hiệu chỉnh đang hiệu lực của lãnh đạo Phòng QLVT); số QLVT gốc ghi nhỏ khi khác.{' '}
+              {(() => {
+                const canXem = [
+                  demHc.XUNG_DOT > 0 && `${so(demHc.XUNG_DOT)} xung đột với QLVT`,
+                  demHc.MO_HO > 0 && `${so(demHc.MO_HO)} khớp nhiều giấy khác nhau (chưa áp)`,
+                  demHc.KHONG_TIM_THAY > 0 && `${so(demHc.KHONG_TIM_THAY)} giấy không còn trên QLVT`,
+                ].filter(Boolean)
+                return canXem.length
+                  ? <Link href={`${GOC}/hieu-chinh`} className="font-semibold text-red-700 underline">{canXem.join(', ')} — cần xem</Link>
+                  : <Link href={`${GOC}/hieu-chinh`} className="underline">Xem hiệu chỉnh</Link>
+              })()}
+            </p>
+          )}
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
@@ -203,22 +224,32 @@ export default async function SoLieuQlvtPage() {
             <tbody>
               {LOAI_GIAY.map((l) => {
                 const r = hetHan?.theoLoai.get(l)
+                const g = hetHanHc ? hetHanGoc?.theoLoai.get(l) : undefined
                 const tuGoi = hetHanTuGoi(l, v)
-                const o = (hh: number, n: number | null) => (n === null ? <span className="text-muted-foreground">—</span>
-                  : hetHan && n > 0 ? <Link className={`underline ${hh === -1 || hh === 30 ? 'font-semibold text-red-700' : ''}`} href={`${DS}?loai=${l}&hh=${hh}`}>{so(n)}</Link>
-                    : so(n))
+                // số gốc QLVT khi khác số đã hiệu chỉnh
+                const gocKhac = (k: 'con' | 'qua' | 'd30' | 'd60' | 'd90' | 'trung') => g && r && g[k] !== r[k] ? <span className="block text-xs text-muted-foreground">gốc {so(g[k])}</span> : null
+                const o = (hh: number, n: number | null, k: 'qua' | 'd30' | 'd60' | 'd90') => (n === null ? <span className="text-muted-foreground">—</span>
+                  : hetHan && n > 0 ? <><Link className={`underline ${hh === -1 || hh === 30 ? 'font-semibold text-red-700' : ''}`} href={`${DS}?loai=${l}&hh=${hh}`}>{so(n)}</Link>{gocKhac(k)}</>
+                    : <>{so(n)}{gocKhac(k)}</>)
                 return (
                   <tr key={l} className="border-b last:border-0">
                     <td className="py-1.5 pr-3">{TEN_LOAI_GIAY[l]}</td>
-                    <td className="py-1.5 text-right tabular-nums">{r ? <Link className="underline" href={`${DS}?loai=${l}`}>{so(r.tong)}</Link> : <span className="text-muted-foreground">—</span>}</td>
+                    {/* Số chính = ĐÃ HIỆU CHỈNH (người dùng chốt Q2, Codex VT-08 #4); số QLVT gốc ghi nhỏ, bấm xem danh sách gốc. */}
+                    <td className="py-1.5 text-right tabular-nums">{r ? <><Link className="underline" href={`${DS}?loai=${l}`}>{so(r.tong)}</Link>
+                      {g && (g.tong !== r.tong || r.daLoai > 0 || r.boSung > 0) && (
+                        <Link href={`${DS}?loai=${l}&cd=goc`} className="block text-xs text-muted-foreground underline">
+                          gốc {so(g.tong)}{[r.daLoai > 0 && `loại ${so(r.daLoai)}`, r.boSung > 0 && `bổ sung ${so(r.boSung)}`].filter(Boolean).length
+                            ? ` (${[r.daLoai > 0 && `loại ${so(r.daLoai)}`, r.boSung > 0 && `bổ sung ${so(r.boSung)}`].filter(Boolean).join(', ')})` : ''}
+                        </Link>)}</>
+                      : <span className="text-muted-foreground">—</span>}</td>
                     <td className="py-1.5 text-right tabular-nums">{r ? <><Link className="font-semibold text-emerald-700 underline" href={`${DS}?loai=${l}&hh=0`}>{so(r.con)}</Link>
-                      {r.khong > 0 && <span className="block text-xs text-muted-foreground">gồm {so(r.khong)} không ghi hạn</span>}</> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="py-1.5 text-right tabular-nums">{o(-1, hetHan ? r?.qua ?? 0 : tuGoi.qua)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{o(30, hetHan ? r?.d30 ?? 0 : tuGoi.d30)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{o(60, hetHan ? r?.d60 ?? 0 : tuGoi.d60)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{o(90, hetHan ? r?.d90 ?? 0 : tuGoi.d90)}</td>
+                      {r.khong > 0 && <span className="block text-xs text-muted-foreground">gồm {so(r.khong)} không ghi hạn</span>}{gocKhac('con')}</> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="py-1.5 text-right tabular-nums">{o(-1, hetHan ? r?.qua ?? 0 : tuGoi.qua, 'qua')}</td>
+                    <td className="py-1.5 text-right tabular-nums">{o(30, hetHan ? r?.d30 ?? 0 : tuGoi.d30, 'd30')}</td>
+                    <td className="py-1.5 text-right tabular-nums">{o(60, hetHan ? r?.d60 ?? 0 : tuGoi.d60, 'd60')}</td>
+                    <td className="py-1.5 text-right tabular-nums">{o(90, hetHan ? r?.d90 ?? 0 : tuGoi.d90, 'd90')}</td>
                     <td className="py-1.5 text-right tabular-nums">{!r ? <span className="text-muted-foreground">—</span>
-                      : r.trung > 0 ? <Link className="font-semibold text-amber-700 underline" href={`${DS}?loai=${l}&trung=1`}>{so(r.trung)}</Link> : so(0)}</td>
+                      : r.trung > 0 ? <><Link className="font-semibold text-amber-700 underline" href={`${DS}?loai=${l}&trung=1`}>{so(r.trung)}</Link>{gocKhac('trung')}</> : <>{so(0)}{gocKhac('trung')}</>}</td>
                   </tr>
                 )
               })}
