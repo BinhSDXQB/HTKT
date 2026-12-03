@@ -1,5 +1,5 @@
 -- ============================================================================
--- Hoàn tác migration NHÁP 063 (VT-08a, hiệu chỉnh từng giấy QLVT). Xoá 2 bảng + hàm. Không đụng 061, 062.
+-- Hoàn tác migration 063 (VT-08a, hiệu chỉnh từng giấy QLVT). Xoá 2 bảng + hàm. Không đụng 061, 062.
 -- Từ chối nếu đã có hiệu chỉnh hoặc nhật ký, trừ khi trong cùng phiên: SET qlvt.cho_phep_xoa_du_lieu = 'co';
 -- (hiệu chỉnh là công sức nhập tay của lãnh đạo phòng, KHÔNG lấy lại được từ QLVT: sao lưu trước — pg_dump bảng
 --  qlvt_hc_giay, qlvt_vt08_nhat_ky).

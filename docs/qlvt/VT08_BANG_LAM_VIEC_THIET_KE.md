@@ -266,7 +266,7 @@ Mỗi giai đoạn gồm:
 
 | Phần | Tệp |
 |---|---|
-| Migration NHÁP 063 + rollback (chưa áp CSDL thật) | `docs/database/nhap/063_qlvt_hieu_chinh{,_rollback}.NHAP.sql` |
+| Migration 063 + rollback (người dùng duyệt áp 03/12/2026; AutoDeploy áp khi push main) | `app/prisma/migrations_manual/063_qlvt_hieu_chinh{,_rollback}.sql` |
 | Hàm thuần (kiểm đầu vào, trạng thái, "giữ của tôi") + test | `app/lib/qlvt/hieu-chinh.ts`, `hieu-chinh.test.ts` |
 | Phía máy chủ (quyền, tạo, cập nhật, đọc trạng thái) | `app/lib/qlvt/hieu-chinh-may-chu.ts` |
 | Áp hiệu chỉnh lúc đọc (một nguồn chung `sqlNguon`) | `app/lib/qlvt/danh-sach-may-chu.ts` |

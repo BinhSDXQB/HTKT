@@ -1,8 +1,10 @@
 -- ============================================================================
--- Migration NHÁP 063 (v1, 03/12/2026) — HIỆU CHỈNH TỪNG GIẤY QLVT (VT-08a). CHƯA ĐƯỢC DUYỆT ÁP.
+-- Migration 063 (v2, 03/12/2026) — HIỆU CHỈNH TỪNG GIẤY QLVT (VT-08a).
+-- Người dùng duyệt áp 03/12/2026 → chuyển từ docs/database/nhap sang đây; AutoDeploy tự pg_dump rồi áp khi push main.
+--   Đã thử áp / áp lại / hoàn tác trên bản sao ql_htkt_thu051 (smoke VT-08a). Codex phản biện 2 vòng (cấp L).
 -- Thiết kế: docs/qlvt/VT08_BANG_LAM_VIEC_THIET_KE.md. Cần 061 (061_v4) và 062 (062_v1).
 -- Hàm thuần: app/lib/qlvt/hieu-chinh.ts. Phía máy chủ: app/lib/qlvt/hieu-chinh-may-chu.ts.
--- Hoàn tác: 063_qlvt_hieu_chinh_rollback.NHAP.sql.
+-- Hoàn tác: 063_qlvt_hieu_chinh_rollback.sql.
 --
 -- Chỉ THÊM: 2 bảng (qlvt_hc_giay, qlvt_vt08_nhat_ky) + hàm. Không sửa bảng/dữ liệu 061, 062.
 -- Ảnh chụp QLVT (qlvt_ds_giay) giữ bất biến; hiệu chỉnh gắn với giấy bằng KHOÁ NHẬN DIỆN (qlvt_khoa_giay) và được áp
