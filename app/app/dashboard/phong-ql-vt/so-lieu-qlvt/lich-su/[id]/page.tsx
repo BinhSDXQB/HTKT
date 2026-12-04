@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, FileSearch } from 'lucide-react'
+import { ArrowLeft, FileSearch, FileSpreadsheet } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireDeptAccess } from '@/lib/auth'
-import { daCai061, coTheDuyet, PHONG_QLVT } from '@/lib/qlvt/dong-bo-may-chu'
+import { daCai061, coTheDuyet, coTheXem, PHONG_QLVT } from '@/lib/qlvt/dong-bo-may-chu'
+import { daCai062 } from '@/lib/qlvt/danh-sach-may-chu'
+import { daCai063 } from '@/lib/qlvt/hieu-chinh-may-chu'
 import { tenChiTieu } from '@/lib/qlvt/dong-bo'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DuyetDongBo } from '@/components/qlvt/duyet-dong-bo'
@@ -52,6 +54,12 @@ export default async function ChiTietLanPage({ params }: { params: Promise<{ id:
   ])
   const dvNay = donVi.find((d) => d.lan === id), dvCb = donVi.find((d) => d.lan === hh)
   const duocDuyet = l.trangThai === 'CHO_DUYET' && l.daNiemPhong && l.userId !== user.id && (await coTheDuyet(user))
+  // VT-09: tải "Sổ QLVT" nhiều sheet (như tệp Phuhieu_VBA) — mọi lần còn danh sách giấy, kể cả chờ duyệt.
+  const coDs = (await coTheXem(user)) && (await daCai062())
+    && !!(await db.$queryRaw<{ ok: boolean }[]>`select true as ok from qlvt_ds_lan where "lanDongBoId" = ${id}::bigint and not "daDonDong"`)[0]
+  // Hiệu chỉnh là trạng thái hiện tại, không có lịch sử theo lần → chỉ lần đang công bố hoặc lần chờ duyệt (Codex VT-09 #2).
+  const coHc = coDs && (hh === id || l.trangThai === 'CHO_DUYET') && (await daCai063())
+  const lienKetSo = `/api/qlvt/dong-bo/${id}/xuat`
 
   return (
     <div className="space-y-4">
@@ -66,6 +74,21 @@ export default async function ChiTietLanPage({ params }: { params: Promise<{ id:
         </div>
         <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/lich-su" className="ml-auto inline-flex items-center gap-1 text-sm underline"><ArrowLeft className="size-4" />Lịch sử</Link>
       </div>
+
+      {coDs && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <a href={lienKetSo} className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 hover:bg-muted"
+            title="Tệp Excel nhiều sheet như Phuhieu_VBA: TrangChu, Phuhieu, GPKD, GPVTQT, GP_Lienvan, Bienhieu, Tonghop, GPKD_PhuongTien">
+            <FileSpreadsheet className="size-4 text-emerald-700" />Tải sổ Excel (từng sheet) — số QLVT gốc
+          </a>
+          {coHc && (
+            <a href={`${lienKetSo}?hc=1`} className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 hover:bg-muted">
+              <FileSpreadsheet className="size-4 text-emerald-700" />Theo số đã hiệu chỉnh
+            </a>
+          )}
+          {l.trangThai !== 'OK' && <span className="text-muted-foreground">Lần này chưa được công bố: tệp ghi rõ trạng thái duyệt.</span>}
+        </div>
+      )}
 
       {(l.lyDo || l.nguoiDuyet) && (
         <Card>

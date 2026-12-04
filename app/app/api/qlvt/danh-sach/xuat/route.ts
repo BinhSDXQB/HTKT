@@ -5,6 +5,7 @@ import { daCai061, coTheXem } from '@/lib/qlvt/dong-bo-may-chu'
 import { daCai062, docDsHienHanh, docDongDs, ghiNhatKyDs } from '@/lib/qlvt/danh-sach-may-chu'
 import { docLoc, COT_HIEN_THI, TEN_LOAI_GIAY, oHienThi, GIOI_HAN_DS, moTaLoc } from '@/lib/qlvt/danh-sach'
 import { daCai063 } from '@/lib/qlvt/hieu-chinh-may-chu'
+import { giuKhoaXuat, traKhoaXuat } from '@/lib/qlvt/khoa-xuat'
 
 // VT-07: xuất Excel danh sách giấy (lần đang công bố) theo đúng bộ lọc đang xem. Có biển số, tên đơn vị: chỉ coTheXem;
 // mỗi lần xuất ghi nhật ký QLVT_XUAT_DS. Không công thức, chỉ giá trị.
@@ -14,14 +15,13 @@ export const dynamic = 'force-dynamic'
 
 const VIEN = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } } as const
 
-// Mỗi tiến trình chỉ dựng một tệp một lúc (tối đa 30.000 dòng trong RAM; VPS 6 GB, PM2 2 tiến trình) — Codex VT-07 #11.
-let dangXuat = false
+// Mỗi tiến trình chỉ dựng một tệp một lúc (tối đa 30.000 dòng trong RAM; VPS 6 GB, PM2 2 tiến trình) — Codex VT-07 #11;
+// khoá dùng chung với sổ QLVT (lib/qlvt/khoa-xuat.ts, Codex VT-09 #4).
 
 export async function GET(req: NextRequest) {
   const xt = await xacThucApiQuyen('qlvt/danh-sach/xuat', coTheXem)
   if (xt.phanHoi) return xt.phanHoi
-  if (dangXuat) return NextResponse.json({ error: 'Đang xuất một tệp khác, thử lại sau ít giây' }, { status: 429, headers: { 'Retry-After': '5' } })
-  dangXuat = true
+  if (!giuKhoaXuat()) return NextResponse.json({ error: 'Đang xuất một tệp khác, thử lại sau ít giây' }, { status: 429, headers: { 'Retry-After': '5' } })
   try {
     if (!(await daCai061()) || !(await daCai062())) return NextResponse.json({ error: 'Chưa cài chức năng danh sách giấy QLVT' }, { status: 503 })
     const { ds } = await docDsHienHanh()
@@ -92,6 +92,6 @@ export async function GET(req: NextRequest) {
     console.error('[qlvt/danh-sach/xuat]', e)
     return NextResponse.json({ error: 'Lỗi máy chủ' }, { status: 500 })
   } finally {
-    dangXuat = false
+    traKhoaXuat()
   }
 }
