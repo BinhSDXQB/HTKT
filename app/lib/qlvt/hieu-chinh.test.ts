@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  coSoGiayToCaNhan, kiemTraHcMoi, trangThaiHc, mocGiuCuaToi, dungTruongSua, giaTriSo, hienGiaTri, LY_DO_THEO_KIEU, loiThuTuNgay,
+  coSoGiayToCaNhan, kiemTraHcMoi, kiemHangLoat, trangThaiHc, mocGiuCuaToi, dungTruongSua, giaTriSo, hienGiaTri, LY_DO_THEO_KIEU, loiThuTuNgay,
   type HcSoSanh,
 } from './hieu-chinh'
 import { docLoc, chuoiLoc, moTaLoc } from './danh-sach'
@@ -154,4 +154,37 @@ test('trangThaiHc SUA: QLVT lần sau đổi ngày cấp làm ngày hết hạn 
   const x = trangThaiHc(hc, [{ ngayCap: '2026-07-01', ngayHetHan: '2026-12-31' }])
   assert.equal(x.trangThai, 'XUNG_DOT')
   assert.deepEqual(x.truongXungDot, ['ngayHetHan'])
+})
+
+test('kiemHangLoat: mặc định chỉ xem trước; ghi thật cần dấu vân tay xem trước; ngày không quá hôm nay; mã theo loại; chặn số CCCD', () => {
+  const hn = '2026-12-04'
+  const goc = { kieu: 'QUA_HAN', loai: 'PH', lanId: '12', hetHanTruoc: '2026-12-01', lyDo: 'QLVT chưa cập nhật hết hạn' }
+  const a = kiemHangLoat(goc, hn)
+  assert.ok(a.ok)
+  assert.equal(a.ok && a.yc.xemTruoc, true)
+  assert.equal(a.ok && a.yc.dauVan, null)
+  // ghi thật thiếu / sai dấu vân tay xem trước
+  assert.equal(kiemHangLoat({ ...goc, xemTruoc: false }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, xemTruoc: false, dauVan: 37 }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, xemTruoc: false, dauVan: 'ABC' }, hn).ok, false)
+  const dv = '0123456789abcdef0123456789abcdef'
+  const b = kiemHangLoat({ ...goc, xemTruoc: false, dauVan: dv }, hn)
+  assert.ok(b.ok && b.yc.dauVan === dv && !b.yc.xemTruoc)
+  // ngày sau hôm nay, ngày sai
+  assert.equal(kiemHangLoat({ ...goc, hetHanTruoc: '2026-12-05' }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, hetHanTruoc: '2026-02-30' }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, hetHanTruoc: undefined }, hn).ok, false)
+  // BAN_SAO không cần ngày, bỏ ngày gửi kèm
+  const c = kiemHangLoat({ ...goc, kieu: 'BAN_SAO', hetHanTruoc: '2030-01-01' }, hn)
+  assert.ok(c.ok && c.yc.hetHanTruoc === null)
+  // mã: GPKD không có mã; mã lạ bị chặn
+  assert.equal(kiemHangLoat({ ...goc, loai: 'GPKD', ma: 'X' }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, ma: 'KHONG_CO' }, hn).ok, false)
+  // lý do: ngắn, có dãy số CCCD
+  assert.equal(kiemHangLoat({ ...goc, lyDo: 'abc' }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, lyDo: 'theo CCCD 044076001234' }, hn).ok, false)
+  // lanId, kiểu sai
+  assert.equal(kiemHangLoat({ ...goc, lanId: 12 }, hn).ok, false)
+  assert.equal(kiemHangLoat({ ...goc, kieu: 'TAT_CA' }, hn).ok, false)
+  assert.equal(kiemHangLoat([], hn).ok, false)
 })

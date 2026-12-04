@@ -403,3 +403,67 @@ export function cauHinhHc() {
     truong: TRUONG_SUA.map((f) => [f, TEN_TRUONG[f]] as [string, string]),
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// VT-08b: loại hàng loạt (giấy đã quá hạn nhưng QLVT còn ghi hiệu lực; bản sao trùng cùng khoá)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const KIEU_HANG_LOAT = ['QUA_HAN', 'BAN_SAO'] as const
+export type KieuHangLoat = (typeof KIEU_HANG_LOAT)[number]
+export const TEN_KIEU_HANG_LOAT: Record<KieuHangLoat, string> = {
+  QUA_HAN: 'Loại các giấy đã hết hạn trước một ngày (QLVT còn ghi hiệu lực)',
+  BAN_SAO: 'Loại các bản sao trùng cùng khoá (giữ 1 dòng mỗi giấy)',
+}
+/** Số hiệu chỉnh tối đa mỗi lần gửi (còn lại thì gửi tiếp). */
+export const GIOI_HAN_HANG_LOAT = 2000
+
+export type YeuCauHangLoat = {
+  kieu: KieuHangLoat
+  loai: LoaiGiay
+  /** Lọc theo mã loại phù hiệu / lĩnh vực (PH, QT, LV); null = mọi mã. */
+  ma: string | null
+  /** Lần đang công bố người dùng đã xem (khác lần công bố hiện tại → 409). */
+  lanId: string
+  /** QUA_HAN: loại giấy có ngày hết hạn (đã áp hiệu chỉnh) TRƯỚC ngày này; không quá hôm nay. */
+  hetHanTruoc: string | null
+  lyDo: string
+  canCu: string | null
+  /** true: chỉ đếm + mẫu, không ghi. */
+  xemTruoc: boolean
+  /** Ghi thật: dấu vân tay (md5) của ĐÚNG tập khoá người dùng đã xem ở bước xem trước; tập đổi → 409 (Codex VT-08b #1:
+   *  so số lượng không đủ — một giấy ra, một giấy khác vào thì cùng số). */
+  dauVan: string | null
+}
+
+/** Kiểm yêu cầu loại hàng loạt (thuần; `homNay` YYYY-MM-DD giờ VN truyền vào để kiểm thử được). */
+export function kiemHangLoat(raw: unknown, homNay: string): { ok: true; yc: YeuCauHangLoat } | { ok: false; loi: string[] } {
+  const loi: Loi = []
+  if (!laDoiTuong(raw)) return { ok: false, loi: ['Yêu cầu phải là đối tượng JSON'] }
+  const kieu = trongDs(loi, 'Kiểu loại hàng loạt', raw.kieu, KIEU_HANG_LOAT, true) as KieuHangLoat | null
+  const loai = trongDs(loi, 'Loại giấy', raw.loai, LOAI_GIAY, true) as LoaiGiay | null
+  let ma: string | null = null
+  if (loai && raw.ma !== undefined && raw.ma !== null && raw.ma !== '') {
+    const ds = loai === 'GPKD' ? [] : luaChonMa(loai).map((m) => m.ma)
+    ma = trongDs(loi, loai === 'PH' ? 'Loại phù hiệu' : 'Lĩnh vực', raw.ma, ds, true)
+  }
+  let lanId = ''
+  if (typeof raw.lanId !== 'string' || !/^[1-9][0-9]{0,17}$/.test(raw.lanId)) loi.push('Thiếu lần đồng bộ (lanId)')
+  else lanId = raw.lanId
+  let hetHanTruoc: string | null = null
+  if (kieu === 'QUA_HAN') {
+    hetHanTruoc = ngay(loi, 'Hết hạn trước ngày', raw.hetHanTruoc, true)
+    if (hetHanTruoc && hetHanTruoc > homNay) { loi.push('Hết hạn trước ngày: không được sau hôm nay'); hetHanTruoc = null }
+  }
+  const lyDo = chu(loi, 'Diễn giải lý do', raw.lyDo, 1000, true)
+  if (lyDo !== null && lyDo.length < 5) loi.push('Diễn giải lý do: tối thiểu 5 ký tự')
+  const canCu = chu(loi, 'Căn cứ', raw.canCu, 300, false)
+  if (raw.xemTruoc !== undefined && typeof raw.xemTruoc !== 'boolean') loi.push('xemTruoc phải là true/false')
+  const xemTruoc = raw.xemTruoc !== false
+  let dauVan: string | null = null
+  if (!xemTruoc) {
+    if (typeof raw.dauVan !== 'string' || !/^[0-9a-f]{32}$/.test(raw.dauVan)) loi.push('Thiếu kết quả xem trước (xem trước rồi mới loại)')
+    else dauVan = raw.dauVan
+  }
+  if (loi.length || !kieu || !loai) return { ok: false, loi: loi.length ? loi.slice(0, 30) : ['Yêu cầu không hợp lệ'] }
+  return { ok: true, yc: { kieu, loai, ma, lanId, hetHanTruoc, lyDo: lyDo ?? '', canCu, xemTruoc, dauVan } }
+}

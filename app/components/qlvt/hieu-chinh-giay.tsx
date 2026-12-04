@@ -5,9 +5,9 @@
  * Không import lib/qlvt/danh-sach|hieu-chinh (kéo node:crypto vào trình duyệt): danh mục nhãn do trang máy chủ truyền xuống.
  * Máy chủ kiểm lại mọi giá trị (kiemTraHcMoi / kiemThaoTac) và CSDL kiểm quyền bằng trigger 063.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, PencilLine, Plus, X } from 'lucide-react'
+import { Layers, Loader2, PencilLine, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -270,5 +270,129 @@ export function ThaoTacHc({ id, phienBan, kieu, xungDot, truong, cauHinh }: {
         </Khung>
       )}
     </div>
+  )
+}
+
+type KqHangLoat = {
+  soKhoa: number; dauVan: string; soGiay: number; boQuaMoHo: number; daLoai: number; conLai: number
+  mau: { soGiay: string | null; bienSo: string | null; maLoai: string | null; tenDonVi: string | null; ngayHetHan: string | null; soDong: number }[]
+}
+
+/**
+ * VT-08b: loại hàng loạt (giấy đã hết hạn trước một ngày mà QLVT còn ghi hiệu lực; bản sao trùng cùng khoá). Bắt buộc xem
+ * trước (đếm + toàn bộ danh sách của lượt) rồi mới loại; mỗi lần tối đa 2.000 hiệu chỉnh, còn lại thì xem trước lại và loại tiếp.
+ */
+export function NutLoaiHangLoat({ lanId, loaiGiay, homNay, cauHinh }: { lanId: string; loaiGiay: LuaChon; homNay: string; cauHinh: CauHinhHc }) {
+  const router = useRouter()
+  const [mo, setMo] = useState(false)
+  const [kieu, setKieu] = useState<'QUA_HAN' | 'BAN_SAO'>('QUA_HAN')
+  const [loai, setLoai] = useState(loaiGiay[0]?.[0] ?? 'PH')
+  const [ma, setMa] = useState('')
+  const [hetHanTruoc, setHetHanTruoc] = useState(homNay)
+  const [lyDo, setLyDo] = useState('')
+  const [canCu, setCanCu] = useState('')
+  const [dang, setDang] = useState(false)
+  const [loi, setLoi] = useState('')
+  const [xem, setXem] = useState<KqHangLoat | null>(null)
+  const [xong, setXong] = useState('')
+  const dsMa = cauHinh.ma[loai] ?? []
+  // số lượt yêu cầu: đổi điều kiện hoặc gửi yêu cầu mới làm phản hồi đang chờ thành cũ → bỏ qua (Codex VT-08b vòng 2: phản hồi
+  // xem trước đến muộn không được gắn vào điều kiện đã đổi)
+  const luot = useRef(0)
+  // đổi điều kiện → bỏ kết quả xem trước (phải xem lại)
+  const doi = <T,>(f: (v: T) => void) => (v: T) => { f(v); luot.current++; setXem(null); setXong('') }
+
+  async function goi(xemTruoc: boolean) {
+    const toi = ++luot.current
+    setLoi(''); setDang(true)
+    try {
+      const r = await fetch('/api/qlvt/hieu-chinh/hang-loat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kieu, loai, ma: ma || null, lanId, hetHanTruoc: kieu === 'QUA_HAN' ? hetHanTruoc : null, lyDo, canCu,
+          xemTruoc, dauVan: xemTruoc ? undefined : xem?.dauVan }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (toi !== luot.current && xemTruoc) return
+      if (!r.ok) { setLoi([j.error ?? `Lỗi ${r.status}`, ...(Array.isArray(j.loi) ? j.loi.slice(0, 5) : [])].join(' — ')); return }
+      const kq = j as KqHangLoat
+      if (xemTruoc) { setXem(kq); setXong('') }
+      else {
+        setXem(null)
+        setXong(`Đã loại ${kq.daLoai.toLocaleString('vi-VN')} giấy.${kq.conLai > 0 ? ` Còn ${kq.conLai.toLocaleString('vi-VN')}: bấm "Xem trước" để loại tiếp.` : ''}`)
+        router.refresh()
+      }
+    } catch {
+      setLoi('Không gửi được, kiểm tra mạng')
+    } finally {
+      setDang(false)
+    }
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" onClick={() => setMo(true)}><Layers />Loại hàng loạt</Button>
+      {mo && (
+        <Khung tieuDe="Loại hàng loạt khỏi thống kê" dong={() => setMo(false)}>
+          <div className="space-y-2">
+            {/* khoá điều kiện khi đang gửi: kết quả xem trước luôn ứng với điều kiện đang hiện */}
+            <fieldset disabled={dang} className="space-y-2">
+            <O nhan="Loại theo">
+              <Chon giaTri={kieu} doi={doi((v: string) => setKieu(v as 'QUA_HAN' | 'BAN_SAO'))}
+                lua={[['QUA_HAN', 'Giấy đã hết hạn (QLVT còn ghi hiệu lực)'], ['BAN_SAO', 'Bản sao trùng cùng giấy (giữ 1 dòng)']]} />
+            </O>
+            <div className="grid grid-cols-2 gap-2">
+              <O nhan="Loại giấy"><Chon giaTri={loai} doi={doi((v: string) => { setLoai(v); setMa('') })} lua={loaiGiay} /></O>
+              {dsMa.length > 0 && <O nhan={loai === 'PH' ? 'Loại phù hiệu' : 'Lĩnh vực'}><Chon giaTri={ma} doi={doi(setMa)} lua={dsMa} rong="Tất cả" /></O>}
+              {kieu === 'QUA_HAN' && (
+                <O nhan="Hết hạn trước ngày"><Input type="date" value={hetHanTruoc} max={homNay} onChange={(e) => doi(setHetHanTruoc)(e.target.value)} /></O>
+              )}
+            </div>
+            <O nhan="Căn cứ (nếu có)"><Input value={canCu} maxLength={300} onChange={(e) => setCanCu(e.target.value)} /></O>
+            <O nhan={`${LY_DO_NHAP} — ghi cho mọi giấy bị loại`}>
+              <textarea value={lyDo} maxLength={1000} rows={2} onChange={(e) => setLyDo(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
+            </O>
+            </fieldset>
+            <p className="text-xs text-muted-foreground">
+              Áp trên danh sách đang công bố (đã tính hiệu chỉnh hiện có). Bỏ qua giấy bổ sung tay, giấy đã có hiệu chỉnh loại, giấy
+              thiếu thông tin nhận diện và khoá khớp nhiều giấy khác nhau. Mỗi giấy thành một hiệu chỉnh riêng, đóng được từng cái.
+            </p>
+            {xem && (
+              <div className="rounded-md border bg-muted/40 p-2 text-sm">
+                <p>
+                  Sẽ tạo <b>{xem.soKhoa.toLocaleString('vi-VN')}</b> hiệu chỉnh, đưa <b>{xem.soGiay.toLocaleString('vi-VN')}</b> dòng giấy ra khỏi thống kê
+                  {xem.soKhoa > 2000 && <> (lần này loại 2.000 đầu tiên)</>}.
+                  {xem.boQuaMoHo > 0 && <> Bỏ qua {xem.boQuaMoHo.toLocaleString('vi-VN')} khoá khớp nhiều giấy khác nhau.</>}
+                </p>
+                {xem.mau.length > 0 && (
+                  <div className="mt-2 max-h-64 overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead><tr className="text-left text-muted-foreground"><th className="py-0.5 font-medium">Số giấy · biển số</th><th className="font-medium">Đơn vị</th><th className="font-medium">Hết hạn</th><th className="font-medium">Dòng</th></tr></thead>
+                    <tbody>
+                      {xem.mau.map((m, i) => (
+                        <tr key={i} className="border-t align-top">
+                          <td className="py-0.5">{m.soGiay ?? '(không số)'}{m.bienSo ? ` · ${m.bienSo}` : ''}</td>
+                          <td>{m.tenDonVi}</td><td className="whitespace-nowrap">{m.ngayHetHan ?? '—'}</td><td>{m.soDong}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  </div>
+                )}
+                {xem.soKhoa > xem.mau.length && <p className="mt-1 text-xs text-muted-foreground">(danh sách {xem.mau.length.toLocaleString('vi-VN')} giấy của lượt này; phần còn lại xem ở lượt sau)</p>}
+              </div>
+            )}
+            {xong && <p className="text-sm text-emerald-700">{xong}</p>}
+            {loi && <p className="text-xs text-destructive">{loi}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={() => setMo(false)}>Đóng</Button>
+              <Button variant="outline" size="sm" disabled={dang} onClick={() => goi(true)}>{dang && !xem && <Loader2 className="animate-spin" />}Xem trước</Button>
+              <Button size="sm" disabled={dang || !xem || xem.soKhoa === 0} onClick={() => goi(false)}>
+                {dang && xem && <Loader2 className="animate-spin" />}Loại {xem ? Math.min(xem.soKhoa, 2000).toLocaleString('vi-VN') : ''} giấy
+              </Button>
+            </div>
+          </div>
+        </Khung>
+      )}
+    </>
   )
 }

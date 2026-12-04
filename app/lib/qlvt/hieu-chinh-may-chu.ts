@@ -9,13 +9,13 @@ import { db } from '@/lib/db'
 import { Prisma } from '@/lib/generated/prisma'
 import type { CurrentUser } from '@/lib/auth'
 import { PHONG_QLVT, loiTrigger, ghiLoi } from '@/lib/qlvt/dong-bo-may-chu'
-import { docDsHienHanh, sqlVanTay } from '@/lib/qlvt/danh-sach-may-chu'
+import { docDsHienHanh, sqlVanTay, sqlNguon } from '@/lib/qlvt/danh-sach-may-chu'
 import type { LoaiGiay } from '@/lib/qlvt/danh-sach'
 import {
   trangThaiHc, mocGiuCuaToi, dungTruongSua, kiemGiayBoSung, giaTriSo, giongHetNhau, loiThuTuNgay,
-  TRUONG_SUA, THU_TU_TRANG_THAI, LY_DO_THEO_KIEU,
+  TRUONG_SUA, THU_TU_TRANG_THAI, LY_DO_THEO_KIEU, GIOI_HAN_HANG_LOAT,
   type ThaoTacHc,
-  type HcVao, type KieuHc, type TruongHc, type TrangThaiHc, type KetQuaTrangThai, type LyDoMa,
+  type HcVao, type YeuCauHangLoat, type KieuHc, type TruongHc, type TrangThaiHc, type KetQuaTrangThai, type LyDoMa,
 } from '@/lib/qlvt/hieu-chinh'
 
 export const PHIEN_BAN_063 = '063_v2'
@@ -286,4 +286,95 @@ export async function nhatKyHc(id: string) {
     select qlvt_iso(n.luc) as luc, u.name as nguoi, n."hanhDong", n.truoc, n.sau
     from qlvt_vt08_nhat_ky n left join users u on u.id = n."userId"
     where n."doiTuong" = 'HC' and n."doiTuongId" = ${id}::bigint order by n.id desc limit 100`
+}
+
+export type MauHangLoat = { soGiay: string | null; bienSo: string | null; maLoai: string | null; tenDonVi: string | null; ngayHetHan: string | null; soDong: number }
+export type KetQuaHangLoat = {
+  /** số hiệu chỉnh LOAI thoả điều kiện (mỗi khoá một) */
+  soKhoa: number
+  /** md5 của tập khoá lượt này (tối đa GIOI_HAN_HANG_LOAT, theo thứ tự khoá) + số dòng mỗi khoá; gửi lại khi ghi */
+  dauVan: string
+  /** số dòng giấy sẽ ra khỏi thống kê (BAN_SAO: trừ dòng giữ lại); ghi thật: 0 (không tính) */
+  soGiay: number
+  /** khoá thoả điều kiện nhưng khớp nhiều giấy KHÁC nhau → bỏ qua (hiệu chỉnh theo khoá không áp được) */
+  boQuaMoHo: number
+  daLoai: number
+  conLai: number
+  /** xem trước: các giấy sẽ loại ở lượt này (tối đa GIOI_HAN_HANG_LOAT); ghi thật: rỗng */
+  mau: MauHangLoat[]
+}
+
+/**
+ * VT-08b: loại hàng loạt trên danh sách ĐÃ ÁP hiệu chỉnh của lần đang công bố — mỗi khoá nhận diện một hiệu chỉnh LOAI
+ * (QUA_HAN: mọi dòng cùng khoá có ngày hết hạn < hetHanTruoc, lý do QUA_HAN; BAN_SAO: khoá có ≥ 2 dòng giống hệt nhau,
+ * loaiBanSao, lý do TRUNG). Bỏ qua: giấy bổ sung tay, giấy thiếu khoá, khoá đã có LOAI hiệu lực, khoá khớp nhiều giấy khác
+ * nhau (MO_HO). Ghi tối đa GIOI_HAN_HANG_LOAT mỗi lần, trong một giao dịch; trigger 063 kiểm quyền + ghi nhật ký từng dòng
+ * (hành động LOAI_HANG_LOAT). Ghi thật phải kèm dauVan của bước xem trước; kiểm dấu vân tay và INSERT trong CÙNG một câu SQL
+ * (một ảnh chụp) — tập đổi thì không ghi gì, trả 409 (Codex VT-08b #1).
+ */
+export async function loaiHangLoat(u: CurrentUser, yc: YeuCauHangLoat): Promise<KetQuaHangLoat> {
+  try {
+    return await db.$transaction(async (tx) => {
+      const { ds } = await docDsHienHanh(tx, !yc.xemTruoc)
+      if (!ds || ds.lanId !== yc.lanId) throw new LoiHc(409, 'Danh sách đang công bố đã đổi: tải lại trang rồi làm lại')
+      const dieuKien = yc.kieu === 'QUA_HAN'
+        ? Prisma.sql`bool_and(n."ngayHetHan" is not null and n."ngayHetHan" < ${yc.hetHanTruoc}::date)`
+        : Prisma.sql`count(*) > 1`
+      const ungVien = Prisma.sql`
+        n as (${sqlNguon(yc.lanId, yc.loai, true)}),
+        uv0 as (
+          select n.khoa, n.nd, count(*)::int as so,
+            (array_agg(n."soGiay" order by n.stt))[1] as "soGiay", (array_agg(n."bienSo" order by n.stt))[1] as "bienSo",
+            (array_agg(n."maLoai" order by n.stt))[1] as "maLoai", (array_agg(n."tenDonVi" order by n.stt))[1] as "tenDonVi",
+            to_char(max(n."ngayHetHan"), 'YYYY-MM-DD') as "ngayHetHan"
+          from n
+          where n.khoa is not null and n.nguon = 'QLVT' and not n."biLoai"
+            and (${yc.ma}::text is null or n."maLoai" = ${yc.ma}::text)
+            and not exists (select 1 from qlvt_hc_giay h where h.loai = ${yc.loai} and h.khoa = n.khoa and h.kieu = 'LOAI'
+                            and h."trangThai" = 'HIEU_LUC')
+          group by n.khoa, n.nd
+          having ${dieuKien}
+        ),
+        uv as (select * from uv0 where nd = 1),
+        lo as (select * from uv order by khoa limit ${GIOI_HAN_HANG_LOAT}),
+        -- dấu vân tay: THAM SỐ lượt loại (kiểu, loại, mã, ngày, lần) + từng giấy đúng như người duyệt thấy (khoá, số dòng, số giấy,
+        -- biển số, đơn vị, hết hạn) — Codex VT-08b vòng 2: chỉ khoá + số dòng thì đổi kiểu / đổi tên đơn vị vẫn khớp.
+        -- Phân cách chr(9)/chr(10): khoá gồm [A-Z0-9|] (qlvt_chuan) + mã danh mục; trường chữ đổi tab/xuống dòng thành khoảng trắng.
+        dv as (select md5(${[yc.kieu, yc.loai, yc.ma ?? '', yc.hetHanTruoc ?? '', yc.lanId].join(String.fromCharCode(9))}::text || chr(10) || coalesce(string_agg(
+          concat_ws(chr(9), khoa, so, translate(coalesce("soGiay", ''), chr(9) || chr(10), '  '),
+            translate(coalesce("bienSo", ''), chr(9) || chr(10), '  '), translate(coalesce("tenDonVi", ''), chr(9) || chr(10), '  '),
+            coalesce("ngayHetHan", '')), chr(10) order by khoa), '')) as d from lo)`
+      const banSao = yc.kieu === 'BAN_SAO'
+      if (!yc.xemTruoc) {
+        await tx.$executeRaw`select set_config('qlvt.hanh_dong', 'LOAI_HANG_LOAT', true)`
+        const r = (await tx.$queryRaw<{ dauVan: string; soKhoa: number; n: number }[]>`
+          with ${ungVien}, them as (
+            insert into qlvt_hc_giay (kieu, loai, khoa, "soGiay", "bienSo", "maLoai", truong, giay, "loaiBanSao", "lyDoMa", "lyDo", "canCu", "taoBoi")
+            select 'LOAI', ${yc.loai}, lo.khoa, lo."soGiay", lo."bienSo", lo."maLoai", null, null, ${banSao},
+                   ${banSao ? 'TRUNG' : 'QUA_HAN'}, ${yc.lyDo}, ${yc.canCu}, ${u.id}
+            from lo where (select d from dv) = ${yc.dauVan}
+            on conflict (loai, khoa, kieu) where "trangThai" = 'HIEU_LUC' and kieu <> 'GHI_CHU' do nothing
+            returning 1
+          )
+          select (select d from dv) as "dauVan", (select count(*)::int from uv) as "soKhoa", (select count(*)::int from them) as n`)[0]
+        if (r.dauVan !== yc.dauVan) throw new LoiHc(409, 'Danh sách giấy thoả điều kiện đã đổi từ lúc xem trước: xem trước lại rồi mới loại')
+        return { soKhoa: r.soKhoa, dauVan: r.dauVan, soGiay: 0, boQuaMoHo: 0, daLoai: r.n, conLai: Math.max(0, r.soKhoa - r.n), mau: [] }
+      }
+      const tk = (await tx.$queryRaw<{ soKhoa: number; soGiay: number; boQuaMoHo: number; dauVan: string }[]>`
+        with ${ungVien}
+        select (select count(*)::int from uv) as "soKhoa",
+               (select coalesce(sum(${banSao ? Prisma.sql`so - 1` : Prisma.sql`so`}), 0)::int from uv) as "soGiay",
+               (select count(*)::int from uv0 where nd > 1) as "boQuaMoHo",
+               (select d from dv) as "dauVan"`)[0]
+      // bước xem trước trả ĐỦ danh sách lượt này (cùng tập/thứ tự với lệnh ghi) để lãnh đạo xem toàn bộ trước khi loại (§4.5)
+      const mau = await tx.$queryRaw<MauHangLoat[]>`
+        with ${ungVien}
+        select "soGiay", "bienSo", "maLoai", "tenDonVi", "ngayHetHan", so as "soDong" from lo order by khoa`
+      return { ...tk, daLoai: 0, conLai: tk.soKhoa, mau }
+      // xem trước = hai câu (đếm + danh sách) → REPEATABLE READ để cùng một ảnh chụp với dấu vân tay; ghi thật là MỘT câu nên
+      // giữ READ COMMITTED (REPEATABLE READ + ON CONFLICT dễ lỗi tuần tự hoá khi hai lãnh đạo cùng loại).
+    }, { timeout: 60_000, ...(yc.xemTruoc ? { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead } : {}) })
+  } catch (e) {
+    throw dichLoi(e)
+  }
 }

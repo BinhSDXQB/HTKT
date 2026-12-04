@@ -1,7 +1,7 @@
 # VT-08 — Bảng làm việc dùng chung cho số liệu QLVT (thiết kế)
 
 Ngày soạn: 03/12/2026 · Trạng thái: thiết kế **ĐÃ DUYỆT** (người dùng đồng ý cả 4 đề xuất ở §12, 03/12/2026).
-**VT-08a đã viết mã** + migration NHÁP 063 (chưa áp CSDL thật, chưa push) — xem §13. VT-08b (bảng tổng hợp) chưa làm.
+**VT-08a đã viết mã** (063 đã vào `migrations_manual`, commit 0a6d9fa) — xem §13. **VT-08b đã viết mã** + migration 064 (04/12/2026: người dùng duyệt, đã vào `migrations_manual`, áp khi push main) — xem §14.
 Tiền đề: VT-05 (061, đồng bộ số tổng hợp), VT-07/07.1 (062, danh sách từng giấy). Quyết định người dùng (AskUserQuestion 03/12/2026):
 
 | Câu hỏi | Người dùng chọn |
@@ -336,3 +336,57 @@ ESLint sạch. Trang PH đã hiệu chỉnh 209 ms (tăng từ 117 ms do tính v
 
 Ghi chú (Codex trả lời câu hỏi riêng): đổi hàm `qlvt_hc_hop_le` về sau phải bỏ rồi thêm lại ràng buộc (đã ghi trong 063).
 Bằng chứng sau vòng 2: unit 75/75; smoke VT-08a 95/95; VT-07 67/67; kiểm kiểu 0 lỗi; ESLint sạch.
+
+## 14. VT-08b — đã viết mã (04/12/2026, chưa áp CSDL, chưa commit)
+
+Người dùng chọn làm VT-08b ngày 04/12/2026 (AskUserQuestion). Cấp L.
+
+**Tệp:**
+- Migration `app/prisma/migrations_manual/064_qlvt_bang_tong_hop.sql` (+ `_rollback`; viết nháp ở `docs/database/nhap`, người dùng duyệt chuyển 04/12/2026): 3 bảng `qlvt_bang_th`, `qlvt_bang_th_hang`, `qlvt_bang_th_o`; dấu `064_v1`; cần 061_v4, 062_v1, 063_v2. Hoàn tác 064 TRƯỚC 063 (064 ghi nhật ký vào bảng của 063). Rollback từ chối khi đã có dữ liệu, trừ khi đặt `qlvt.cho_phep_xoa_du_lieu = 'co'`; giữ dòng nhật ký.
+- Thuần: `app/lib/qlvt/bang-tong-hop.ts` (+ test). Máy chủ: `app/lib/qlvt/bang-tong-hop-may-chu.ts`.
+- API: `POST /api/qlvt/bang-tong-hop` (tạo / nhân bản), `POST /api/qlvt/bang-tong-hop/[id]` (một thao tác), `GET …/[id]/xuat` (Excel), `POST /api/qlvt/hieu-chinh/hang-loat` (loại hàng loạt), `GET /api/qlvt/hieu-chinh/xuat` (Excel hiệu chỉnh, nhật ký `QLVT_XUAT_HC`).
+- Trang: `/dashboard/phong-ql-vt/so-lieu-qlvt/bang-tong-hop` (danh sách, đã xoá) và `…/bang-tong-hop/[id]`; trang Hiệu chỉnh thêm nút "Loại hàng loạt" và "Xuất Excel"; trang Số liệu QLVT thêm liên kết "Bảng tổng hợp".
+
+**Chỉ tiêu** (mốc M = min(cuối kỳ, ngày lấy danh sách theo giờ VN); tập gốc = giấy không bị loại, ngày cấp trống hoặc ≤ M):
+TONG = tập gốc · CON_HAN: hết hạn trống hoặc ≥ M · KHONG_HAN: hết hạn trống · QUA_HAN: hết hạn < M · HET_30/60/90: hết hạn trong [M, M+N] · CAP_MOI: ngày cấp trong [đầu kỳ, M] · SO_DON_VI: đếm KHÔNG TRÙNG đơn vị (MST chuẩn hoá, thiếu thì tên) trong giấy còn hạn — không cộng dồn.
+Dòng tổng: cột cộng dồn = tổng các dòng đang hiện (kể cả dòng tự nhập), không sửa; SO_DON_VI dòng tổng là ô riêng (đếm không trùng toàn bảng), sửa được có lý do.
+
+**Quy tắc CSDL (trigger 064):** chỉ lãnh đạo Phòng QLVT ghi; mỗi thao tác tăng `phienBan` đúng 1 và tự ghi một dòng `qlvt_vt08_nhat_ky` (`doiTuong = 'BANG'`); mọi ghi dòng/ô phải đi sau cập nhật bảng cha trong cùng giao dịch (biến `qlvt.bang_dang_sua`); bảng đã chốt / đã xoá không sửa gì; chỉ xoá mềm bảng nháp; không xoá cứng, không xoá sạch bảng; mẫu bảng không đổi sau khi tạo.
+Giới hạn (ghi nhận, Codex #4): biến giao dịch chặn lỗi "quên cập nhật bảng cha", không bảo đảm nhật ký đủ nếu mã cố tình ghi nhiều ô sau một lần cập nhật cha; mỗi thao tác API hiện là đúng một cập nhật cha + ghi con của chính nó.
+
+**Loại hàng loạt:** hai bước. Xem trước trả số khoá, số dòng, số khoá bỏ qua vì khớp nhiều giấy khác nhau, toàn bộ danh sách lượt này (≤ 2.000) và dấu vân tay (md5 của tham số lượt + từng giấy như người duyệt thấy). Ghi thật gửi lại dấu vân tay; kiểm và INSERT trong MỘT câu SQL, lệch → 409, không ghi gì. Mỗi giấy một hiệu chỉnh LOAI (`QUA_HAN`: lý do QUA_HAN; `BAN_SAO`: loaiBanSao, lý do TRUNG), hành động nhật ký `LOAI_HANG_LOAT`, đóng được từng cái. Bỏ qua giấy bổ sung tay, giấy thiếu khoá, khoá đã có LOAI, khoá MO_HO.
+
+### 14.1 Codex vòng 1 — kiểm chứng và sửa (04/12/2026)
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Loại hàng loạt chỉ so số lượng; đếm và INSERT là hai câu | HIGH | Đúng (đọc mã) | Dấu vân tay tập khoá; kiểm + INSERT một câu SQL; xem trước REPEATABLE READ |
+| 2 | `docBang` đọc bảng/dòng/ô không cùng ảnh chụp | HIGH | Đúng | Đọc trong giao dịch REPEATABLE READ |
+| 3 | Nhân bản không khoá bảng nguồn | MEDIUM | Đúng | `FOR SHARE` dòng bảng nguồn |
+| 4 | Biến `qlvt.bang_dang_sua` sống hết giao dịch | MEDIUM | Đúng, là giới hạn đã ghi ở đầu 064 | Không sửa, ghi nhận (Codex vòng 2: không thấy kịch bản để nâng HIGH) |
+| 5 | Form giữ giá trị/phiên bản cũ sau khi tải lại → ghi đè không báo xung đột | MEDIUM | Đúng | Nạp lại từ props và chụp `phienBan` lúc mở (Sửa ô, Sửa dòng, Sửa tên/kỳ, Tính lại/Chốt/Xoá) |
+| 6 | Tính lại không ghi số trước/sau | MEDIUM | Đúng | Nhật ký ghi mọi ô số tính đổi (trước → sau) + số ô đổi; đổi kỳ kèm chi tiết tiêu đề |
+
+### 14.2 Codex vòng 2 (phần sửa) — kiểm chứng và sửa (04/12/2026)
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| R2-1 | Đổi điều kiện khi xem trước đang chạy → kết quả cũ gắn vào điều kiện mới; dấu vân tay không gồm kiểu (QUA_HAN ↔ BAN_SAO) | HIGH | Đúng (đọc mã) | Dấu vân tay gồm kiểu, loại, mã, ngày, lần; khoá ô điều kiện khi đang gửi; bỏ phản hồi đã cũ |
+| R2-2 | Dấu vân tay không gồm trường người duyệt thấy | MEDIUM | Đúng | Thêm số giấy, biển số, đơn vị, hết hạn |
+| R2-3 | Nhật ký tính lại chỉ 40 ô | MEDIUM | Đúng (ngưỡng 4.000 ký tự do ứng dụng tự đặt; cột jsonb không giới hạn) | Ghi mọi ô; ngưỡng an toàn 20.000 ký tự |
+
+Codex trả lời câu hỏi SQL (SUY LUẬN, chưa chạy): CTE INSERT đọc qua RETURNING đếm đúng; WHERE với dấu vân tay chặn chèn; ON CONFLICT khớp chỉ mục từng phần `qlvt_hc_mot_idx`. Khoá không chứa tab/xuống dòng (`qlvt_chuan` chỉ giữ `[A-Z0-9]`, mã theo danh mục) — đã đọc 063.
+
+**Bằng chứng (04/12/2026):** kiểm kiểu giới hạn các tệp mới/sửa 0 lỗi; ESLint 0 lỗi; `npm test` 443/443 (gồm 8 test bảng tổng hợp, test `kiemHangLoat`, `route-auth-401` quét mọi route mới).
+### 14.3 Chạy thử trên bản sao `ql_htkt_thu051` (04/12/2026, người dùng cho phép)
+
+Bộ smoke gọi route/trang THẬT (bảng tổng hợp, loại hàng loạt, xuất Excel hiệu chỉnh) trên bản sao; tự kiểm `current_database()`; đầu và cuối gỡ 064→061 có cờ.
+- Áp 064: sạch; áp lại bị từ chối; gỡ 062 bị chặn khi còn 064; trigger chặn ghi ô không qua bảng cha, xoá cứng, đổi mẫu, người sửa không phải lãnh đạo, phiên bản nhảy 2; gỡ 064 không cờ bị từ chối, có cờ thì gỡ và GIỮ nhật ký BANG.
+- Số trong bảng khớp phép tính JS độc lập; xung đột sau tính lại chặn chốt (2 ô: loại một giấy DN có MST riêng làm đổi cả `TONG` lẫn `SO_DON_VI` của dòng tổng — đúng thiết kế); chốt, bản sửa, kỳ mới, Excel, phân quyền trang/route.
+- **Lỗi tìm được và đã sửa:** lần xem trước hàng loạt ĐẦU TIÊN sau khi nạp danh sách mất 19,9–39,4 giây (các lần sau ~0,5 giây). Suy luận (INFERRED, không chạy EXPLAIN): bảng vừa nạp chưa có thống kê, kế hoạch nested loop chạy lại `sqlNguon` (có hàm cửa sổ) theo từng khoá của phép nối với CTE `vt` tự tính lại vân tay. Sửa: `sqlNguon` trả thêm cột `nd` (số giấy khác nhau cùng khoá — chính giá trị nó đã tính để quyết định áp hiệu chỉnh), `loaiHangLoat` bỏ CTE `vt` và phép nối. Sau sửa: lần đầu 302–326 ms (VERIFIED, 2 lần chạy).
+- Phép thử "trang cán bộ không có nút sửa" từng báo sai: chữ "Sửa ô" nằm trong nhật ký. Đã đổi sang soi `aria-label` của nút, thêm phép đối chứng lãnh đạo phòng thấy nút khi bảng còn nháp.
+
+**Kết quả cuối:** smoke 117/117; `npm test` 443/443; ESLint 2 tệp sửa 0 lỗi. Thời gian (2.230 giấy PH bịa): lập bảng 227 ms, xem trước hàng loạt 326 ms, ghi 236 ms.
+**NOT_RUN:** trình duyệt thật; dữ liệu QLVT thật (bản sao chỉ có dữ liệu bịa).
+**04/12/2026:** người dùng duyệt chuyển 064 vào `migrations_manual` và commit. Chạy lại với tệp ở vị trí mới: smoke 117/117, `npm test` 443/443. Chỉ đổi chú thích đầu tệp, SQL giữ nguyên.
+**Việc còn lại:** push main (người dùng tự làm) → AutoDeploy pg_dump rồi áp 063 và 064 theo thứ tự tên.

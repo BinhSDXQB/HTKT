@@ -1,15 +1,15 @@
 import Link from 'next/link'
-import { ArrowLeft, PencilLine } from 'lucide-react'
+import { ArrowLeft, FileSpreadsheet, PencilLine } from 'lucide-react'
 import { requireDeptAccess } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { daCai061, PHONG_QLVT, ghiLoi } from '@/lib/qlvt/dong-bo-may-chu'
-import { daCai062 } from '@/lib/qlvt/danh-sach-may-chu'
+import { daCai062, homNay } from '@/lib/qlvt/danh-sach-may-chu'
 import { daCai063, coTheHieuChinh, docHieuChinh, type HcHienThi } from '@/lib/qlvt/hieu-chinh-may-chu'
 import { LOAI_GIAY, TEN_LOAI_GIAY, luaChonMa, type LoaiGiay } from '@/lib/qlvt/danh-sach'
 import {
   TEN_KIEU_HC, TEN_LY_DO, TEN_TRANG_THAI, THU_TU_TRANG_THAI, TEN_TRUONG, TRUONG_SO_SANH_BO_SUNG, cauHinhHc, hienGiaTri, type TruongSua,
 } from '@/lib/qlvt/hieu-chinh'
-import { ThaoTacHc } from '@/components/qlvt/hieu-chinh-giay'
+import { ThaoTacHc, NutLoaiHangLoat } from '@/components/qlvt/hieu-chinh-giay'
 import { Card, CardContent } from '@/components/ui/card'
 
 export const dynamic = 'force-dynamic'
@@ -89,6 +89,19 @@ export default async function HieuChinhPage({ searchParams }: { searchParams: Pr
           <Link href={url({ loai: null, trang: null })} className={`rounded-md border px-2 py-1.5 ${!loai ? 'bg-muted font-medium' : ''}`}>Mọi loại</Link>
           {LOAI_GIAY.map((l) => <Link key={l} href={url({ loai: l, trang: null })} className={`rounded-md border px-2 py-1.5 ${loai === l ? 'bg-muted font-medium' : ''}`}>{l}</Link>)}
         </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {cauHinh && lanId && !xemDong && (
+          <>
+            <NutLoaiHangLoat lanId={lanId} homNay={homNay()} cauHinh={cauHinh}
+              loaiGiay={LOAI_GIAY.map((l) => [l, TEN_LOAI_GIAY[l]] as [string, string])} />
+            <span className="text-xs text-muted-foreground">Loại một lần nhiều giấy đã hết hạn hoặc bản sao trùng (xem trước rồi mới loại).</span>
+          </>
+        )}
+        <a className="ml-auto inline-flex items-center gap-1 rounded-md border px-3 py-1.5 hover:bg-muted"
+          href={`/api/qlvt/hieu-chinh/xuat?${new URLSearchParams(Object.entries({ loai, xem: xemDong ? 'dong' : null, tt }).filter((e): e is [string, string] => !!e[1])).toString()}`}>
+          <FileSpreadsheet className="size-4" />Xuất Excel
+        </a>
       </div>
       {khoa && <p className="text-sm">Đang xem hiệu chỉnh của một giấy. <Link className="underline" href={url({ khoa: null })}>Xem tất cả</Link></p>}
 

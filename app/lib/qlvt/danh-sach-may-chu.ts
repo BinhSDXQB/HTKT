@@ -205,14 +205,16 @@ export async function docDsHienHanh(
  *   BO_SUNG chưa có trên QLVT thành dòng mới (stt âm = -id, nguon 'BO_SUNG'); BO_SUNG đã có trên QLVT thì giữ giá trị của
  *   lãnh đạo phòng cho các trường so sánh (người dùng chốt "giữ của anh, báo xung đột"). Trạng thái xung đột tính ở trang
  *   hiệu chỉnh (lib/qlvt/hieu-chinh.ts), không ảnh hưởng việc áp.
- * Cột trả về: như qlvt_ds_giay (ngày là date) + loai, khoa, biLoai, nguon ('QLVT' | 'BO_SUNG'), coHc.
+ * Cột trả về: như qlvt_ds_giay (ngày là date) + loai, khoa, biLoai, nguon ('QLVT' | 'BO_SUNG'), coHc, nd (số giấy KHÁC nhau
+ * cùng khoá; null khi apHc = false) — loại hàng loạt dùng nd thay vì tự tính lại vân tay (lần xem đầu sau khi nạp danh sách mới
+ * từng mất 20–40 giây vì kế hoạch nested loop chạy lại sqlNguon theo từng khoá).
  */
 export function sqlNguon(lanId: string, loai: LoaiGiay, apHc: boolean): Prisma.Sql {
   if (!apHc) {
     return Prisma.sql`
       select g.loai, g.stt, g."soGiay", g."bienSo", g.mst, g."tenDonVi", g."loaiDonVi", g."khuVuc", g."maLoai", g."mauPhuHieu",
              g."capLanThu", g."loaiHinh", g."cuaKhau", g."hanNgach", g."ngayCap", g."ngayHetHan",
-             null::text as khoa, false as "biLoai", 'QLVT'::text as nguon, false as "coHc"
+             null::text as khoa, false as "biLoai", 'QLVT'::text as nguon, false as "coHc", null::int as nd
       from qlvt_ds_giay g where g."lanDongBoId" = ${lanId}::bigint and g.loai = ${loai}`
   }
   const tr = (f: string) => Prisma.raw(`case when s.truong ? '${f}' then s.truong->'${f}'->>'moi' when bs.giay ? '${f}' then bs.giay->>'${f}' end`)
@@ -249,7 +251,8 @@ export function sqlNguon(lanId: string, loai: LoaiGiay, apHc: boolean): Prisma.S
         b2.khoa,
         (l.id is not null and (not l."loaiBanSao" or b2.rn > 1)) as "biLoai",
         'QLVT'::text as nguon,
-        exists (select 1 from h x where x.khoa = b2.khoa or (x.kieu = 'BO_SUNG' and x.khoa = b2."khoaBs")) as "coHc"
+        exists (select 1 from h x where x.khoa = b2.khoa or (x.kieu = 'BO_SUNG' and x.khoa = b2."khoaBs")) as "coHc",
+        b2.nd::int as nd
       from b2
         left join h s on s.kieu = 'SUA' and s.khoa = b2.khoa and b2.nd = 1
         left join h l on l.kieu = 'LOAI' and l.khoa = b2.khoa and b2.nd = 1
@@ -263,7 +266,7 @@ export function sqlNguon(lanId: string, loai: LoaiGiay, apHc: boolean): Prisma.S
       select h.loai, (-h.id)::int, h.giay->>'soGiay', h.giay->>'bienSo', null::text, h.giay->>'tenDonVi', h.giay->>'loaiDonVi',
         h.giay->>'khuVuc', h.giay->>'maLoai', h.giay->>'mauPhuHieu', h.giay->>'capLanThu', h.giay->>'loaiHinh',
         h.giay->>'cuaKhau', h.giay->>'hanNgach', (h.giay->>'ngayCap')::date, (h.giay->>'ngayHetHan')::date,
-        h.khoa, false, 'BO_SUNG'::text, true
+        h.khoa, false, 'BO_SUNG'::text, true, 1
       from h where h.kieu = 'BO_SUNG' and not exists (select 1 from b where b."khoaBs" = h.khoa)
     ) nguon_hc`
 }
