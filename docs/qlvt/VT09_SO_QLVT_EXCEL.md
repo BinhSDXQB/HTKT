@@ -1,6 +1,7 @@
 # VT-09 — Tải "Sổ QLVT" Excel nhiều sheet theo từng lần đồng bộ
 
-Ngày: 04/12/2026. Trạng thái: đã viết mã, Codex 1 vòng, chạy thử trên bản sao; CHƯA commit. Không cần migration.
+Ngày: 04/12/2026. Trạng thái: đã viết mã, Codex 1 vòng, chạy thử trên bản sao; commit 4ff7aaf. Không cần migration.
+Liên kết tải sổ cũng có trên trang "Kết quả từng lần" (VT-10, `VT10_KET_QUA_TUNG_LAN.md`).
 
 ## 1. Yêu cầu
 

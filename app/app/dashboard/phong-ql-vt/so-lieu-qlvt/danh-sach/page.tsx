@@ -40,7 +40,8 @@ export default async function DanhSachGiayPage({ searchParams }: { searchParams:
         <p className="text-muted-foreground">
           {lanCongBo
             ? `Lần đang công bố (#${lanCongBo}) không kèm danh sách giấy. Danh sách chỉ có khi đồng bộ bằng tiện ích bản 1.2.0 trở lên (nút "Lấy số từ QLVT"), và có sau khi lần đó được công bố.`
-            : 'Chưa có lần đồng bộ nào được công bố.'}
+            : 'Chưa có lần đồng bộ nào được công bố. Danh sách chỉ hiện sau khi lãnh đạo duyệt một lần đồng bộ.'}{' '}
+          <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/lich-su" className="underline">Xem kết quả từng lần và tải sổ Excel (kể cả lần chờ duyệt)</Link>
         </p>
       </Khung>
     )

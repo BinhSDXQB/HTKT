@@ -21,7 +21,16 @@ export default async function TongHopDonViPage() {
     return <Khung><p className="text-muted-foreground">Chức năng đồng bộ số liệu QLVT chưa được cài trên máy chủ (migration 061).</p></Khung>
   }
   const d = await docTongHopHienHanh()
-  if (!d) return <Khung><p className="text-muted-foreground">Chưa có lần đồng bộ nào được công bố.</p></Khung>
+  if (!d) {
+    return (
+      <Khung>
+        <p className="text-muted-foreground">
+          Chưa có lần đồng bộ nào được công bố. Số trên trang này chỉ hiện sau khi lãnh đạo duyệt một lần đồng bộ.{' '}
+          <Link href="/dashboard/phong-ql-vt/so-lieu-qlvt/lich-su" className="underline">Xem kết quả từng lần (kể cả lần chờ duyệt)</Link>
+        </p>
+      </Khung>
+    )
+  }
   if (!d.coTongHop) {
     return (
       <Khung>

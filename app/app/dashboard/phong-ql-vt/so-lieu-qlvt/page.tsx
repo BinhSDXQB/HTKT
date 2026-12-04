@@ -318,7 +318,7 @@ function BaoChoDuyet({ n }: { n: number }) {
     <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
       <AlertTriangle className="size-4 shrink-0" />
       Có {n} lần đồng bộ đang chờ duyệt (biến động lớn hoặc lần đầu) — chưa được công bố. Người gửi không tự duyệt.{' '}
-      <Link href={`${GOC}/lich-su`} className="underline">Xem lịch sử</Link>
+      <Link href={`${GOC}/lich-su`} className="underline">Xem kết quả từng lần</Link>
     </div>
   )
 }
@@ -338,7 +338,7 @@ function KhungTrang({ children, coTheDay = false, coDs = false }: { children: Re
           {coDs && <Link href={DS} className="inline-flex items-center gap-1 underline"><ListChecks className="size-4" />Danh sách giấy</Link>}
           {coDs && <Link href={`${GOC}/bang-tong-hop`} className="inline-flex items-center gap-1 underline"><Table2 className="size-4" />Bảng tổng hợp</Link>}
           <Link href={`${GOC}/tong-hop`} className="inline-flex items-center gap-1 underline"><Building2 className="size-4" />Tổng hợp đơn vị</Link>
-          <Link href={`${GOC}/lich-su`} className="inline-flex items-center gap-1 underline"><History className="size-4" />Lịch sử đồng bộ</Link>
+          <Link href={`${GOC}/lich-su`} className="inline-flex items-center gap-1 underline"><History className="size-4" />Kết quả từng lần</Link>
           <Link href={`${GOC}/token`} className="inline-flex items-center gap-1 underline"><KeyRound className="size-4" />Token đồng bộ</Link>
         </div>
       </div>
