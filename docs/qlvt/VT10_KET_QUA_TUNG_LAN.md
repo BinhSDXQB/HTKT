@@ -72,8 +72,12 @@ Người dùng chọn (AskUserQuestion):
   - Khớp truy vấn đối chiếu ở §2.
   - #1 (gói cũ): QT, LV, xe ghi "—".
   - #5 so với #3, bỏ qua #4 bị từ chối.
+- Review sau commit (04/12/2026):
+  - Đối chiếu chéo lần #10 trên CSDL thật (chỉ đọc): 17/17 khớp. Số trang = số TrangChu của sổ Excel VT-09 = số dòng từng sheet = đếm SQL; 11 mã PH khớp; xe có PH 9.403 = số biển số khác nhau.
+  - Xem bằng trình duyệt: dựng trang từ số thật kèm CSS Tailwind của dự án thành HTML tĩnh, xem ở khổ điện thoại, máy tính bảng, 1366px và giao diện tối.
+  - Lỗi tìm thấy và đã sửa: trên điện thoại bảng có 2 thanh cuộn ngang lồng nhau, do `min-w-[960px]` chồng lên quy tắc cuộn bảng của `globals.css`. Đã bỏ `min-w`.
 - NOT_RUN:
-  - Trình duyệt thật (chưa xem bằng mắt bố cục và dark mode).
+  - Trình duyệt trên ứng dụng chạy thật (cần triển khai). Bản xem ở trên là HTML tĩnh, không có thanh bên và đầu trang của ứng dụng.
   - Trường hợp lần bị từ chối trong smoke, vì API trả 422 và không tạo dòng nào. Trường hợp này mới được unit test kiểm.
 
 ## 5. Codex phản biện 1 vòng (04/12/2026) — kiểm chứng và sửa

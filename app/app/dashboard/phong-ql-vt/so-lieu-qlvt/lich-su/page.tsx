@@ -166,7 +166,8 @@ export default async function KetQuaTungLanPage({ searchParams }: { searchParams
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm">
+          {/* Không đặt min-w: dưới 1024px globals.css đã cho mọi <table> trong <main> tự cuộn ngang (tránh 2 thanh cuộn lồng nhau). */}
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">Lần</th>
