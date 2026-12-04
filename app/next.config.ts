@@ -30,6 +30,14 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],
       },
+      {
+        // VT-05: trang cấp/thu hồi token và duyệt số liệu QLVT không được nhúng vào khung (chống clickjacking).
+        source: '/dashboard/phong-ql-vt/so-lieu-qlvt/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        ],
+      },
     ];
   },
 };

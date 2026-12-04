@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
-import { requireOfficeAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessOffice } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { MODULES } from '@/lib/permissions'
 import { db } from '@/lib/db'
@@ -11,12 +11,10 @@ import {
 
 // Xuất báo cáo tổng hợp Văn phòng Sở (.xlsx). /api/office/* đã được middleware chặn theo quyền.
 export async function GET(req: NextRequest) {
-  let user
-  try {
-    user = await requireOfficeAccess()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  // xacThucApiQuyen: 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (Codex AI-10 #6, 26/11/2026)
+  const xt = await xacThucApiQuyen('office/bao-cao', canAccessOffice, 'Không có quyền truy cập Văn phòng Sở')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   const now = new Date().getFullYear()
   const nam = parseInt(req.nextUrl.searchParams.get('nam') ?? '', 10) || now

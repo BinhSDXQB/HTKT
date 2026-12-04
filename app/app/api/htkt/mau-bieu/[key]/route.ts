@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessHtkt } from '@/lib/auth'
 import { streamDocx } from '@/lib/office-doc-store'
 import { buildVanBanDocx, TEN_FILE_MAU } from '@/lib/htkt/van-ban-docx'
 import { getMauBieu } from '@/lib/htkt/mau-bieu'
@@ -10,11 +10,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ key: string }> },
 ) {
-  try {
-    await requireHtktAccess()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  // xacThucApiQuyen: 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (Codex AI-10 #6, 26/11/2026)
+  const xt = await xacThucApiQuyen('htkt/mau-bieu/[key]', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
+  if (xt.phanHoi) return xt.phanHoi
 
   const { key } = await params
   const mau = getMauBieu(key)

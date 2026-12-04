@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireDeptAccess } from '@/lib/auth'
+import { xacThucApiQuyen, laThanhVienPhong } from '@/lib/auth'
+import { dieuHuongNeuTrinhDuyet } from '@/lib/api-dieu-huong'
 import { db } from '@/lib/db'
 import { streamDocx } from '@/lib/office-doc-store'
 import { vanBanCchnDocx, noiDungCanBoSung, type HoSoVanBan } from '@/lib/cchn/van-ban'
@@ -9,7 +10,10 @@ import { vanBanCchnDocx, noiDungCanBoSung, type HoSoVanBan } from '@/lib/cchn/va
 //   ?loai=ket-qua  → thông báo kết quả đánh giá hồ sơ (Đ30 k4)
 // /api/cchn không nằm trong matcher middleware → tự kiểm tra quyền Phòng QLHĐ-XD tại đây.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requireDeptAccess('PHONG_QLHD_XD')
+  // API trả 401/403 JSON thay vì chuyển hướng 307 tới /login, /forbidden (Codex AI-10 #2, 26/11/2026)
+  const xt = await xacThucApiQuyen('cchn/van-ban', (u) => laThanhVienPhong(u, 'PHONG_QLHD_XD'), 'Không có quyền — chỉ Phòng QLHĐ-XD')
+  // Liên kết <a href> tải tệp: trình duyệt mở trực tiếp → về /login, /forbidden; fetch → JSON
+  if (xt.phanHoi) return dieuHuongNeuTrinhDuyet(req, xt.phanHoi)
   const { id } = await params
   const loai = req.nextUrl.searchParams.get('loai')
   if (loai !== 'bo-sung' && loai !== 'ket-qua') return NextResponse.json({ error: 'Loại văn bản không hợp lệ' }, { status: 400 })

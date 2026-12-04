@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { VUNG_LOI_DO_THI } from './vung-loi'
 
 // ─── BÁO CÁO NQ 06 – MỤC 4.1 "HẠ TẦNG KỸ THUẬT CƠ BẢN" (LIVE từ DB) ──────────
 // Rút số tự động cho các chỉ tiêu 4.1 mà hệ thống HTKT có dữ liệu:
@@ -7,12 +8,8 @@ import { db } from '@/lib/db'
 // Các chỉ tiêu ①②⑤ (đất XD đô thị, đất giao thông, điện+internet) KHÔNG có nguồn
 // trong HTKT → trả về null để biểu tổng hợp đánh dấu "nhập tay / xin ngoài".
 
-// Nhóm đô thị (từ trường vungLoi, mig 032) — 29 đơn vị "có đô thị" theo CV NQ 06.
-export const VUNG_LOI_DO_THI = [
-  'Lõi đô thị',
-  'Thuộc đô thị (phần xã)',
-  'Bán đô thị (thị trấn)',
-] as const
+// Nhóm đô thị (từ trường vungLoi, mig 032) — 29 đơn vị "có đô thị" theo CV NQ 06. Định nghĩa chung ở vung-loi.ts.
+export { VUNG_LOI_DO_THI }
 
 export type KetCauLoai = 'CUNG_HOA' | 'HON_HOP' | 'CHUA_CUNG_HOA' | 'KHONG_RO'
 

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requireAuth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { laVungLoi, NHAN_VUNG_LOI, NHAN_VUNG_KHAC, nghiSaiDonViDuong } from '@/lib/htkt/vung-loi'
 import { layDuLieuTrungTam } from '@/lib/htkt/trung-tam-bao-tri'
 import {
   BarChart3, ChevronRight, TrendingUp, CheckCircle2, AlertTriangle,
@@ -64,7 +65,7 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
   // Tất cả phường/xã
   const allWards = await db.administrativeUnit.findMany({
     where: { type: 'PHUONG_XA', isActive: true },
-    select: { id: true, name: true, code: true, trungTamHc: true, truocSapNhap: true, danSo: true, dienTichKm2: true },
+    select: { id: true, name: true, code: true, vungLoi: true, trungTamHc: true, truocSapNhap: true, danSo: true, dienTichKm2: true },
     orderBy: { name: 'asc' },
   })
 
@@ -114,12 +115,9 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
     const lastUpdate = Object.values(cats).reduce<Date | null>((m, v) => (!m || v.lastUpdate > m ? v.lastUpdate : m), null)
     const totalRows  = Object.values(cats).reduce((s, v) => s + v.rows, 0)
     
-    // Phân loại Vùng lõi: Các phường hiện tại hoặc xã có thị trấn/thị xã cũ trước sáp nhập
-    const isCore = w.name.startsWith('Phường') ||
-      !!(w.trungTamHc && (w.trungTamHc.toLowerCase().includes('thị trấn') || w.trungTamHc.toLowerCase().includes('thị xã'))) ||
-      !!(w.truocSapNhap && (w.truocSapNhap.toLowerCase().includes('thị trấn') || w.truocSapNhap.toLowerCase().includes('thị xã')))
-
-    const type = isCore ? 'Vùng lõi (Phường & Xã trung tâm)' : 'Vùng khác (Xã nông thôn & hải đảo)'
+    // Phân loại Vùng lõi (tạm, theo chuỗi mô tả — lib/htkt/vung-loi.ts)
+    const isCore = laVungLoi(w)
+    const type = isCore ? NHAN_VUNG_LOI : NHAN_VUNG_KHAC
     return { ...w, cats, filled, status, lastUpdate, totalRows, type, isCore }
   })
 
@@ -144,9 +142,13 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
     },
   })
 
+  // Tuyến nghi nhập nhầm mét thành km (≥ 20 km ngoài phường đô thị lớn) — chỉ đánh dấu, không tự sửa (Codex #11)
+  const tenDonVi = new globalThis.Map(wardList.map((w) => [w.id, w.name] as const)) // `Map` ở trang này là biểu tượng lucide
+  let soTuyenNghiDonVi = 0
   let coreRoadAreaM2 = 0
   let provinceRoadAreaM2 = 0
   for (const r of allRoads) {
+    if (coreWardsIds.has(r.wardId) && nghiSaiDonViDuong(tenDonVi.get(r.wardId) ?? '', r.chieuDaiKm)) soTuyenNghiDonVi += 1
     const areaM2 = (r.chieuDaiKm ?? 0) * 1000 * (r.nenM ?? 0)
     provinceRoadAreaM2 += areaM2
     if (coreWardsIds.has(r.wardId)) coreRoadAreaM2 += areaM2
@@ -168,12 +170,13 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
     .filter(r => coreWardsIds.has(r.wardId))
     .reduce((s, r) => s + (r._sum.chieuDaiCSKm ?? 0), 0)
 
-  // Nếu chieuDaiCSKm được lưu bằng đơn vị mét (như 1.483.382,12), chia cho 1000 để quy về km
-  const coreDienCSKmNormalized = coreDienCSKm > 10000 ? coreDienCSKm / 1000 : coreDienCSKm
-  
+  // Bỏ phép "tổng > 10.000 thì chia 1.000" (đoán đơn vị trên TỔNG làm số liệu nhảy 1.000 lần — Codex #9).
+  // Tỷ lệ > 100% là dấu hiệu dữ liệu sai đơn vị/trùng → hiển thị cảnh báo thay vì số.
+  const coreDienCSKmNormalized = coreDienCSKm
   const coreIlluminationPct = coreRoadKm > 0
     ? (coreDienCSKmNormalized / coreRoadKm) * 100
     : 0
+  const chieuSangBatThuong = coreIlluminationPct > 100
 
   const coreCongVienM2 = congVien
     .filter(r => coreWardsIds.has(r.wardId))
@@ -612,14 +615,18 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
           <div>
             <h3 className="text-base font-bold tracking-wide text-slate-100 uppercase flex items-center gap-2">
               <Zap className="w-5 h-5 text-amber-500 animate-pulse" />
-              Chỉ tiêu phát triển hạ tầng kỹ thuật đô thị (Vùng lõi toàn tỉnh)
+              Số liệu tham khảo hạ tầng vùng lõi
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Thống kê tổng hợp dựa trên dữ liệu báo cáo hiện trạng từ 27 đơn vị hành chính thuộc Vùng lõi đô thị
+              Tính từ báo cáo hiện trạng ĐÃ DUYỆT năm {nam} của {coreWardsForCalc.length} đơn vị xếp loại vùng lõi (phân loại tạm theo mô tả trụ sở, đơn vị trước sắp xếp).
+              KHÔNG phải chỉ tiêu theo tiêu chuẩn phân loại đô thị (Nghị quyết 111/2025/UBTVQH15): thiếu số liệu đất xây dựng đô thị, cấp đường, dân số đô thị.
             </p>
+            {soTuyenNghiDonVi > 0 && (
+              <p className="text-xs text-amber-300 mt-1">⚠ {soTuyenNghiDonVi} tuyến đường vùng lõi dài ≥ 20 km ở đơn vị không phải phường đô thị lớn — rà soát đơn vị (mét/km) trước khi dùng số liệu.</p>
+            )}
           </div>
           <span className="bg-slate-700/50 border border-slate-600 text-slate-300 text-xs px-3 py-1 rounded-full font-medium">
-            Quảng Trị 2026
+            Quảng Trị {nam}
           </span>
         </div>
 
@@ -631,12 +638,12 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
                 <Map className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs text-slate-400 font-medium">Tỷ lệ đất giao thông <span className="text-slate-500">(vùng lõi đô thị)</span></p>
+                <p className="text-xs text-slate-400 font-medium">Diện tích nền đường / diện tích tự nhiên <span className="text-slate-500">(vùng lõi)</span></p>
                 <p className="text-2xl font-extrabold text-blue-400 mt-0.5">{trafficLandRatioPct.toFixed(2)}%</p>
               </div>
             </div>
             <p className="text-xs text-slate-300 mt-3 leading-relaxed">
-              Tỷ lệ diện tích đất giao thông (theo nền đường) trên diện tích đất tự nhiên tại vùng lõi đô thị tỉnh Quảng Trị đạt khoảng <strong className="text-white">{trafficLandRatioPct.toFixed(2)}%</strong>; tính trên <strong className="text-white">toàn tỉnh</strong> khoảng <strong className="text-white">{provinceTrafficLandRatioPct.toFixed(2)}%</strong>.
+              Tổng (chiều dài × bề rộng nền) các tuyến đường báo cáo chia diện tích tự nhiên: vùng lõi khoảng <strong className="text-white">{trafficLandRatioPct.toFixed(2)}%</strong>, <strong className="text-white">toàn tỉnh</strong> khoảng <strong className="text-white">{provinceTrafficLandRatioPct.toFixed(2)}%</strong>. Không phải tỷ lệ đất giao thông so với đất xây dựng đô thị.
             </p>
             <div className="mt-3 text-[10px] text-slate-500 flex flex-col gap-0.5">
               <span className="text-slate-400 font-medium">Vùng lõi đô thị:</span>
@@ -655,14 +662,14 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
                 <Zap className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs text-slate-400 font-medium">Chiếu sáng đường phố</p>
+                <p className="text-xs text-slate-400 font-medium">Chiều dài chiếu sáng / chiều dài đường <span className="text-slate-500">(vùng lõi)</span></p>
                 <p className="text-2xl font-extrabold text-yellow-400 mt-0.5">
-                  {coreIlluminationPct.toFixed(2)}%
+                  {chieuSangBatThuong ? 'Dữ liệu bất thường' : `${coreIlluminationPct.toFixed(2)}%`}
                 </p>
               </div>
             </div>
             <p className="text-xs text-slate-300 mt-3 leading-relaxed">
-              Tỷ lệ chiều dài đường phố từ cấp đường khu vực trở lên được chiếu sáng tại tỉnh Quảng Trị: khoảng <strong className="text-white">{coreIlluminationPct.toFixed(2)}%</strong>.
+              Tổng chiều dài tuyến có chiếu sáng chia tổng chiều dài đường báo cáo của các đơn vị vùng lõi{chieuSangBatThuong ? ' vượt 100% — kiểm tra đơn vị (mét/km) hoặc tuyến trùng' : <>: khoảng <strong className="text-white">{coreIlluminationPct.toFixed(2)}%</strong></>}. Chưa phân cấp đường nên chưa so được với chỉ tiêu chiếu sáng đường cấp khu vực và nội bộ.
             </p>
             <div className="mt-3 text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
               <span>• Tổng chiếu sáng: {coreDienCSKmNormalized.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} km</span>
@@ -677,18 +684,18 @@ export default async function TheoDoiPage({ searchParams }: { searchParams: Prom
                 <TreePine className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs text-slate-400 font-medium">Đất cây xanh bình quân</p>
+                <p className="text-xs text-slate-400 font-medium">Công viên báo cáo / dân số <span className="text-slate-500">(vùng lõi)</span></p>
                 <p className="text-2xl font-extrabold text-emerald-400 mt-0.5">
                   {coreGreenPerCapitaVal.toFixed(2)} m²
                 </p>
               </div>
             </div>
             <p className="text-xs text-slate-300 mt-3 leading-relaxed">
-              Tỷ lệ cây xanh trong đô thị đạt bình quân: Đất cây xanh đô thị trên địa bàn khoảng <strong className="text-white">{coreGreenPerCapitaVal.toFixed(2)} m²/người</strong>.
+              Diện tích công viên được báo cáo chia dân số toàn bộ các đơn vị vùng lõi: khoảng <strong className="text-white">{coreGreenPerCapitaVal.toFixed(2)} m²/người</strong>. Chưa gồm vườn hoa, sân chơi; dân số gồm cả khu vực ngoài đô thị.
             </p>
             <div className="mt-3 text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
               <span>• Tổng công viên: {coreCongVienM2.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} m²</span>
-              <span>/ Dân số lõi: {corePopVal.toLocaleString('vi-VN')} người</span>
+              <span>/ Dân số các đơn vị vùng lõi: {corePopVal.toLocaleString('vi-VN')} người</span>
             </div>
           </div>
         </div>

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { hasPermission, MODULES } from '@/lib/permissions'
 import { canActOnStage, STAGE } from '@/lib/office-leave-roles'
 
 /** Tải bản PDF đã ký số mới nhất (kết quả) của đơn nghỉ phép. */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  let user
-  try { user = await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('nghi-phep/[id]/ket-qua')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const { id } = await params
 
   const req = await db.officeLeaveRequest.findUnique({

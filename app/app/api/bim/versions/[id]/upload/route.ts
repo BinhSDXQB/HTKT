@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { unlink } from 'fs/promises'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import {
   saveBimStream, runBasicChecks, validateExtension, detectIfcSchema,
@@ -15,7 +15,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const user = await requireAuth()
+  const xt = await xacThucApi('bim/versions/[id]/upload') // 401 JSON thay vì chuyển hướng 307 (AI-10)
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   const version = await db.bimModelVersion.findFirst({
     where: { id, deletedAt: null },

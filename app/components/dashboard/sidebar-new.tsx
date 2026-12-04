@@ -75,6 +75,7 @@ type NavItem = {
   officeOnly?: boolean
   htktOnly?: boolean
   congViecOnly?: boolean
+  aiOnly?: boolean            // module Nội dung AI: chỉ hiện khi cờ AI_CONTENT_ENABLED bật VÀ người dùng có quyền (tính ở máy chủ)
 }
 
 type NavGroup = {
@@ -94,6 +95,8 @@ const navGroups: NavGroup[] = [
     items: [
       { label: 'Tổng quan', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Hồ sơ của tôi', href: '/dashboard/ho-so-ca-nhan', icon: UserCircle2 },
+      { label: 'Đánh giá cuối năm của tôi', href: '/dashboard/danh-gia-cua-toi', icon: ClipboardCheck },
+      { label: 'Tổng hợp đánh giá phòng', href: '/dashboard/van-phong-so/danh-gia/tong-hop', icon: BarChart3, adminOnly: true },
       { label: 'Nghỉ phép', href: '/dashboard/nghi-phep', icon: CalendarDays },
       { label: 'Chấm công làm thêm giờ', href: '/dashboard/cham-cong-lam-them', icon: Clock },
     ],
@@ -250,8 +253,12 @@ const navGroups: NavGroup[] = [
       { label: 'Công tác tham mưu', href: '/dashboard/phong-qlhd-xd/tham-muu', icon: Lightbulb },
       { label: 'Mẫu biểu & văn bản', href: '/dashboard/phong-qlhd-xd/mau-bieu', icon: FileText },
       { label: 'Cấp phép xây dựng', href: '/dashboard/phong-qlhd-xd/cap-phep-xay-dung', icon: ShieldCheck },
+      { label: 'Hồ sơ cấp giấy phép xây dựng', href: '/dashboard/phong-qlhd-xd/ho-so-gpxd', icon: FileText },
+      { label: 'Điều chỉnh, gia hạn, cấp lại GPXD', href: '/dashboard/phong-qlhd-xd/ho-so-gpxd-dieu-chinh', icon: FileText },
       { label: 'Quản lý trật tự xây dựng', href: '/dashboard/phong-qlhd-xd/trat-tu-xay-dung', icon: AlertTriangle },
       { label: 'Thẩm định dự án, thiết kế', href: '/dashboard/phong-qlhd-xd/tham-dinh-du-an', icon: ClipboardCheck },
+      { label: 'Hồ sơ thẩm định BCNCKT', href: '/dashboard/phong-qlhd-xd/ho-so-bcnckt', icon: FileText },
+      { label: 'Hồ sơ thẩm định BCKTKT', href: '/dashboard/phong-qlhd-xd/ho-so-bcktkt', icon: FileText },
       { label: 'Chứng chỉ & nhà thầu nước ngoài', href: '/dashboard/phong-qlhd-xd/chung-chi-nha-thau', icon: Award },
       { label: 'Hồ sơ cấp chứng chỉ hành nghề', href: '/dashboard/phong-qlhd-xd/chung-chi-nha-thau/ho-so', icon: FileText },
       { label: 'Thí nghiệm chuyên ngành', href: '/dashboard/phong-qlhd-xd/thi-nghiem-chuyen-nganh', icon: FlaskConical },
@@ -330,8 +337,9 @@ const navGroups: NavGroup[] = [
       { label: 'Công tác tham mưu', href: '/dashboard/phong-ql-vt/tham-muu', icon: Lightbulb },
       { label: 'Mẫu biểu & văn bản', href: '/dashboard/phong-ql-vt/mau-bieu', icon: FileText },
       { label: 'Đăng ký, đăng kiểm đường thủy', href: '/dashboard/phong-ql-vt/dang-kiem-duong-thuy', icon: Ship },
-      { label: 'Đào tạo, sát hạch GPLX', href: '/dashboard/phong-ql-vt/dao-tao-sat-hach', icon: GraduationCap },
+      { label: 'Đào tạo lái xe, tập huấn, chứng chỉ', href: '/dashboard/phong-ql-vt/dao-tao-sat-hach', icon: GraduationCap },
       { label: 'Quản lý vận tải, bến xe, taxi', href: '/dashboard/phong-ql-vt/quan-ly-van-tai', icon: Route },
+      { label: 'Số liệu QLVT (đồng bộ)', href: '/dashboard/phong-ql-vt/so-lieu-qlvt', icon: BarChart3 },
       { label: 'Vận tải hành khách công cộng', href: '/dashboard/phong-ql-vt/van-tai-cong-cong', icon: Bus },
       { label: 'Hợp tác xã GTVT', href: '/dashboard/phong-ql-vt/htx-gtvt', icon: Users },
     ],
@@ -379,6 +387,17 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    // Nhóm AI Workspace — ẩn hoàn toàn khi cờ tính năng tắt hoặc người dùng không có quyền (canAi tính ở máy chủ).
+    label: 'AI Workspace',
+    icon: Sparkles,
+    defaultOpen: false,
+    items: [
+      { label: 'Nội dung truyền thông', href: '/dashboard/ai-workspace', icon: Sparkles, aiOnly: true },
+      { label: 'Soạn bài mới', href: '/dashboard/ai-workspace/moi', icon: FileText, aiOnly: true },
+      { label: 'Lịch xuất bản', href: '/dashboard/ai-workspace/lich', icon: CalendarDays, aiOnly: true },
+    ],
+  },
+  {
     label: 'Cấu hình',
     icon: Settings,
     defaultOpen: false,
@@ -399,12 +418,13 @@ type SidebarProps = {
   canOffice?: boolean
   canHtkt?: boolean
   canCongViec?: boolean
+  canAi?: boolean
   toChucMa?: string | null
   mobileOpen?: boolean
   onClose?: () => void
 }
 
-export function SidebarNew({ roleName, email, canOffice = false, canHtkt = false, canCongViec = false, toChucMa = null, mobileOpen = false, onClose }: SidebarProps) {
+export function SidebarNew({ roleName, email, canOffice = false, canHtkt = false, canCongViec = false, canAi = false, toChucMa = null, mobileOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname()
   const isAdmin = roleName === 'admin'
   // Lãnh đạo Sở (GĐ/PGĐ thuộc nhóm LANH_DAO_SO) — xem được module của TẤT CẢ các phòng.
@@ -432,6 +452,7 @@ export function SidebarNew({ roleName, email, canOffice = false, canHtkt = false
     if (item.officeOnly) return canOffice
     if (item.htktOnly) return canHtkt
     if (item.congViecOnly) return canCongViec
+    if (item.aiOnly) return canAi
     if (item.adminOnly) return isAdminOrManager
     return true
   }

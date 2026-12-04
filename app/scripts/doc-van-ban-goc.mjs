@@ -14,6 +14,7 @@
 // Thư mục mặc định lấy từ biến môi trường THU_MUC_VBPL, nếu không có thì dùng kho của Sở.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, extname } from 'node:path'
+import { docPdfTheoTrang } from '../prisma/pdf-trang.mjs'
 
 const FOLDER = process.env.THU_MUC_VBPL || 'G:/My Drive/Tailieu_VBPL'
 const [lenh, tep, tuKhoa] = process.argv.slice(2)
@@ -26,17 +27,10 @@ async function bocText(file) {
     return ((await mammoth.extractRawText({ buffer: buf })).value || '').trim()
   }
   if (ext === '.pdf') {
-    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: true }).promise
-    const phan = []
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await doc.getPage(i)
-      const c = await page.getTextContent()
-      phan.push(`\n\n[Trang ${i}]\n${c.items.map((it) => (typeof it.str === 'string' ? it.str : '')).join(' ')}`)
-      page.cleanup()
-    }
-    await doc.cleanup()
-    return phan.join('').trim()
+    // Chỉ trang có chữ mới gắn nhãn; bản scan báo rõ thay vì in ra toàn nhãn trang rỗng
+    const { text, soTrang } = await docPdfTheoTrang(buf)
+    if (!text) throw new Error(`PDF ${soTrang} trang không có lớp văn bản (bản scan) — cần OCR hoặc render trang thành ảnh để đọc.`)
+    return text
   }
   throw new Error(`Không hỗ trợ định dạng ${ext}`)
 }

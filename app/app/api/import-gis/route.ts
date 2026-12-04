@@ -4,13 +4,12 @@
  * Việc map → bảng cụ thể cần UI bước 2
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { parseAnyFormat } from '@/lib/import-parsers'
 
 export async function POST(req: NextRequest) {
-  try { await requireAuth() } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('import-gis')
+  if (xt.phanHoi) return xt.phanHoi
 
   const formData = await req.formData()
   const file = formData.get('file') as File | null

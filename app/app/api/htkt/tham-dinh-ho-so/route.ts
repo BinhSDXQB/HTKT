@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readdir, lstat } from 'node:fs/promises'
 import path from 'node:path'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessHtkt } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { danhSachThuMucGoc, giaiDuongDan } from '@/lib/tham-dinh/duong-dan'
 import { giaiNguonHoSo } from '@/lib/tham-dinh/nguon-ho-so'
@@ -32,8 +32,10 @@ export const dynamic = 'force-dynamic'
  */
 
 export async function GET(req: NextRequest) {
-  let user
-  try { user = await requireHtktAccess() } catch { return NextResponse.json({ error: 'Không có quyền' }, { status: 403 }) }
+  // 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (AI-10, 26/11/2026; trước đây khách cũng nhận 403)
+  const xt = await xacThucApiQuyen('htkt/tham-dinh-ho-so', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   void user
 
   const sp = req.nextUrl.searchParams
@@ -96,8 +98,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let user
-  try { user = await requireHtktAccess() } catch { return NextResponse.json({ error: 'Không có quyền' }, { status: 403 }) }
+  // 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (AI-10, 26/11/2026; trước đây khách cũng nhận 403)
+  const xt = await xacThucApiQuyen('htkt/tham-dinh-ho-so', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   const body = await req.json().catch(() => null)
   const rootId = String(body?.rootId ?? '')

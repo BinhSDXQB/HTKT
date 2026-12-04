@@ -428,11 +428,11 @@ export const NGHIEP_VU_SCHEMAS: Record<string, NvSchema> = {
     ],
   },
   'phong-ql-vt/dao-tao-sat-hach': {
-    label: 'Đào tạo, sát hạch GPLX', tieuDeLabel: 'Tên cơ sở / kỳ sát hạch',
+    label: 'Đào tạo lái xe, tập huấn, chứng chỉ', tieuDeLabel: 'Tên cơ sở đào tạo / lớp tập huấn',
     fields: [
-      { key: 'loai', label: 'Loại', type: 'select', options: ['Cơ sở đào tạo', 'Trung tâm sát hạch', 'Kỳ sát hạch'] },
-      { key: 'hangGPLX', label: 'Hạng GPLX', type: 'text' },
-      { key: 'soLuong', label: 'Số học viên / thí sinh', type: 'number' },
+      { key: 'loai', label: 'Loại', type: 'select', options: ['Cơ sở đào tạo lái xe', 'Lớp tập huấn nghiệp vụ vận tải', 'Cơ sở đào tạo thuyền viên, người lái phương tiện thủy', 'Khác'] },
+      { key: 'hangGPLX', label: 'Hạng GPLX đào tạo', type: 'text' },
+      { key: 'soLuong', label: 'Số học viên', type: 'number' },
       { key: 'ngay', label: 'Ngày', type: 'date' },
     ],
   },
@@ -753,6 +753,11 @@ export const NGHIEP_VU_SCHEMAS: Record<string, NvSchema> = {
       { key: 'kinhPhi', label: 'Kinh phí (triệu đồng)', type: 'number' },
       { key: 'nguonKinhPhi', label: 'Nguồn kinh phí', type: 'select', options: ['Ngân sách', 'Đơn vị', 'Học viên tự túc', 'Khác'] },
       { key: 'ketQua', label: 'Kết quả', type: 'select', options: ['Đang học', 'Hoàn thành', 'Chưa đạt', 'Bỏ dở'] },
+      // Bổ sung PATCH V7.1.1 (phục vụ tổng hợp đánh giá cuối năm; khoá Đang học không tính hoàn thành)
+      { key: 'thoiLuongGio', label: 'Thời lượng (giờ)', type: 'number' },
+      { key: 'coChungChi', label: 'Chứng chỉ / chứng nhận', type: 'select', options: ['Có', 'Chưa có'] },
+      { key: 'daUngDung', label: 'Đã ứng dụng vào nhiệm vụ', type: 'select', options: ['Có', 'Chưa'] },
+      { key: 'minhChungDaoTao', label: 'Minh chứng (số chứng chỉ, quyết định cử đi)', type: 'text' },
     ],
     tableFields: ['loaiHinh', 'coSoDaoTao', 'ketQua'],
   },

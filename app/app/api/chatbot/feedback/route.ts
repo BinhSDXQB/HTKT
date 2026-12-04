@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
+  // API: xacThucApi() trả 401/500 JSON, không redirect (requireAuth() trong try bị catch chung đổi thành 500 — AI-10, 26/11/2026).
+  const xt = await xacThucApi('chatbot/feedback')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   try {
-    const user = await requireAuth()
     const { logId, feedback } = await req.json()
 
     if (!logId || !['LIKE', 'DISLIKE'].includes(feedback)) {

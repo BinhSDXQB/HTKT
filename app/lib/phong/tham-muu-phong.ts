@@ -559,19 +559,22 @@ export const THAM_MUU_PHONG: Record<string, ThamMuuPhong> = {
         ],
         sanPham: [
           'Giấy chứng nhận đăng ký phương tiện thủy nội địa.',
-          'Giấy chứng nhận an toàn kỹ thuật phương tiện thủy.',
           'Sổ đăng ký phương tiện thủy trên địa bàn.',
+          'Văn bản phối hợp với đơn vị đăng kiểm (giấy chứng nhận an toàn kỹ thuật do đơn vị đăng kiểm có thẩm quyền cấp; Phòng QLVT không cấp giấy này).',
         ],
       }},
-      { key: 'dao-tao-sat-hach', ten: 'Đào tạo - sát hạch, cấp chứng chỉ', thamMuu: {
+      { key: 'dao-tao-sat-hach', ten: 'Đào tạo lái xe, tập huấn nghiệp vụ vận tải, chứng chỉ', thamMuu: {
         noiDung: [
-          'Tham mưu quản lý cơ sở đào tạo lái xe trên địa bàn (điều kiện, sân tập, xe tập lái, giáo viên) theo NĐ 158/2024.',
-          'Tham mưu kiểm tra lưu lượng đào tạo, chương trình đào tạo theo hạng GPLX; xử lý vi phạm cơ sở đào tạo.',
-          'Tham mưu cấp chứng chỉ điều khiển phương tiện thủy nội địa (vẫn thuộc Sở sau khi sát hạch GPLX chuyển Bộ CA).',
-          'Tham mưu theo dõi, đánh giá chất lượng đào tạo lái xe; phối hợp cơ quan Công an về sát hạch.',
+          'Tham mưu tổ chức tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (Điều 12 NĐ 158/2024, sửa bởi Điều 4 NĐ 218/2026, từ 10/8/2026): thông báo kế hoạch đến đơn vị kinh doanh vận tải tối thiểu trước 30 ngày tính đến ngày bắt đầu tập huấn; tổng hợp danh sách học viên đơn vị gửi trong thời gian trước 20 ngày tính đến ngày bắt đầu; dự thảo quyết định tổ chức tập huấn; tổ chức kiểm tra; dự thảo quyết định công nhận kết quả; cấp Giấy chứng nhận tập huấn (giá trị 05 năm); lưu hồ sơ 05 năm.',
+          'Tham mưu cấp Giấy chứng nhận giáo viên dạy thực hành lái xe (Điều 11), giấy phép xe tập lái (Điều 15), giấy phép đào tạo lái xe ô tô (Điều 18) theo NĐ 94/2026/NĐ-CP (hiệu lực 01/7/2026, thay NĐ 160/2024); số hóa các giấy đã cấp trước 31/12/2026 (Điều 38 khoản 3).',
+          'Tham mưu kiểm tra lưu lượng, chương trình đào tạo theo hạng GPLX; kiểm tra, lập biên bản, kiến nghị hoặc xử lý vi phạm của cơ sở đào tạo theo thẩm quyền được xác định (thu hồi giấy phép đào tạo theo Điều 21 NĐ 94/2026).',
+          'Tham mưu cấp chứng chỉ điều khiển phương tiện thủy nội địa theo thẩm quyền được giao, phân cấp (văn bản chuyên ngành cần đối chiếu).',
+          'Tham mưu theo dõi, đánh giá chất lượng đào tạo lái xe; phối hợp Công an tỉnh về sát hạch, chia sẻ dữ liệu đào tạo, sát hạch (Điều 38 khoản 5 NĐ 94/2026).',
         ],
         sanPham: [
-          'Văn bản chấp thuận hoạt động cơ sở đào tạo lái xe.',
+          'Quyết định tổ chức tập huấn; quyết định công nhận kết quả tập huấn (dự thảo trình Lãnh đạo Sở ký).',
+          'Giấy chứng nhận tập huấn nghiệp vụ vận tải (mẫu Phụ lục VI NĐ 158/2024).',
+          'Giấy phép đào tạo lái xe ô tô; Giấy chứng nhận giáo viên dạy thực hành lái xe; giấy phép xe tập lái (NĐ 94/2026).',
           'Chứng chỉ điều khiển phương tiện thủy nội địa.',
           'Báo cáo kiểm tra cơ sở đào tạo lái xe.',
         ],
@@ -579,15 +582,17 @@ export const THAM_MUU_PHONG: Record<string, ThamMuuPhong> = {
       { key: 'quan-ly-van-tai', ten: 'Quản lý vận tải, bến xe, taxi', thamMuu: {
         noiDung: [
           'Tham mưu quản lý hoạt động vận tải HK tuyến cố định, hợp đồng, du lịch, taxi trên địa bàn tỉnh.',
-          'Tham mưu cấp phù hiệu, biển hiệu xe kinh doanh vận tải; quản lý tuyến, biểu đồ chạy xe.',
-          'Tham mưu quản lý bến xe khách; kiểm tra điều kiện hoạt động, phân loại bến xe theo NĐ 158/2024.',
-          'Tham mưu xử lý vi phạm kinh doanh vận tải (không phép, quá tải, vượt tuyến).',
+          'Tham mưu cấp giấy phép kinh doanh (cấp mới 04 ngày làm việc kể từ ngày nhận đủ hồ sơ, Điều 21 NĐ 158 sửa bởi NĐ 218/2026), phù hiệu, biển hiệu xe kinh doanh vận tải; quản lý tuyến, biểu đồ chạy xe.',
+          'Tham mưu hướng dẫn, kiểm tra xây dựng và công bố bến xe, điểm đỗ xe taxi, điểm đón, trả khách theo quy hoạch (QĐ 331/QĐ-SXD mục 9); tuyến cố định phải xuất phát, kết thúc tại bến xe khách đã công bố (Điều 4 NĐ 158/2024).',
+          'Ngày 01–05 hằng tháng: thông báo bằng văn bản danh sách xe được cấp mới phù hiệu xe hợp đồng của tháng liền trước đến UBND cấp xã nơi đơn vị kinh doanh vận tải đặt trụ sở chính hoặc trụ sở chi nhánh; đăng công khai trên trang thông tin điện tử của Sở (Điều 7 khoản 10 NĐ 158/2024).',
+          'Tham mưu kiểm tra, phát hiện vi phạm kinh doanh vận tải (không phép, quá tải, vượt tuyến); thẩm quyền xử phạt của Sở sau sắp xếp tổ chức thanh tra cần xác minh trước khi áp dụng.',
         ],
         sanPham: [
-          'Phù hiệu, biển hiệu xe kinh doanh vận tải.',
+          'Giấy phép kinh doanh vận tải; phù hiệu, biển hiệu xe kinh doanh vận tải.',
           'Văn bản phê duyệt tuyến, biểu đồ chạy xe.',
+          'Văn bản thông báo hằng tháng danh sách xe được cấp mới phù hiệu xe hợp đồng.',
           'Báo cáo tình hình hoạt động vận tải trên địa bàn.',
-          'Quyết định xử phạt vi phạm kinh doanh vận tải.',
+          'Biên bản kiểm tra; văn bản kiến nghị xử lý vi phạm gửi cơ quan có thẩm quyền.',
         ],
       }},
       { key: 'van-tai-cong-cong', ten: 'Vận tải hành khách công cộng', thamMuu: {

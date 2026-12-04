@@ -6,7 +6,7 @@ import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { createSession, deleteSession, getSession } from '@/lib/session'
-import { deptCodeFromToChucMa } from '@/lib/permissions'
+import { deptCodeFromToChucMa, moduleDuocPhep } from '@/lib/permissions'
 import { logAction } from '@/lib/audit'
 import { sendMail, isMailConfigured, getAppUrl } from '@/lib/mailer'
 import { chapNhanChoQuenMatKhau } from '@/lib/ten-dang-nhap'
@@ -75,16 +75,10 @@ export async function loginAction(
   const permKeys = new Set(
     user.role.permissions.map(({ permission }) => `${permission.module}:${permission.action}`)
   )
-  const isAdmin = user.role.name === 'admin'
   // Suy ĐỘNG từ to_chuc.ma — không đọc cột users.departmentCode (chờ xoá khi cutover org_v2)
   const deptCode = deptCodeFromToChucMa(user.toChuc?.ma)
-  const allowedModules: string[] = []
-  if (isAdmin || deptCode === 'VPS' || permKeys.has('office:menu_access')) {
-    allowedModules.push('office')
-  }
-  if (isAdmin || deptCode === 'HTKT' || permKeys.has('htkt:menu_access')) {
-    allowedModules.push('htkt')
-  }
+  // Cùng quy tắc canAccessOffice/canAccessHtkt (có lãnh đạo Sở) — lib/permissions.ts, có kiểm thử
+  const allowedModules = moduleDuocPhep(user.role.name, deptCode, permKeys)
 
   await createSession({
     userId: user.id,

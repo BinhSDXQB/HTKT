@@ -11,6 +11,8 @@ import { join, extname, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import OpenAI from 'openai'
+import { layKhoaChayDon } from './sync-vbpl-core.mjs'
+import { docPdfTheoTrang } from './pdf-trang.mjs'
 
 const FOLDER = process.argv[2] || 'G:\\My Drive\\Tailieu_VBPL'
 const LOAI = 'VB_PHAP_LUAT'
@@ -40,18 +42,8 @@ async function extractText(buf, filename) {
   throw new Error(`Định dạng .${ext} không hỗ trợ`)
 }
 async function extractPdf(buf) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: true }).promise
-  const parts = []
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    const line = content.items.map((it) => (typeof it.str === 'string' ? it.str : '')).join(' ')
-    parts.push(`\n\n[Trang ${i}]\n${line}`)
-    page.cleanup()
-  }
-  await doc.cleanup()
-  const text = parts.join('').trim()
+  // Chỉ trang có chữ mới được gắn nhãn → PDF scan ra chuỗi rỗng và bị chặn ở đây (không nạp tài liệu rỗng)
+  const { text } = await docPdfTheoTrang(buf)
   if (!text) throw new Error('PDF không có lớp văn bản (bản scan ảnh) — cần OCR trước.')
   return text
 }
@@ -134,6 +126,13 @@ function tieuDeTuTenFile(name) {
 
 // ── Chạy ─────────────────────────────────────────────────────────────
 await client.connect()
+// Script cũ, đã thay bằng sync-vbpl.mjs. Dùng CHUNG khoá chạy đơn: chạy chồng thì sync có thể xoá cứng
+// bản ghi 'dang_xu_ly' importer đang nhúng dở (bản ghi không metadata bị coi là legacy thuộc kho).
+if (!(await layKhoaChayDon(client))) {
+  console.log('⏸️  Đang có tiến trình đồng bộ/nạp VBPL khác chạy → dừng.')
+  await client.end()
+  process.exit(1)
+}
 const all = readdirSync(FOLDER)
 const targets = all.filter((f) => ['.pdf', '.docx'].includes(extname(f).toLowerCase()))
 const skipped = all.filter((f) => ['.doc', '.gdoc'].includes(extname(f).toLowerCase()))

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireOfficeAccess, isOfficeLeader } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessOffice, isOfficeLeader } from '@/lib/auth'
 import { hasPermission, MODULES } from '@/lib/permissions'
 import { logAction } from '@/lib/audit'
 import { buildDisciplineDecisionDocx } from '@/lib/office-docx'
@@ -12,12 +12,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  let user
-  try {
-    user = await requireOfficeAccess()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  // xacThucApiQuyen: 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (Codex AI-10 #6, 26/11/2026)
+  const xt = await xacThucApiQuyen('office/ky-luat/[id]/quyet-dinh', canAccessOffice, 'Không có quyền truy cập Văn phòng Sở')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const canManage = isOfficeLeader(user) || hasPermission(user.permissions, MODULES.OFFICE, 'discipline_manage')
   if (!canManage) {
     return NextResponse.json({ error: 'Không có quyền sinh văn bản kỷ luật' }, { status: 403 })

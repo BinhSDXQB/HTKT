@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { getIntegrationConfig, testConnection } from '@/lib/congdanso-client'
 import { db } from '@/lib/db'
 
 export async function POST(req: Request) {
-  try { await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('integration/congdanso/test')
+  if (xt.phanHoi) return xt.phanHoi
 
   const body = await req.json().catch(() => ({}))
 

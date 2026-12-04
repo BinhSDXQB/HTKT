@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 
 const ReviewSchema = z.object({
@@ -19,7 +19,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const user = await requireAuth()
+  const xt = await xacThucApi('bim/versions/[id]/review') // 401 JSON thay vì chuyển hướng 307 (AI-10)
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (user.role.name !== 'admin' && user.role.name !== 'manager') {
     return NextResponse.json({ error: 'Không có quyền đánh giá thẩm định' }, { status: 403 })
   }

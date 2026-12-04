@@ -790,10 +790,12 @@ export const THAM_DINH_PHONG: Record<string, QuyTrinh[]> = {
         { buoc: 4, ten: 'Dự thảo, cấp phép', noiDung: 'Dự thảo giấy phép kinh doanh vận tải/phù hiệu; trình Lãnh đạo Sở ký, phát hành.', trachNhiem: 'Phòng QLVT / Lãnh đạo Sở' },
       ],
       thoiGian: [
-        'Theo quy định tại Nghị định 158/2024/NĐ-CP.',
+        'Cấp mới Giấy phép kinh doanh: 04 ngày làm việc kể từ ngày nhận đủ hồ sơ đúng quy định (Điều 21 khoản 1 NĐ 158/2024/NĐ-CP, sửa bởi Điều 8 NĐ 218/2026/NĐ-CP, hiệu lực 10/8/2026). Cấp lại: theo khoản 2 Điều 21 (đối chiếu khi áp dụng).',
+        'Hồ sơ nộp trực tiếp, trực tuyến hoặc qua bưu chính. Từ 15/9/2026, việc tiếp nhận, cập nhật hồ sơ và trả kết quả cấp giấy phép theo hình thức trực tuyến thực hiện trên Cổng Dịch vụ công quốc gia; Sở gửi quyết định thu hồi Giấy phép kinh doanh theo hình thức trực tuyến (Điều 8 NĐ 218/2026/NĐ-CP).',
+        'Phù hiệu: theo Điều 23 NĐ 158/2024/NĐ-CP.',
       ],
       ketQua: 'Giấy phép kinh doanh vận tải / Phù hiệu xe.',
-      canCu: ['Nghị định 158/2024/NĐ-CP'],
+      canCu: ['Nghị định 158/2024/NĐ-CP (Điều 20, 21, 23)', 'Nghị định 218/2026/NĐ-CP (sửa đổi NĐ 158, hiệu lực 10/8/2026)'],
     },
     {
       key: 'qlvt-dang-ky-phuong-tien-thuy',

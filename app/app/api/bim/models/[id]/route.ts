@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { canAccessModel } from '@/lib/bim-storage'
 
 export async function GET(
@@ -8,7 +8,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const user = await requireAuth()
+  const xt = await xacThucApi('bim/models/[id]') // 401 JSON thay vì chuyển hướng 307 (AI-10)
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   if (!(await canAccessModel(user, id, 'VIEW'))) {
     return NextResponse.json({ error: 'Không có quyền xem mô hình này' }, { status: 403 })

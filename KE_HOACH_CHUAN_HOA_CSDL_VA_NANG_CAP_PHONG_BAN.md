@@ -272,7 +272,7 @@ flowchart TD
 | Giai đoạn | Nội dung | Trạng thái | Phụ thuộc |
 |---|---|---|---|
 | **GĐ 0** | Backup + thiết kế org_v2 staging | ✅ Có backup, schema staging | — |
-| **GĐ 1** | Cutover org_v2: bỏ cột `departmentCode` (GIỮ `isDepartmentLeader` theo chốt 19/6), backfill phan_cong đủ 145 CB | ⏳ Chờ duyệt bước cuối — 3/7/26 đã: (a) re-sync staging org_v2 khớp 100% public (193 TK, backfill phan_cong 103→145); (b) refactor code XONG: `deptCodeFromToChucMa()` suy động từ `to_chuc.ma`, không còn code đọc cột `users.departmentCode`. Cutover còn lại CHỈ là migration xoá cột thừa (`users.departmentCode`, `can_bo.chucVu/phongBan`) + prisma generate | — |
+| **GĐ 1** | Cutover org_v2: bỏ cột `departmentCode` (GIỮ `isDepartmentLeader` theo chốt 19/6), backfill phan_cong đủ 145 CB | ✅ Phần chính xong — đối chiếu `schema.prisma` 26/11/2026: `users.departmentCode` đã gỡ; `can_bo.chucVu/phongBan` CÒN (ghi deprecated, chưa xoá). Lịch sử: ⏳ Chờ duyệt bước cuối — 3/7/26 đã: (a) re-sync staging org_v2 khớp 100% public (193 TK, backfill phan_cong 103→145); (b) refactor code XONG: `deptCodeFromToChucMa()` suy động từ `to_chuc.ma`, không còn code đọc cột `users.departmentCode`. Cutover còn lại CHỈ là migration xoá cột thừa (`users.departmentCode`, `can_bo.chucVu/phongBan`) + prisma generate | — |
 | **GĐ 2** | Hoàn thiện UI module Công việc 11 phòng (CSDL & API đã có) | ✅ Xong (danh sách + Kanban + Lịch + Gantt, tìm kiếm, CRUD, bình luận, thành viên; smoke 81 trang OK 3/7/26) | org_v2 |
 | **GĐ 3** | Mở rộng 52 lĩnh vực nghiệp vụ động + nhập liệu thật từng phòng | 🔄 Đang nhập | schema.ts |
 | **GĐ 4** | Liên thông Công việc ⇄ GIS hiện trường ⇄ Nghiệp vụ (FK mềm) | 🔜 | GĐ 2,3 |

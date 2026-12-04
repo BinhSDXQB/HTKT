@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { saveIntegrationConfig } from '@/lib/congdanso-client'
 import { revalidatePath } from 'next/cache'
 
 export async function POST(req: Request) {
-  let user
-  try { user = await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('integration/congdanso/save')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (user.role?.name !== 'admin') return NextResponse.json({ error: 'Chỉ quản trị viên mới được cấu hình tích hợp' }, { status: 403 })
 
   const body = await req.json()

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { hasPermission, MODULES } from '@/lib/permissions'
 import { canActOnStage, STAGE } from '@/lib/office-leave-roles'
 import { generateLeaveRequestPdf } from '@/lib/pdf-don-nghi-phep'
@@ -12,8 +12,9 @@ import { LOAI_NGHI_PHEP_LABEL } from '@/lib/office-labels'
  *  - Nếu chưa có → sinh PDF đơn gốc từ dữ liệu.
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  let user
-  try { user = await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('nghi-phep/[id]/tai-lieu')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const { id } = await params
 
   const req = await db.officeLeaveRequest.findUnique({

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
-import { requireAuth } from '@/lib/auth'
+import { boDoiVn2000, GHI_CHU_VN2000, cotVn2000 } from '@/lib/gis/ranh-gioi-server'
+import { xacThucApi } from '@/lib/auth'
 import { db } from '@/lib/db'
 
 const LINH_VUC = 'trung-tam-bao-tri/tuyen-duong-mat-cat-lon'
@@ -12,11 +13,8 @@ function safeNum(v: unknown): number | string {
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    await requireAuth()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('htkt/bao-tri-tuyen/export')
+  if (xt.phanHoi) return xt.phanHoi
 
   const phuong = req.nextUrl.searchParams.get('phuong') || undefined
 
@@ -48,7 +46,8 @@ export async function GET(req: NextRequest) {
   const HDR = ['STT', 'Phường/Xã', 'Tên tuyến đường', 'Điểm đầu', 'Điểm cuối',
     'Dài (km)', 'Rộng HT (m)', 'Rộng QH (m)', 'Kết cấu mặt đường', 'Tình trạng', 'Năm BT gần nhất',
     'Tọa độ đầu (Lat)', 'Tọa độ đầu (Lng)', 'Tọa độ cuối (Lat)', 'Tọa độ cuối (Lng)',
-    'Năm duy tu', 'Kinh phí (tr.đ)', 'Ghi chú']
+    'Năm duy tu', 'Kinh phí (tr.đ)', 'Ghi chú',
+    ...cotVn2000('Điểm đầu: '), ...cotVn2000('Điểm cuối: ')]
   const hRow = ws.addRow(HDR)
   hRow.height = 30
   hRow.eachCell(cell => {
@@ -63,7 +62,10 @@ export async function GET(req: NextRequest) {
     { width: 10 }, { width: 12 }, { width: 12 }, { width: 20 }, { width: 13 },
     { width: 15 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 },
     { width: 12 }, { width: 12 }, { width: 28 },
+    { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 26 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 26 },
   ]
+
+  const doiVn = await boDoiVn2000()
 
   let stt = 1
   for (const r of records) {
@@ -79,6 +81,7 @@ export async function GET(req: NextRequest) {
       safeNum(cf.toaDoCuoiLat), safeNum(cf.toaDoCuoiLng),
       safeNum(cf.namDuyTu), safeNum(cf.kinhPhiDuyTu),
       r.ghiChu ?? '',
+      ...doiVn(cf.toaDoDauLat, cf.toaDoDauLng), ...doiVn(cf.toaDoCuoiLat, cf.toaDoCuoiLng), // riêng từng đầu tuyến
     ])
     row.eachCell(cell => {
       cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } }
@@ -99,6 +102,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  ws.addRow([GHI_CHU_VN2000])
   ws.addRow([])
   const sig = ws.addRow([
     '', '', '', '', '', '', '', '', '',

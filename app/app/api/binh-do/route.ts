@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth, type CurrentUser } from '@/lib/auth'
+import { xacThucApi, type CurrentUser } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
-  let user: CurrentUser
-  try { user = await requireAuth() } catch { return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const xt = await xacThucApi('binh-do')
+  if (xt.phanHoi) return xt.phanHoi
+  const user: CurrentUser = xt.user
 
   const streetId = req.nextUrl.searchParams.get('streetId')
   if (!streetId) return NextResponse.json({ error: 'Thiếu streetId' }, { status: 400 })

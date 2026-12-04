@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { getWardReportPerms } from '@/lib/ward-report-perms'
 import {
@@ -22,10 +22,9 @@ function normDenImport(raw: string|null): string|null {
 }
 
 export async function POST(req: NextRequest) {
-  let user
-  try { user = await requireAuth() } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('ward-reports/import')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   const formData = await req.formData()
   const file     = formData.get('file') as File | null

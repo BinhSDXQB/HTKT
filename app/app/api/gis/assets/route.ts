@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 
 // GeoJSON FeatureCollection endpoint cho bản đồ MapLibre
+const GIOI_HAN = 5000
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -45,8 +46,13 @@ export async function GET(req: NextRequest) {
       ward: { select: { name: true } },
       street: { select: { name: true } },
     },
-    take: 5000, // Giới hạn để tránh timeout
+    // Giới hạn để tránh timeout; lấy thêm 1 bản ghi để biết có bị cắt không, thứ tự ổn định (Codex rà việc Gemini #16)
+    orderBy: { id: 'asc' },
+    take: GIOI_HAN + 1,
   })
+
+  const truncated = assets.length > GIOI_HAN
+  if (truncated) assets.length = GIOI_HAN
 
   // Chuyển sang GeoJSON FeatureCollection
   const features = assets
@@ -83,6 +89,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     type: 'FeatureCollection',
     features,
+    truncated,
   })
 }
 

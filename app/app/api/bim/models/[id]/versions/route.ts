@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { maContainer, canAccessModel, BIM_STAGES, BIM_LODS } from '@/lib/bim-storage'
 
@@ -18,7 +18,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const user = await requireAuth()
+  const xt = await xacThucApi('bim/models/[id]/versions') // 401 JSON thay vì chuyển hướng 307 (AI-10)
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
 
   if (!(await canAccessModel(user, id, 'MANAGE'))) {
     return NextResponse.json({ error: 'Không có quyền tiếp nhận phiên bản mới' }, { status: 403 })

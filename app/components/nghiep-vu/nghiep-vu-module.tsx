@@ -82,8 +82,9 @@ export function NghiepVuModule({
   // Cột hiển thị ngoài bảng (mặc định 2 trường đầu). Tính trước early-return để dùng trong memo.
   const colFields = useMemo<NvField[]>(() => {
     if (!schema) return []
+    // Giữ đúng thứ tự khai báo trong tableFields (Codex rà việc Gemini #19); bỏ khoá không có trong fields.
     return schema.tableFields
-      ? schema.fields.filter((f) => schema.tableFields!.includes(f.key))
+      ? schema.tableFields.map((k) => schema.fields.find((f) => f.key === k)).filter((f): f is NvField => !!f)
       : schema.fields.slice(0, 2)
   }, [schema])
 

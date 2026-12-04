@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireOfficeAccess, canManageSalary } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessOffice, canManageSalary } from '@/lib/auth'
 import { MODULES } from '@/lib/permissions'
 import { logAction } from '@/lib/audit'
 import {
@@ -23,12 +23,10 @@ const LOAI_ENUM: Record<Loai, 'QD_NANG_LUONG' | 'TB_NGHI_HUU' | 'QD_NGHI_HUU'> =
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  let user
-  try {
-    user = await requireOfficeAccess()
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  // xacThucApiQuyen: 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (Codex AI-10 #6, 26/11/2026)
+  const xt = await xacThucApiQuyen('office/ho-so/[id]/luu-van-ban', canAccessOffice, 'Không có quyền truy cập Văn phòng Sở')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   const canManage = canManageSalary(user)
   if (!canManage) {
     return NextResponse.json({ error: 'Không có quyền sinh văn bản' }, { status: 403 })

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { xacThucApi } from '@/lib/auth'
 import ExifReader from 'exifreader'
 
 type PhotoGPS = {
@@ -24,9 +24,8 @@ function dmsToDecimal(
 }
 
 export async function POST(req: NextRequest) {
-  try { await requireAuth() } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const xt = await xacThucApi('import-gis/photo-gps')
+  if (xt.phanHoi) return xt.phanHoi
 
   const formData = await req.formData()
   const files = formData.getAll('files') as File[]

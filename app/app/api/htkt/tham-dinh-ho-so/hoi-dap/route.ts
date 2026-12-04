@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { aiChat, aiDaCauHinh, laLoiHetHanMuc, AI_CHAT_MODEL, AI_TEN_NHA_CUNG_CAP } from '@/lib/ai/cau-hinh'
-import { requireHtktAccess } from '@/lib/auth'
+import { xacThucApiQuyen, canAccessHtkt } from '@/lib/auth'
 import { logAction } from '@/lib/audit'
 import { giaiNguonHoSo } from '@/lib/tham-dinh/nguon-ho-so'
 import { layChiMuc, timDoan } from '@/lib/tham-dinh/hoi-dap'
@@ -25,8 +25,10 @@ type TinNhan = { role: 'user' | 'assistant'; content: string }
  *   {"loai":"xong"} | {"loai":"loi","text":"..."}
  */
 export async function POST(req: NextRequest) {
-  let user
-  try { user = await requireHtktAccess() } catch { return NextResponse.json({ error: 'Không có quyền' }, { status: 403 }) }
+  // 401 chưa đăng nhập · 403 thiếu quyền · 500 lỗi hạ tầng (AI-10, 26/11/2026; trước đây khách cũng nhận 403)
+  const xt = await xacThucApiQuyen('htkt/tham-dinh-ho-so/hoi-dap', canAccessHtkt, 'Không có quyền truy cập Phòng Hạ tầng kỹ thuật')
+  if (xt.phanHoi) return xt.phanHoi
+  const user = xt.user
   if (!aiDaCauHinh()) return NextResponse.json({ error: 'Máy chủ chưa cấu hình khoá dịch vụ AI (AI_API_KEY / OPENAI_API_KEY)' }, { status: 503 })
 
   const body = await req.json().catch(() => null)
