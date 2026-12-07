@@ -59,6 +59,9 @@ export default async function ChiTietLanPage({ params }: { params: Promise<{ id:
     && !!(await db.$queryRaw<{ ok: boolean }[]>`select true as ok from qlvt_ds_lan where "lanDongBoId" = ${id}::bigint and not "daDonDong"`)[0]
   // Hiệu chỉnh là trạng thái hiện tại, không có lịch sử theo lần → chỉ lần đang công bố hoặc lần chờ duyệt (Codex VT-09 #2).
   const coHc = coDs && (hh === id || l.trangThai === 'CHO_DUYET') && (await daCai063())
+  // VT-12 B2: lần chờ duyệt đã bị dọn danh sách (ngoài 3 lần mới nhất) thì chỉ còn từ chối; API duyệt cũng chặn.
+  const dsDaDon = duocDuyet && (await daCai062())
+    && !!(await db.$queryRaw<{ ok: boolean }[]>`select true as ok from qlvt_ds_lan where "lanDongBoId" = ${id}::bigint and "daDonDong"`)[0]
   const lienKetSo = `/api/qlvt/dong-bo/${id}/xuat`
 
   return (
@@ -96,7 +99,9 @@ export default async function ChiTietLanPage({ params }: { params: Promise<{ id:
           <CardContent className="space-y-2 text-sm">
             {l.lyDo && <ul className="list-disc space-y-0.5 pl-5">{l.lyDo.split('; ').map((x, i) => <li key={i}>{x}</li>)}</ul>}
             {l.nguoiDuyet && <p className="text-muted-foreground">Duyệt: {l.nguoiDuyet}, {gio(l.duyetLuc)} — {l.ghiChuDuyet}</p>}
-            {duocDuyet && <div className="pt-2"><DuyetDongBo lanId={id} /></div>}
+            {duocDuyet && <div className="pt-2"><DuyetDongBo lanId={id} chiTuChoi={dsDaDon
+              ? 'Danh sách giấy của lần này đã được dọn (máy chủ chỉ giữ 3 lần chờ duyệt mới nhất) nên không công bố được. Hãy từ chối và duyệt lần mới hơn.'
+              : undefined} /></div>}
           </CardContent>
         </Card>
       )}

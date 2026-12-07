@@ -53,6 +53,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (p[0]?.khongMoiHon) {
           return { status: 409, body: { error: `Đã công bố lần ${p[0].lanId} mới hơn; lần ${id} chỉ có thể từ chối`, ma: 'CU_HON_PHIEN' } }
         }
+        // VT-12 B2: danh sách giấy đã dọn (ngoài 3 lần chờ duyệt mới nhất) → không công bố, kẻo trang danh sách trống.
+        // Migration 066 chặn thêm ở CSDL; kiểm ở đây để báo lỗi rõ. Lần không kèm danh sách vẫn duyệt như trước.
+        // Hỏi to_regclass trước bằng câu riêng: bảng chưa có thì câu đọc bảng lỗi ngay và hỏng cả giao dịch.
+        const co062 = (await tx.$queryRaw<{ ok: boolean }[]>`select to_regclass('public.qlvt_ds_lan') is not null as ok`)[0]?.ok
+        const don = co062 ? await tx.$queryRaw<{ x: boolean }[]>`
+          select true as x from qlvt_ds_lan where "lanDongBoId" = ${id}::bigint and "daDonDong"` : []
+        if (don[0]) {
+          return { status: 409, body: { error: `Danh sách giấy của lần ${id} đã được dọn (chỉ giữ 3 lần chờ duyệt mới nhất). Hãy từ chối lần này và duyệt lần mới hơn`, ma: 'DS_DA_DON' } }
+        }
       }
       await tx.$executeRaw`
         update qlvt_lan_dong_bo set "trangThai" = ${quyetDinh}, "duyetBoiId" = ${xt.user.id}, "ghiChuDuyet" = ${ghiChu}

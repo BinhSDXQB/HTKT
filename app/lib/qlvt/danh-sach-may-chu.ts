@@ -19,7 +19,22 @@ import {
 export const PHIEN_BAN_062 = '062_v1'
 /** Ngoài danh sách của lần đang công bố và các lần chờ duyệt, giữ thêm chừng này danh sách mới nhất; cũ hơn thì dọn dòng. */
 export const SO_DS_GIU_THEM = 2
+/**
+ * VT-12 B2 (cần migration 066): chỉ giữ danh sách của chừng này lần CHO_DUYET mới nhất (kể cả lần vừa nhận); cũ hơn thì dọn
+ * dòng, lần đó không công bố được nữa. Phải khớp số 3 trong hàm trigger qlvt_ds_lan_bv của 066.
+ */
+export const SO_LAN_CHO_DUYET_GIU = 3
+export const PHIEN_BAN_066 = '066_v1'
 export const SO_LAN_DS_MOI_GIO = 10
+
+/** Đã cài 066 (cho dọn danh sách lần chờ duyệt cũ)? Chưa cài thì giữ quy tắc 062: không dọn lần chờ duyệt nào. */
+export async function daCai066(tx: Prisma.TransactionClient | typeof db = db): Promise<boolean> {
+  // Hai câu riêng: gọi thẳng hàm chưa tồn tại thì PostgreSQL báo lỗi ngay khi phân tích, kể cả trong nhánh CASE không chạy.
+  const c = await tx.$queryRaw<{ ok: boolean }[]>`select to_regprocedure('public.qlvt_066_phien_ban()') is not null as ok`
+  if (!c[0]?.ok) return false
+  const r = await tx.$queryRaw<{ v: string }[]>`select public.qlvt_066_phien_ban() as v`
+  return r[0]?.v === PHIEN_BAN_066
+}
 
 export async function daCai062(): Promise<boolean> {
   const r = await db.$queryRaw<{ ok: boolean }[]>`
@@ -118,6 +133,17 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
       if (!lan.lucKetThuc || Math.abs(g.lucKetThuc.getTime() - new Date(lan.lucKetThuc).getTime()) > GIOI_HAN_DS.lechVoiGoiMs) {
         throw new TuChoi(422, ['Danh sách không lấy cùng lúc với gói số tổng hợp (cách quá 30 phút)'], 'LECH_THOI_DIEM')
       }
+      // VT-12 B2 (Codex 066 #4): danh sách đến muộn cho một lần chờ duyệt đã có SO_LAN_CHO_DUYET_GIU lần chờ duyệt mới hơn còn
+      // danh sách thì sẽ bị dọn ngay trong cùng giao dịch → từ chối rõ thay vì trả 200 rồi âm thầm dọn.
+      const co066 = await daCai066(tx)
+      if (co066 && lan.trangThai === 'CHO_DUYET') {
+        const moiHon = (await tx.$queryRaw<{ n: number }[]>`
+          select count(*)::int as n from qlvt_ds_lan d join qlvt_lan_dong_bo l on l.id = d."lanDongBoId"
+          where d."lanDongBoId" > ${lan.id}::bigint and not d."daDonDong" and l."trangThai" = 'CHO_DUYET'`)[0]?.n ?? 0
+        if (moiHon >= SO_LAN_CHO_DUYET_GIU) {
+          throw new TuChoi(409, [`Đã có ${moiHon} lần chờ duyệt mới hơn còn danh sách; danh sách của lần cũ này sẽ không được giữ. Hãy đồng bộ lại`], 'QUA_CU')
+        }
+      }
       const ht = await tx.$queryRaw<{ chiTieu: string; giaTri: number }[]>`
         select "chiTieu", "giaTri" from qlvt_so_hien_tai where "lanDongBoId" = ${lan.id}::bigint`
       const dc = doiChieuDs(g, new Map(ht.map((h) => [h.chiTieu, h.giaTri])))
@@ -138,6 +164,15 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
         where not d."daDonDong" and d."lanDongBoId" <> ${lan.id}::bigint and l."trangThai" <> 'CHO_DUYET'
           and not exists (select 1 from qlvt_phien_hien_hanh p where p."lanDongBoId" = d."lanDongBoId")
         order by d."lanDongBoId" desc offset ${SO_DS_GIU_THEM}`
+      // VT-12 B2 (khi đã cài 066): lần chờ duyệt ngoài SO_LAN_CHO_DUYET_GIU lần mới nhất còn danh sách cũng bị dọn dòng;
+      // vẫn giữ số tổng hợp, số theo ngày. Lần đang công bố không bao giờ dọn (CSDL cũng chặn).
+      if (co066) {
+        don.push(...await tx.$queryRaw<{ lanId: string }[]>`
+          select d."lanDongBoId"::text as "lanId" from qlvt_ds_lan d join qlvt_lan_dong_bo l on l.id = d."lanDongBoId"
+          where not d."daDonDong" and l."trangThai" = 'CHO_DUYET'
+            and not exists (select 1 from qlvt_phien_hien_hanh p where p."lanDongBoId" = d."lanDongBoId")
+          order by d."lanDongBoId" desc offset ${SO_LAN_CHO_DUYET_GIU}`)
+      }
       for (const d of don) {
         await tx.$executeRaw`update qlvt_ds_lan set "daDonDong" = true, "donDongLuc" = now() where "lanDongBoId" = ${d.lanId}::bigint`
         await tx.$executeRaw`delete from qlvt_ds_giay where "lanDongBoId" = ${d.lanId}::bigint`
