@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BarChart3, AlertTriangle, History, KeyRound, Clock, Building2, ListChecks, Table2 } from 'lucide-react'
+import { BarChart3, AlertTriangle, History, KeyRound, Clock, Building2, ListChecks, Table2, CalendarRange } from 'lucide-react'
 import { db } from '@/lib/db'
 import { requireDeptAccess } from '@/lib/auth'
 import { daCai061, PHONG_QLVT } from '@/lib/qlvt/dong-bo-may-chu'
@@ -337,6 +337,7 @@ function KhungTrang({ children, coTheDay = false, coDs = false }: { children: Re
         <div className="flex flex-wrap gap-3 text-sm">
           {coDs && <Link href={DS} className="inline-flex items-center gap-1 underline"><ListChecks className="size-4" />Danh sách giấy</Link>}
           {coDs && <Link href={`${GOC}/bang-tong-hop`} className="inline-flex items-center gap-1 underline"><Table2 className="size-4" />Bảng tổng hợp</Link>}
+          <Link href={`${GOC}/theo-ky`} className="inline-flex items-center gap-1 underline"><CalendarRange className="size-4" />Theo kỳ báo cáo</Link>
           <Link href={`${GOC}/tong-hop`} className="inline-flex items-center gap-1 underline"><Building2 className="size-4" />Tổng hợp đơn vị</Link>
           <Link href={`${GOC}/lich-su`} className="inline-flex items-center gap-1 underline"><History className="size-4" />Kết quả từng lần</Link>
           <Link href={`${GOC}/token`} className="inline-flex items-center gap-1 underline"><KeyRound className="size-4" />Token đồng bộ</Link>
