@@ -195,3 +195,66 @@ Chạy thử v2 (bản sao `ql_htkt_thu051`, áp 061–065 rồi hoàn tác): **
 Codex xác nhận: thứ tự `(lucLay, lanDongBoId)` nhất quán; không thấy chu trình deadlock giữa nhận/dọn và dựng lại; đóng trước khi mở nên đổi số bản không vướng chỉ mục duy nhất. Chạy lại: **44/44 đạt**.
 
 **Còn lại trước khi đưa vào `migrations_manual` (cần người dùng duyệt):** chốt C5 (thời hạn lưu, ai được xem lịch sử); duyệt dựng lại #6–#12; viết mã gọi `qlvt_ls_ghi` trong `danh-sach-may-chu.ts` kèm cảnh báo `BO_QUA`; nên xử lý B2 và duyệt #12 trước để danh sách chờ duyệt được dọn.
+
+## 9. QV-07: nối mã nhận danh sách với 065 (08/12/2026, cấp L, Codex 2 vòng)
+
+Đầu vào đã có: C5 trả lời 08/12 (DECISIONS: dữ liệu đồng bộ lưu vĩnh viễn; ai xem lịch sử tạm PROPOSED người duyệt + admin); 066 (B2) đã ở `migrations_manual`.
+
+**Đã làm (chưa áp CSDL thật, chưa commit):**
+- `app/lib/qlvt/danh-sach-may-chu.ts`: `PHIEN_BAN_065`, `daCai065`, `ghiLichSuGiay`, `canhBaoLichSu`. `nhanDanhSach` gọi `qlvt_ls_ghi` sau `chenDong`, trước bước dọn, **chỉ khi CSDL có dấu `065_v2`** → mã lên trước migration vẫn nhận như cũ. `BO_QUA` → cảnh báo đầu tiên trả người đẩy (chỉ mã lý do + câu chung) + `auditLog.detail.lichSu` (lý do đầy đủ); gửi lại cùng gói trả lại cảnh báo đó.
+- Nháp 065 (vẫn `065_v2`, không đổi đối tượng CSDL): tệp giữ khoá vận hành `qlvt_dong_bo` khi cài; mục TRIỂN KHAI viết lại (dừng nhận từ trước khi áp tới hết dựng lại; kiểm `qlvt_ls_quan_sat` rỗng trước khi dựng; dựng từng lần giữ cùng khoá, phải `AP_DUNG`); mục KHOẢNG TRỐNG CHẤP NHẬN; hoàn tác không cần gỡ mã (rollback xoá dấu phiên bản).
+- Bộ thử trong kho `tools/qlvt/thu-065-ban-sao.mjs` (khôi phục từ bộ 07/12 ở thư mục tạm): áp 061→062→063→064→**066**→065 trên `ql_htkt_thu051`, **63/63** (chạy 2 lần liên tiếp), hoàn tác hết. Gồm: ca SQL cũ; lớp ứng dụng; tương tác 066 (dọn danh sách sau khi ghi lịch sử, trạng thái tại lần đó giống hệt); tích hợp `nhanDanhSach` với `Request` + gói `QLVT_DS_v1` thật (không qua route/xác thực); lỗi SAU `qlvt_ls_ghi` → hoàn tác toàn bộ (có dấu chứng minh lỗi xảy ra sau khi đã ghi quan sát); áp 065 khi có lượt nhận giữ khoá → lỗi khoá, chưa cài gì. Thời gian: 16.000 giấy lần đầu ~2,0 s, thường ngày ~1,4 s.
+
+**Codex vòng 1 (5 điểm) — kiểm chứng:**
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Dựng lại sau khi đã có lượt nhận mới → CU_HON, mất hẳn khả năng dựng | HIGH | Đúng (đọc `qlvt_ls_ghi`: so với quan sát áp dụng mới nhất) | TRIỂN KHAI: dừng nhận tới hết dựng lại |
+| 2 | `BO_QUA` để khoảng trống không khôi phục (danh sách gốc vẫn bị dọn) | HIGH | Đúng về sự thật; là lựa chọn thiết kế | Ghi KHOẢNG TRỐNG CHẤP NHẬN; giữ danh sách THIEU_KHOA = đổi 062/066 → việc riêng, trình người dùng |
+| 3 | Gửi lại mất cảnh báo; lý do lộ mã/thời điểm lần khác | MEDIUM | Đúng (`daGuiTruoc` trả `[]`; `lyDo` chứa mã lần) | `canhBaoLichSu` + đọc lại quan sát khi gửi lại |
+| 4 | Bộ thử chưa đi trọn luồng nhận, chưa thử lỗi sau ghi lịch sử | MEDIUM | Đúng | Thêm phần tích hợp `nhanDanhSach` |
+| 5 | Nhãn thử mạnh hơn điều kiện | LOW | Đúng | So nội dung trước/sau dọn; kiểm đúng thông báo 066 |
+
+**Codex vòng 2 (5 điểm) — kiểm chứng:**
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Lượt nhận ĐANG chạy (tới 120 s) vẫn chen được sau khi áp 065 | HIGH | Đúng (suy luận từ thời hạn giao dịch; dừng bấm không dừng lượt đang chạy) | 065 tự giữ khoá `qlvt_dong_bo` (mã nhận dùng try-lock → 503); thử: đang giữ khoá thì áp 065 lỗi sau 5 s, chưa cài gì; kiểm quan sát rỗng trước khi dựng |
+| 2 | Ghi chú "khoảng trống chấp nhận" không thay quyết định người dùng | MEDIUM | Đúng | Liệt kê 4 điểm phải trình khi xin duyệt áp (dưới) |
+| 3 | Ca lỗi sau ghi lịch sử chưa chứng minh lỗi đến đúng chỗ; chỉ đếm dòng | MEDIUM | Đúng | Dấu `setval` trong trigger thử khi thấy quan sát 912; so băm trạng thái từng bản + dấu dọn mọi danh sách + audit |
+| 4 | Dọn đồ thử nuốt lỗi; xoá audit theo mã cố định | MEDIUM | Đúng | Dấu user-agent riêng mỗi lần chạy, chỉ xoá theo dấu; lỗi dọn tính trượt; phát hiện đồ thử sót thì dừng |
+| 5 | Nhãn "đầu-cuối" rộng hơn thực tế | LOW | Đúng (không qua route/xác thực) | Đổi tên "tích hợp nhanDanhSach" |
+
+Codex xác nhận không thấy lỗi: vị trí gọi (sau chèn, trước dọn; gửi lại/QUA_CU/LECH_SO thoát trước), không có `BO_QUA` với `lyDo` null, thứ tự hoàn tác khớp rollback.
+
+**Trước khi áp 065 vào CSDL thật (HIGH, cần người dùng duyệt riêng), phải chốt:**
+1. Có dựng lại từ các danh sách còn giữ không (mốc bắt đầu lịch sử).
+2. Chấp nhận khoảng trống `BO_QUA` (đặc biệt `THIEU_KHOA`) hay làm việc riêng giữ danh sách đó khỏi bị dọn.
+3. Ai xem lịch sử (tạm PROPOSED người duyệt + admin; chưa có trang đọc).
+4. Lưu vĩnh viễn cả ảnh giấy (tên đơn vị, biển số) trong `qlvt_ls_giay` — khác `qlvt_ds_giay` vốn bị dọn.
+Còn NOT_RUN: route `/api/qlvt/danh-sach` thật (xác thực token/phiên) với 065; chưa có trang đọc lịch sử.
+
+→ Cả 4 điểm đã chốt 08/12/2026 (DECISIONS), xem §10.
+
+## 10. 065 v3 theo 4 điểm người dùng chốt (08/12/2026, cấp L, Codex 1 vòng)
+
+**Quyết định:** (1) CÓ dựng lại từ danh sách còn giữ; (2) giữ danh sách gốc có dòng thiếu khoá khỏi bị dọn; (3) người xem lịch sử = người duyệt đồng bộ + admin; (4) ảnh giấy lưu 10 năm tính từ quan sát giấy biến mất, tự xoá hằng tháng.
+
+**Đã làm (chưa áp CSDL thật, chưa commit):**
+- Nháp 065 lên `065_v3`: hàm `qlvt_ls_moc_xoa()` (now() − 10 năm); bảng nhật ký `qlvt_ls_xoa` (chỉ ghi qua hàm, không sửa/xoá/truncate); hàm `qlvt_ls_xoa_qua_han()` (khoá `qlvt_ls_ghi`; ≤1 lần/30 ngày, trả NULL nếu chưa tới hạn; xoá tối đa 50.000 bản ĐÃ ĐÓNG có quan sát "mất" cũ hơn mốc; luôn ghi nhật ký); nhánh DELETE của `qlvt_ls_giay_bv` chỉ cho xoá đúng loại bản đó khi đang trong hàm; `qlvt_ls_tai` từ chối quan sát cũ hơn mốc xoá ("không bảo đảm còn đủ"); `qlvt_ls_giu_ds(lan)` (quan sát có `soThieuKhoa > 0` và chưa quá 10 năm) + trigger `qlvt_ds_lan_giu_thieu_khoa` trên `qlvt_ds_lan` chặn dọn. Quan sát (chỉ số đếm) giữ mãi. Rollback gỡ trigger trên `qlvt_ds_lan` trước, xoá cả `qlvt_ls_xoa`, lấy khoá `qlvt_dong_bo`.
+- `danh-sach-may-chu.ts`: `PHIEN_BAN_065 = '065_v3'`; `co065` tính một lần; `giuDs` (Prisma.sql) loại lần giữ khỏi 2 câu dọn và câu đếm `QUA_CU`; gọi `qlvt_ls_xoa_qua_han()` sau `ghiLichSuGiay`, ghi `xoaQuaHan` vào auditLog.
+- Bộ thử bản sao **83/83** (thêm: xoá tay bị chặn; có biến xoá vẫn không xoá bản mở/bản đóng chưa quá hạn; xoá đúng 1 bản đóng năm 2016; gọi lại trong 30 ngày → NULL; `qlvt_ls_tai(880/881)` lỗi, `qlvt_ls_tai(901)` không đổi; nhật ký xoá bất biến; lần CU_HON + thiếu khoá được giữ; lượt nhận 910 không dọn 907/899, dọn các lần cũ khác; dọn tay 907 bị chặn). npm test 523/523; type check tệp ts 0 lỗi, ESLint sạch.
+
+**Codex v3 (5 điểm) — kiểm chứng:**
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Không có lịch xoá độc lập: không có lượt nhận thì xoá trễ | HIGH | Đúng (chỉ gọi ở lượt nhận thành công) | Ghi rõ "hằng tháng" = ≤1 lần/30 ngày khi có lượt nhận; tác vụ hẹn giờ riêng trên production là HIGH → trình người dùng |
+| 2 | Lần vừa CU_HON vừa thiếu khoá không được giữ (CU_HON xét trước) | HIGH | Đúng (đọc `qlvt_ls_ghi`; `soThieuKhoa` vẫn ghi) | `qlvt_ls_giu_ds` xét `soThieuKhoa > 0`; thêm ca 899 |
+| 3 | Gói đến muộn bị `QUA_CU` từ chối trước khi biết thiếu khoá | MEDIUM | Đúng; gói không được nhận nên không có dữ liệu để giữ, người đẩy được báo đồng bộ lại | Chấp nhận, ghi chú; không sửa 066 |
+| 4 | Một đợt xoá lớn trong giao dịch nhận có thể quá 120 s | MEDIUM | Đúng về nguyên tắc (chưa đo) | Giới hạn 50.000 bản/lần; đo khối lượng lớn: NOT_RUN |
+| 5 | Ghi chú triển khai còn `065_v2`/"lưu vĩnh viễn" | LOW | Đúng | Sửa đầu tệp |
+
+Codex xác nhận không thấy lỗi: mốc xoá không làm sai `qlvt_ls_tai` cho quan sát ≥ mốc; thứ tự khoá `qlvt_dong_bo` → `qlvt_ls_ghi`; nhúng `Prisma.sql`; thứ tự gỡ trong rollback. Giới hạn đã biết: người có quyền SQL trực tiếp vẫn đặt được biến xoá/chèn nhật ký giả (ứng dụng dùng vai trò superuser — mục GIỚI HẠN đầu tệp).
+
+**Còn NOT_RUN / chưa làm:** áp 065 vào CSDL thật (HIGH); dựng lại; route thật có xác thực; trang đọc lịch sử (người duyệt + admin); đo xoá khối lượng lớn; tác vụ hẹn giờ xoá độc lập (nếu người dùng muốn).

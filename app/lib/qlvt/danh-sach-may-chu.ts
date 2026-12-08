@@ -36,6 +36,47 @@ export async function daCai066(tx: Prisma.TransactionClient | typeof db = db): P
   return r[0]?.v === PHIEN_BAN_066
 }
 
+/**
+ * VT-12 B1 (QV-07): dấu phiên bản của migration 065 (lịch sử giấy theo quan sát). v3: bản đã đóng quá 10 năm tự xoá
+ * (qlvt_ls_xoa_qua_han, tối đa 1 lần/30 ngày) + danh sách gốc lần THIEU_KHOA không bị dọn (qlvt_ls_giu_ds).
+ */
+export const PHIEN_BAN_065 = '065_v3'
+
+/** Đã cài 065? Chưa cài thì nhận danh sách như cũ, không ghi lịch sử (mã lên trước migration vẫn an toàn). */
+export async function daCai065(tx: Prisma.TransactionClient | typeof db = db): Promise<boolean> {
+  const c = await tx.$queryRaw<{ ok: boolean }[]>`select to_regprocedure('public.qlvt_065_phien_ban()') is not null as ok`
+  if (!c[0]?.ok) return false
+  const r = await tx.$queryRaw<{ v: string }[]>`select public.qlvt_065_phien_ban() as v`
+  return r[0]?.v === PHIEN_BAN_065
+}
+
+export type KetQuaLichSu = { ketQua: 'AP_DUNG' | 'BO_QUA'; lyDo: string | null; soMoi: number; soMat: number }
+
+/**
+ * Ghi lịch sử giấy cho danh sách VỪA chèn của lần `lanId` (cùng giao dịch nhận danh sách, sau chenDong, trước bước dọn —
+ * nháp 065: qlvt_ls_ghi khoá FOR SHARE dòng qlvt_ds_lan của lần này). Lỗi trong hàm CSDL → ném, cả lượt nhận hoàn tác.
+ * BO_QUA (CU_HON: lấy không mới hơn quan sát đã áp dụng; THIEU_KHOA: có dòng không tạo được khoá) KHÔNG làm hỏng lượt
+ * nhận, nhưng phải báo ra cảnh báo + nhật ký (Codex 065 vòng 2 #3) để không âm thầm đứng yên.
+ */
+export async function ghiLichSuGiay(tx: Prisma.TransactionClient, lanId: string): Promise<KetQuaLichSu> {
+  const r = (await tx.$queryRaw<{ kq: string }[]>`select public.qlvt_ls_ghi(${lanId}::bigint) as kq`)[0]?.kq
+  const q = (await tx.$queryRaw<{ lyDo: string | null; soMoi: number; soMat: number }[]>`
+    select "lyDo", "soMoi", "soMat" from qlvt_ls_quan_sat where "lanDongBoId" = ${lanId}::bigint`)[0]
+  if ((r !== 'AP_DUNG' && r !== 'BO_QUA') || !q) throw new Error(`qlvt_ls_ghi trả kết quả lạ cho lần ${lanId}`)
+  return { ketQua: r, lyDo: q.lyDo, soMoi: q.soMoi, soMat: q.soMat }
+}
+
+/**
+ * Cảnh báo cho NGƯỜI ĐẨY khi lần này không vào lịch sử: chỉ mã lý do + câu chung, không kèm mã/thời điểm của lần khác
+ * (lyDo đầy đủ chỉ nằm trong qlvt_ls_quan_sat + auditLog; quyền xem lịch sử còn PROPOSED) (Codex QV-07 #3).
+ */
+export function canhBaoLichSu(lyDo: string): string {
+  const ma = lyDo.split(':')[0]
+  const cau = ma === 'CU_HON' ? 'danh sách không mới hơn danh sách đã ghi lịch sử gần nhất'
+    : ma === 'THIEU_KHOA' ? 'có dòng không tạo được khoá giấy, không kết luận giấy còn/mất' : 'lý do khác'
+  return `Lịch sử giấy không cập nhật ở lần này (${ma}): ${cau}`
+}
+
 export async function daCai062(): Promise<boolean> {
   const r = await db.$queryRaw<{ ok: boolean }[]>`
     select to_regclass('public.qlvt_ds_lan') is not null and to_regclass('public.qlvt_ds_giay') is not null
@@ -124,10 +165,18 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
       if (!lan || lan.userId !== userId) throw new TuChoi(404, ['Không tìm thấy lần đồng bộ của anh/chị với syncId này'], 'KHONG_CO_LAN')
       if (lan.trangThai === 'BI_TU_CHOI') throw new TuChoi(409, ['Lần đồng bộ này đã bị từ chối: không gắn danh sách'], 'LAN_TU_CHOI')
       if (lan.phienBanGoi !== 'QLVT_SYNC_v3') throw new TuChoi(409, ['Danh sách chỉ gắn với lần đồng bộ gói v3 (tiện ích 1.2.0)'], 'KHONG_PHAI_V3')
+      const co065 = await daCai065(tx)
+      // 065 v3: danh sách gốc của lần THIEU_KHOA được giữ 10 năm → loại khỏi mọi bước dọn và khỏi phép đếm "lần mới hơn" bên dưới.
+      const giuDs = co065 ? Prisma.sql`and not public.qlvt_ls_giu_ds(d."lanDongBoId")` : Prisma.empty
       const cu = (await tx.$queryRaw<{ goiSha256: string }[]>`
         select "goiSha256" from qlvt_ds_lan where "lanDongBoId" = ${lan.id}::bigint`)[0]
       if (cu) {
-        if (cu.goiSha256 === sha) return { daGuiTruoc: true, lanId: lan.id, canhBao: [] as string[] }
+        if (cu.goiSha256 === sha) {
+          // Gửi lại cùng gói (phản hồi đầu có thể đã mất): trả lại cảnh báo lịch sử đã lưu (Codex QV-07 #3).
+          const ls = co065 ? (await tx.$queryRaw<{ lyDo: string | null }[]>`
+            select "lyDo" from qlvt_ls_quan_sat where "lanDongBoId" = ${lan.id}::bigint`)[0] : undefined
+          return { daGuiTruoc: true, lanId: lan.id, canhBao: ls?.lyDo ? [canhBaoLichSu(ls.lyDo)] : [] as string[] }
+        }
         throw new TuChoi(409, ['Lần đồng bộ này đã có danh sách khác'], 'DA_CO_DS')
       }
       if (!lan.lucKetThuc || Math.abs(g.lucKetThuc.getTime() - new Date(lan.lucKetThuc).getTime()) > GIOI_HAN_DS.lechVoiGoiMs) {
@@ -139,7 +188,7 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
       if (co066 && lan.trangThai === 'CHO_DUYET') {
         const moiHon = (await tx.$queryRaw<{ n: number }[]>`
           select count(*)::int as n from qlvt_ds_lan d join qlvt_lan_dong_bo l on l.id = d."lanDongBoId"
-          where d."lanDongBoId" > ${lan.id}::bigint and not d."daDonDong" and l."trangThai" = 'CHO_DUYET'`)[0]?.n ?? 0
+          where d."lanDongBoId" > ${lan.id}::bigint and not d."daDonDong" and l."trangThai" = 'CHO_DUYET' ${giuDs}`)[0]?.n ?? 0
         if (moiHon >= SO_LAN_CHO_DUYET_GIU) {
           throw new TuChoi(409, [`Đã có ${moiHon} lần chờ duyệt mới hơn còn danh sách; danh sách của lần cũ này sẽ không được giữ. Hãy đồng bộ lại`], 'QUA_CU')
         }
@@ -157,11 +206,17 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
           ${g.lucKetThuc.toISOString()}::timestamptz, ${g.dong.PH.length}, ${g.dong.GPKD.length}, ${g.dong.QT.length},
           ${g.dong.LV.length}, ${canhBao})`
       for (const l of LOAI_GIAY) await chenDong(tx, lan.id, l, g.dong[l])
+      // VT-12 B1 (khi đã cài 065): mỗi danh sách nhận được là một quan sát lịch sử giấy, ghi TRƯỚC bước dọn bên dưới.
+      const lichSu = co065 ? await ghiLichSuGiay(tx, lan.id) : null
+      // 065 v3: xoá bản lịch sử đã đóng quá 10 năm; hàm CSDL tự bỏ qua (NULL) nếu lần xoá gần nhất chưa quá 30 ngày.
+      const xoaQuaHan = co065
+        ? (await tx.$queryRaw<{ n: number | null }[]>`select public.qlvt_ls_xoa_qua_han() as n`)[0]?.n ?? null : null
+      const canhBaoRa = lichSu?.ketQua === 'BO_QUA' && lichSu.lyDo ? [canhBaoLichSu(lichSu.lyDo), ...dc.canhBao] : dc.canhBao
 
       // Dọn dòng danh sách cũ: giữ lần đang công bố, các lần chờ duyệt, lần vừa nhận và SO_DS_GIU_THEM danh sách mới nhất khác.
       const don = await tx.$queryRaw<{ lanId: string }[]>`
         select d."lanDongBoId"::text as "lanId" from qlvt_ds_lan d join qlvt_lan_dong_bo l on l.id = d."lanDongBoId"
-        where not d."daDonDong" and d."lanDongBoId" <> ${lan.id}::bigint and l."trangThai" <> 'CHO_DUYET'
+        where not d."daDonDong" and d."lanDongBoId" <> ${lan.id}::bigint and l."trangThai" <> 'CHO_DUYET' ${giuDs}
           and not exists (select 1 from qlvt_phien_hien_hanh p where p."lanDongBoId" = d."lanDongBoId")
         order by d."lanDongBoId" desc offset ${SO_DS_GIU_THEM}`
       // VT-12 B2 (khi đã cài 066): lần chờ duyệt ngoài SO_LAN_CHO_DUYET_GIU lần mới nhất còn danh sách cũng bị dọn dòng;
@@ -169,7 +224,7 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
       if (co066) {
         don.push(...await tx.$queryRaw<{ lanId: string }[]>`
           select d."lanDongBoId"::text as "lanId" from qlvt_ds_lan d join qlvt_lan_dong_bo l on l.id = d."lanDongBoId"
-          where not d."daDonDong" and l."trangThai" = 'CHO_DUYET'
+          where not d."daDonDong" and l."trangThai" = 'CHO_DUYET' ${giuDs}
             and not exists (select 1 from qlvt_phien_hien_hanh p where p."lanDongBoId" = d."lanDongBoId")
           order by d."lanDongBoId" desc offset ${SO_LAN_CHO_DUYET_GIU}`)
       }
@@ -180,12 +235,12 @@ export async function nhanDanhSach(req: NextRequest, userId: string, syncId: str
       await tx.auditLog.create({
         data: {
           userId, action: 'QLVT_DANH_SACH', module: 'qlvt', targetId: lan.id, targetType: 'qlvt_ds_lan',
-          detail: JSON.stringify({ PH: g.dong.PH.length, GPKD: g.dong.GPKD.length, QT: g.dong.QT.length, LV: g.dong.LV.length, canhBao: dc.canhBao.length, donDong: don.map((d) => d.lanId) }),
+          detail: JSON.stringify({ PH: g.dong.PH.length, GPKD: g.dong.GPKD.length, QT: g.dong.QT.length, LV: g.dong.LV.length, canhBao: dc.canhBao.length, donDong: don.map((d) => d.lanId), lichSu, xoaQuaHan }),
           ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim().slice(0, 64) ?? null,
           userAgent: req.headers.get('user-agent')?.slice(0, 200) ?? null,
         },
       })
-      return { daGuiTruoc: false, lanId: lan.id, canhBao: dc.canhBao }
+      return { daGuiTruoc: false, lanId: lan.id, canhBao: canhBaoRa }
     }, { maxWait: 5_000, timeout: 120_000 })
     return traLoi(200, {
       lanDongBoId: ketQua.lanId, daGuiTruoc: ketQua.daGuiTruoc,

@@ -1,10 +1,15 @@
 -- ============================================================================
--- Migration 065 (NHÁP v2, 07/12/2026) — LỊCH SỬ GIẤY QLVT THEO QUAN SÁT (VT-12, B1).
--- NHÁP: chưa duyệt, chưa áp CSDL thật. Nghiên cứu: docs/qlvt/NGHIEN_CUU_CSDL_QLVT_BO_SUNG.md §4 B1, §7, §8 (Codex 065 vòng 1).
--- Cần 061 (061_v4), 062 (062_v1), 063 (063_v2: hàm qlvt_khoa_giay). Không cần 064.
+-- Migration 065 (NHÁP v3, 08/12/2026) — LỊCH SỬ GIẤY QLVT THEO QUAN SÁT (VT-12, B1).
+-- NHÁP: chưa áp CSDL thật. Nghiên cứu: docs/qlvt/NGHIEN_CUU_CSDL_QLVT_BO_SUNG.md §4 B1, §7, §8, §9 (QV-07), §10 (v3).
+-- Cần 061 (061_v4), 062 (062_v1), 063 (063_v2: hàm qlvt_khoa_giay). Không cần 064. Tương thích 066.
 -- Hoàn tác: 065_qlvt_lich_su_giay_rollback.NHAP.sql.
 --
--- Chỉ THÊM: 2 bảng (qlvt_ls_quan_sat, qlvt_ls_giay) + hàm. Không sửa bảng/dữ liệu 061–064.
+-- v3 (người dùng chốt 08/12/2026, DECISIONS): (a) ảnh giấy lưu 10 NĂM tính từ quan sát giấy biến mất, tự xoá hằng tháng
+--   (qlvt_ls_xoa_qua_han, nhật ký qlvt_ls_xoa; bản còn mở không bao giờ xoá; quan sát — chỉ số đếm, không dữ liệu cá nhân — giữ
+--   mãi); (b) danh sách gốc của lần THIEU_KHOA KHÔNG bị dọn trong 10 năm (trigger qlvt_ds_lan_giu_thieu_khoa + hàm qlvt_ls_giu_ds
+--   dùng chung với mã dọn của ứng dụng) để còn sửa khoá rồi dựng lại; (c) ai xem: người duyệt đồng bộ + admin (tầng ứng dụng).
+--
+-- Chỉ THÊM: 3 bảng (qlvt_ls_quan_sat, qlvt_ls_giay, qlvt_ls_xoa) + hàm + 1 trigger trên qlvt_ds_lan (062). Không sửa dữ liệu 061–064.
 --
 -- Mô hình:
 --   - Mỗi DANH SÁCH GIẤY nhận thành công (qlvt_ds_lan) là một QUAN SÁT QLVT tại lucKetThucLay. Ghi lịch sử trong CÙNG giao dịch
@@ -27,7 +32,8 @@
 --   - quan sát: lucLay = đúng lucKetThucLay của danh sách, danh sách chưa dọn; không sửa, không xoá;
 --   - bản lịch sử: chèn = mở tại đúng quan sát đang ghi (quan sát đó phải apDung); sửa = CHỈ đóng một lần
 --     (matTaiLanId = lần đang ghi, thayCuoiLanId = quan sát áp dụng ngay trước); mọi cột khác không đổi; bản đã đóng không sửa;
---   - không xoá, không xoá sạch (TRUNCATE) cả hai bảng;
+--   - quan sát và nhật ký xoá: không sửa, không xoá; bản lịch sử: chỉ xoá bản ĐÃ ĐÓNG quá 10 năm, qua qlvt_ls_xoa_qua_han (v3);
+--     không xoá sạch (TRUNCATE) cả ba bảng; qlvt_ls_tai từ chối quan sát cũ hơn mốc xoá (không bảo đảm còn đủ);
 --   - khi ghi, dòng qlvt_ds_lan của lần đó bị khoá FOR SHARE đến hết giao dịch → bước dọn danh sách (UPDATE daDonDong) chạy song
 --     song phải chờ, không thể dọn giữa lúc kiểm và lúc đọc (v2, Codex #1).
 --   GIỚI HẠN (VERIFIED 07/12/2026): ứng dụng nối CSDL bằng vai trò postgres (superuser) → biến giao dịch và trigger chỉ chặn LỖI
@@ -37,18 +43,41 @@
 --   thêm cột vào qlvt_ds_giay KHÔNG tự vào ảnh (ảnh liệt kê tên trường); việc trang chỉ hiện lịch sử tới lần đang công bố
 --   (tầng ứng dụng, dùng qlvt_ls_tai).
 -- Dữ liệu cá nhân: ảnh giấy chứa tên hộ kinh doanh, biển số như qlvt_ds_giay (đã che CMND/CCCD trước khi gửi, danh-sach.ts);
---   khác ds_giay là KHÔNG bị dọn → thời hạn lưu và phạm vi xem phải chốt trước khi ghi dữ liệu thật (câu hỏi C5).
+--   khác ds_giay là không bị dọn theo 062/066 → người dùng chốt 08/12/2026: lưu 10 năm tính từ lúc giấy mất (v3), người xem =
+--   người duyệt đồng bộ + admin (trang đọc là việc riêng, chưa làm).
 --
--- TRIỂN KHAI (Codex #3, #10): (1) chờ không có lượt nhận danh sách; (2) AutoDeploy áp 065 (có pg_dump trước); (3) nếu được duyệt,
---   dựng lại từ danh sách còn giữ theo cuối tệp, kiểm qlvt_ls_quan_sat; (4) bản build gọi qlvt_ls_ghi lên CẢ HAI worker PM2;
---   lượt nhận lọt giữa (2) và (4) chỉ thiếu quan sát của lượt đó (lượt sau mới hơn vẫn áp dụng bình thường; lượt đó có thể
---   ghi bù tay khi nó vẫn mới hơn quan sát mới nhất, không thì là khoảng trống, ghi vào nhật ký triển khai).
--- HOÀN TÁC theo thứ tự: gỡ lời gọi qlvt_ls_ghi khỏi mã → rollback 065 → (nếu cần) 064 → 063 → 062 → 061. Rollback 062 không
+-- TRIỂN KHAI (Codex #3, #10; cập nhật 08/12/2026 QV-07): mã ứng dụng ĐÃ gọi qlvt_ls_ghi, chỉ khi daCai065() thấy dấu '065_v3'
+--   (app/lib/qlvt/danh-sach-may-chu.ts: ghiLichSuGiay, sau chenDong, trước bước dọn; BO_QUA → cảnh báo trả về + auditLog).
+--   Thứ tự: (1) build có mã này lên CẢ HAI worker PM2 (chưa áp 065 thì nhận danh sách như cũ); (2) TẠM DỪNG nhận danh sách
+--   (không ai bấm đồng bộ; có thể thu hồi tạm token) và giữ dừng tới hết bước 4; (3) áp 065 (pg_dump trước; tệp tự giữ khoá
+--   'qlvt_dong_bo' nên chờ lượt nhận đang chạy xong, quá 5 s thì lỗi → chạy lại); (4) nếu được duyệt, dựng lại NGAY theo cuối tệp:
+--   kiểm qlvt_ls_quan_sat còn RỖNG trước khi dựng (khác rỗng = có lượt lọt vào → dừng), mỗi lần một giao dịch giữ cùng khoá,
+--   từng lần phải AP_DUNG; (5) mới mở nhận lại.
+--   4 điểm phải trình (Codex QV-07 vòng 2 #2) ĐÃ CHỐT 08/12/2026 (DECISIONS): CÓ dựng lại; giữ danh sách có dòng thiếu khoá;
+--   người duyệt + admin xem; lưu 10 năm, tự xoá. "Hằng tháng" = tối đa 1 lần/30 ngày, chạy ở lượt nhận danh sách thành công
+--   (Codex 065 v3 #1: không có lượt nhận thì việc xoá trễ theo; tác vụ hẹn giờ riêng trên máy production là HIGH, chưa làm).
+--   Lý do giữ dừng qua bước 4 (Codex QV-07 #1): một lượt nhận mới lọt vào trước khi dựng lại sẽ thành quan sát mới nhất → mọi danh
+--   sách cũ dựng sau đều thành CU_HON, đã ghi bỏ qua thì lệnh dựng lại lần sau cũng bỏ qua → mất hẳn khả năng dựng lại.
+--   Không dựng lại thì bỏ bước 4: lịch sử bắt đầu từ lượt nhận đầu tiên sau bước 3.
+-- KHOẢNG TRỐNG CHẤP NHẬN (Codex QV-07 #2): quan sát BO_QUA không lưu ảnh; danh sách gốc vẫn bị dọn theo 062/066 → trạng thái tại lần
+--   đó không dựng lại được. CU_HON: đã có quan sát mới hơn nên không mất thông tin "hiện tại", chỉ mất điểm giữa. THIEU_KHOA: mất thật
+--   cho lần đó; lặp lại nhiều lần = lịch sử đứng yên (cảnh báo trả về người đẩy + auditLog QLVT_DANH_SACH.lichSu). v3: danh sách
+--   gốc của mọi lần có dòng thiếu khoá (soThieuKhoa > 0, kể cả lần CU_HON) được GIỮ 10 năm (không dọn) → dữ liệu còn để xử lý lại; quan sát BO_QUA vẫn bất biến (xử lý lại cần
+--   bước riêng, cần duyệt).
+-- Tương thích 066 (VT-12 B2): thử bản sao 08/12/2026 áp 061→062→063→064→066→065 (tools/qlvt/thu-065-ban-sao.mjs, kết quả ở
+--   docs/qlvt/NGHIEN_CUU_CSDL_QLVT_BO_SUNG.md §9):
+--   066 dọn danh sách lần chờ duyệt cũ sau khi đã ghi lịch sử → lịch sử còn nguyên; hoàn tác 065 → 066 → 064..061.
+-- HOÀN TÁC theo thứ tự: rollback 065 (xoá cả qlvt_065_phien_ban → daCai065() = false, mã tự thôi gọi; không cần gỡ mã; chạy
+--   lúc không có lượt nhận danh sách) → (nếu cần) 066 → 064 → 063 → 062 → 061. Rollback 062 không
 --   chạy được khi 065 còn (FK vào qlvt_ds_lan). lock_timeout 5s: thất bại do khoá thì chạy lại lúc vắng, kiểm kết quả.
 -- ============================================================================
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- Khoá vận hành chung với mã nhận gói/danh sách/duyệt (KHOA_DONG_BO = 'qlvt_dong_bo', dong-bo-may-chu.ts) (Codex QV-07 vòng 2 #1):
+-- lượt nhận ĐANG chạy giữ khoá này → migration chờ tối đa lock_timeout rồi lỗi (chạy lại lúc vắng), không cài chen giữa một lượt;
+-- trong lúc cài, lượt nhận mới lấy khoá thất bại → trả 503 "đang có phiên đồng bộ khác".
+SELECT pg_advisory_xact_lock(hashtext('qlvt_dong_bo'));
 
 DO $$ BEGIN
   IF to_regprocedure('public.qlvt_061_phien_ban()') IS NULL OR public.qlvt_061_phien_ban() <> '061_v4' THEN
@@ -60,12 +89,13 @@ DO $$ BEGIN
   IF to_regprocedure('public.qlvt_063_phien_ban()') IS NULL OR public.qlvt_063_phien_ban() <> '063_v2' THEN
     RAISE EXCEPTION 'Cần migration 063 (dấu 063_v2) trước 065';
   END IF;
-  IF to_regclass('public.qlvt_ls_quan_sat') IS NOT NULL OR to_regclass('public.qlvt_ls_giay') IS NOT NULL THEN
+  IF to_regclass('public.qlvt_ls_quan_sat') IS NOT NULL OR to_regclass('public.qlvt_ls_giay') IS NOT NULL
+     OR to_regclass('public.qlvt_ls_xoa') IS NOT NULL THEN
     RAISE EXCEPTION 'Đã có bảng lịch sử giấy: migration 065 chỉ cài mới';
   END IF;
 END $$;
 
-CREATE FUNCTION public.qlvt_065_phien_ban() RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT '065_v2'::text $$;
+CREATE FUNCTION public.qlvt_065_phien_ban() RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT '065_v3'::text $$;
 
 -- ============================================================================
 -- Ảnh giấy (phiên bản vân tay 1): ĐÚNG 14 trường nghiệp vụ của qlvt_ds_giay (bỏ lanDongBoId, stt; loai là cột riêng).
@@ -178,7 +208,13 @@ DECLARE
   lan bigint := public.qlvt_ls_dang_ghi();
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    RAISE EXCEPTION 'Bảng % là bằng chứng lịch sử: không xoá', TG_TABLE_NAME;
+    -- v3 (người dùng chốt 08/12/2026: lưu 10 năm, tự xoá hằng tháng): CHỈ hàm qlvt_ls_xoa_qua_han được xoá, và chỉ bản ĐÃ ĐÓNG
+    -- có quan sát "mất" cũ hơn 10 năm. Bản đang mở (giấy còn trên QLVT) không bao giờ bị xoá.
+    IF coalesce(current_setting('qlvt.ls_dang_xoa', true), '') = '1' AND OLD."matTaiLanId" IS NOT NULL
+       AND (SELECT q."lucLay" FROM public.qlvt_ls_quan_sat q WHERE q."lanDongBoId" = OLD."matTaiLanId") < public.qlvt_ls_moc_xoa() THEN
+      RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'Bảng % là bằng chứng lịch sử: chỉ xoá bản đã đóng quá hạn lưu qua qlvt_ls_xoa_qua_han()', TG_TABLE_NAME;
   END IF;
   IF lan IS NULL THEN
     RAISE EXCEPTION 'Lịch sử giấy chỉ ghi qua qlvt_ls_ghi()';
@@ -210,6 +246,82 @@ CREATE TRIGGER qlvt_ls_giay_bv BEFORE INSERT OR UPDATE OR DELETE ON public.qlvt_
   FOR EACH ROW EXECUTE FUNCTION public.qlvt_ls_giay_bv();
 CREATE TRIGGER qlvt_ls_giay_khong_xoa_sach BEFORE TRUNCATE ON public.qlvt_ls_giay
   FOR EACH STATEMENT EXECUTE FUNCTION public.qlvt_bat_bien();
+
+-- ============================================================================
+-- v3: THỜI HẠN LƯU 10 NĂM, TỰ XOÁ HẰNG THÁNG (người dùng chốt 08/12/2026).
+-- Mốc = now() − 10 năm (now() của giao dịch). Chỉ xoá bản ĐÃ ĐÓNG có quan sát "mất" cũ hơn mốc; quan sát (chỉ số đếm) giữ mãi.
+-- "Hằng tháng": mã nhận danh sách gọi qlvt_ls_xoa_qua_han() sau qlvt_ls_ghi trong cùng giao dịch; hàm tự bỏ qua (trả NULL) nếu
+-- lần xoá gần nhất chưa quá 30 ngày → không cần tác vụ hẹn giờ riêng; tháng không có lượt nhận nào thì cũng không có dữ liệu mới.
+-- ============================================================================
+CREATE FUNCTION public.qlvt_ls_moc_xoa() RETURNS timestamptz LANGUAGE sql STABLE AS $$
+  SELECT now() - interval '10 years'
+$$;
+
+CREATE TABLE public.qlvt_ls_xoa (
+  "id"    bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  "luc"   timestamptz NOT NULL DEFAULT now(),
+  "moc"   timestamptz NOT NULL,
+  "soBan" integer     NOT NULL,
+  CONSTRAINT qlvt_lsx_so_chk CHECK ("soBan" >= 0),
+  CONSTRAINT qlvt_lsx_moc_chk CHECK ("moc" < "luc")
+);
+
+CREATE FUNCTION public.qlvt_ls_xoa_bv() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' AND coalesce(current_setting('qlvt.ls_dang_xoa', true), '') = '1' THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Nhật ký xoá lịch sử giấy chỉ ghi qua qlvt_ls_xoa_qua_han(); không sửa, không xoá';
+END $$;
+CREATE TRIGGER qlvt_ls_xoa_bv BEFORE INSERT OR UPDATE OR DELETE ON public.qlvt_ls_xoa
+  FOR EACH ROW EXECUTE FUNCTION public.qlvt_ls_xoa_bv();
+CREATE TRIGGER qlvt_ls_xoa_khong_xoa_sach BEFORE TRUNCATE ON public.qlvt_ls_xoa
+  FOR EACH STATEMENT EXECUTE FUNCTION public.qlvt_bat_bien();
+
+-- Trả số bản đã xoá; NULL = chưa tới hạn (lần xoá gần nhất chưa quá 30 ngày). Luôn ghi nhật ký kể cả khi xoá 0 bản.
+CREATE FUNCTION public.qlvt_ls_xoa_qua_han() RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE
+  moc timestamptz := public.qlvt_ls_moc_xoa();
+  n int;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('qlvt_ls_ghi'));   -- không chen với qlvt_ls_ghi
+  IF EXISTS (SELECT 1 FROM public.qlvt_ls_xoa x WHERE x."luc" > now() - interval '30 days') THEN
+    RETURN NULL;
+  END IF;
+  PERFORM set_config('qlvt.ls_dang_xoa', '1', true);
+  -- Tối đa 50.000 bản mỗi lần (Codex 065 v3 #4): chạy trong giao dịch nhận (hạn 120 s); phần còn lại xoá ở lần sau (vẫn cũ hơn
+  -- mốc sau). Thường ngày mỗi tháng chỉ vài trăm–vài nghìn bản đóng.
+  DELETE FROM public.qlvt_ls_giay s WHERE s."id" IN (
+    SELECT s2."id" FROM public.qlvt_ls_giay s2 JOIN public.qlvt_ls_quan_sat m ON m."lanDongBoId" = s2."matTaiLanId"
+    WHERE m."lucLay" < moc ORDER BY s2."id" LIMIT 50000);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  INSERT INTO public.qlvt_ls_xoa ("moc", "soBan") VALUES (moc, n);
+  PERFORM set_config('qlvt.ls_dang_xoa', '', true);
+  RETURN n;
+END $$;
+
+-- ============================================================================
+-- v3: GIỮ DANH SÁCH GỐC CỦA LẦN THIEU_KHOA trong 10 năm (người dùng chốt 08/12/2026) để còn xử lý lại khi sửa được khoá.
+-- Mã dọn của ứng dụng loại các lần này bằng qlvt_ls_giu_ds(); trigger dưới là chốt chặn cuối (dọn nhầm → lỗi, cả lượt hoàn tác).
+-- Lưu ý dung lượng: mỗi danh sách ~16.000 dòng; THIEU_KHOA lặp mỗi lần đồng bộ thì danh sách giữ lại tăng theo (theo dõi
+-- bằng: SELECT count(*) FROM qlvt_ls_quan_sat WHERE "soThieuKhoa" > 0). Danh sách đến muộn bị từ chối QUA_CU (066) thì không được
+-- nhận nên không có quan sát, không được giữ — người đẩy được báo đồng bộ lại (Codex 065 v3 #3, chấp nhận: không sửa 066).
+-- ============================================================================
+CREATE FUNCTION public.qlvt_ls_giu_ds(p_lan bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
+  -- Theo soThieuKhoa, KHÔNG theo mã lý do: lần vừa cũ (CU_HON, xét trước) vừa thiếu khoá cũng được giữ (Codex 065 v3 #2).
+  SELECT EXISTS (SELECT 1 FROM public.qlvt_ls_quan_sat q WHERE q."lanDongBoId" = p_lan
+                 AND q."soThieuKhoa" > 0 AND q."lucLay" >= public.qlvt_ls_moc_xoa())
+$$;
+
+CREATE FUNCTION public.qlvt_ds_lan_giu_thieu_khoa() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."daDonDong" AND NOT OLD."daDonDong" AND public.qlvt_ls_giu_ds(OLD."lanDongBoId") THEN
+    RAISE EXCEPTION 'Danh sách lần % có dòng thiếu khoá (THIEU_KHOA): giữ 10 năm để xử lý lại, không dọn', OLD."lanDongBoId";
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER qlvt_ds_lan_giu_thieu_khoa BEFORE UPDATE OF "daDonDong" ON public.qlvt_ds_lan
+  FOR EACH ROW EXECUTE FUNCTION public.qlvt_ds_lan_giu_thieu_khoa();
 
 -- ============================================================================
 -- Ghi một quan sát. Gọi trong CÙNG giao dịch nhận danh sách (sau khi chèn qlvt_ds_giay của lần đó), một lần cho mỗi lần.
@@ -315,6 +427,10 @@ BEGIN
   ELSIF ly_do <> 'AP_DUNG' THEN
     RAISE EXCEPTION 'Lần % không được áp dụng vào lịch sử (%): trạng thái không xác định', p_lan, split_part(ly_do, ':', 1)
       USING ERRCODE = 'no_data_found';
+  ELSIF EXISTS (SELECT 1 FROM public.qlvt_ls_xoa x JOIN public.qlvt_ls_quan_sat q ON q."lanDongBoId" = p_lan
+                WHERE q."lucLay" < x."moc") THEN
+    -- v3: đã xoá bản đóng có "mất" trước mốc x.moc → trạng thái tại quan sát cũ hơn mốc không còn đủ.
+    RAISE EXCEPTION 'Lần % cũ hơn mốc xoá theo thời hạn lưu 10 năm: trạng thái không bảo đảm còn đủ', p_lan USING ERRCODE = 'no_data_found';
   END IF;
   RETURN QUERY
   WITH o AS (SELECT q."lucLay", q."lanDongBoId" FROM public.qlvt_ls_quan_sat q WHERE q."lanDongBoId" = p_lan AND q."apDung"),
@@ -330,7 +446,8 @@ BEGIN
 END $$;
 
 COMMENT ON TABLE public.qlvt_ls_quan_sat IS 'VT-12: mỗi danh sách giấy QLVT nhận được là một quan sát; apDung = false khi không mới hơn (CU_HON) hoặc có dòng thiếu khoá (THIEU_KHOA) (migration 065)';
-COMMENT ON TABLE public.qlvt_ls_giay IS 'VT-12: lịch sử giấy QLVT theo (khoá, ảnh, số bản), bất biến trừ một lần đóng; trạng thái tại một quan sát: qlvt_ls_tai(lan); không bị dọn (migration 065)';
+COMMENT ON TABLE public.qlvt_ls_giay IS 'VT-12: lịch sử giấy QLVT theo (khoá, ảnh, số bản), bất biến trừ một lần đóng; trạng thái tại một quan sát: qlvt_ls_tai(lan); bản đã đóng quá 10 năm tự xoá qua qlvt_ls_xoa_qua_han (migration 065 v3)';
+COMMENT ON TABLE public.qlvt_ls_xoa IS 'VT-12: nhật ký mỗi lần xoá bản lịch sử giấy quá hạn lưu 10 năm (mốc, số bản); không sửa, không xoá (migration 065 v3)';
 
 COMMIT;
 
@@ -343,5 +460,8 @@ COMMIT;
 --   Lấy danh sách:  SELECT l."lanDongBoId" FROM public.qlvt_ds_lan l WHERE NOT l."daDonDong"
 --                     AND NOT EXISTS (SELECT 1 FROM public.qlvt_ls_quan_sat q WHERE q."lanDongBoId" = l."lanDongBoId")
 --                   ORDER BY l."lucKetThucLay", l."lanDongBoId";
---   Với từng mã:    BEGIN; SELECT public.qlvt_ls_ghi(<mã>); COMMIT;
+--   Trước khi dựng:  SELECT count(*) FROM public.qlvt_ls_quan_sat;  phải = 0 — khác 0 nghĩa là đã có lượt nhận lọt vào sau khi áp
+--                    065 → DỪNG, không dựng (danh sách cũ sẽ thành CU_HON), báo lại người duyệt (Codex QV-07 vòng 2 #1).
+--   Với từng mã:    BEGIN; SET LOCAL lock_timeout = '5s'; SELECT pg_advisory_xact_lock(hashtext('qlvt_dong_bo'));
+--                   SELECT public.qlvt_ls_ghi(<mã>); COMMIT;     -- kết quả phải là AP_DUNG; BO_QUA thì dừng, xem lyDo.
 -- ============================================================================
