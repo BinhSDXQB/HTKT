@@ -123,6 +123,7 @@ Ngày 08/12/2026. Người dùng yêu cầu: "từ prompt này hãy ưu tiên QL
 ### QV-10 · Nghiên cứu 5 trang khung tĩnh
 - Chỉ khảo sát: TTHC thuộc Phòng QLVT theo QĐ 331 mục 9 + bộ TTHC hiện hành; chọn 1 mảng có hồ sơ thật nhiều nhất; đề xuất bảng dữ liệu.
 - **Nghiệm thu:** tài liệu nghiên cứu có căn cứ còn hiệu lực (mốc 01/07/2026), người dùng chọn mảng làm trước.
+- **Trạng thái 08/12/2026: ĐÃ NGHIÊN CỨU; người dùng CHỌN bến xe làm trước.** Tài liệu `docs/qlvt/QV10_NGHIEN_CUU_5_TRANG_KHUNG.md` (bản 2 sau Codex 11 điểm, đều đúng, đã sửa). Chưa xếp hạng được theo số hồ sơ (không mảng nào có số hồ sơ thật); đề xuất thí điểm **bến xe** theo độ sẵn sàng dữ liệu (danh sách 62 dòng thiếu số/ngày QĐ công bố, báo cáo tháng thật của trung tâm bến xe), đợt đầu chỉ danh mục + QĐ. Căn cứ TT 36/2024 và sửa đổi chưa có trong kho: NEED_VERIFICATION.
 
 ## 3b. Đối chiếu yêu cầu V17 cho QLVT (đọc lại toàn văn V17, 08/12/2026)
 | Điều V17 | Yêu cầu | Áp vào QLVT | Nhãn |
