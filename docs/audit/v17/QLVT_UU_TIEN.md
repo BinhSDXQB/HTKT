@@ -90,6 +90,22 @@ Ngày 08/12/2026. Người dùng yêu cầu: "từ prompt này hãy ưu tiên QL
 ### QV-08 · Chatbot pack QLVT
 - Tool chỉ đọc: số tổng hợp lần công bố mới nhất, số giấy sắp hết hạn theo loại, tra một biển số (chỉ Phòng QLVT + lãnh đạo). Không tool ghi.
 - **Nghiệm thu:** tài khoản ngoài phòng không thấy tool (kiểm phía máy chủ như cơ chế hiện có); số khớp trang; không lộ dữ liệu cá nhân hộ kinh doanh ngoài phòng.
+- **Trạng thái 08/12/2026: ĐÃ LÀM, đã commit trên nhánh ai-content-m1, CHƯA push, CHƯA triển khai.** Ba tool `tong_quan_so_lieu_qlvt`, `giay_qlvt_sap_het_han`, `tra_cuu_bien_so_qlvt` ở `app/lib/chatbot/qlvt-tools.ts` (thuần) + `qlvt-tools-may-chu.ts` (đọc CSDL); `route.ts` chỉ thêm 3 chỗ (nhập, nối tool khi `duocQlvt`, rẽ nhánh trong `executeTool`).
+  - Quyền: `coTheXem` (= trang Số liệu QLVT: Phòng QLVT, lãnh đạo Sở, quản trị), loại thêm tài khoản phường/xã. Hai lớp: tool chỉ gửi cho mô hình khi có quyền; khi chạy kiểm lại, không quyền thì không đọc gì.
+  - Số khớp trang: trang và tool dùng chung `lib/qlvt/tong-quan.ts` (`soThe`, `hetHanTuGoi`) và `demHetHan` (đã hiệu chỉnh khi đã cài 063, kèm số gốc khi khác).
+  - Dữ liệu cá nhân (người dùng CHỐT 08/12/2026: giữ như hiện tại, tra biển số vẫn qua AI): kết quả tool đi ra dịch vụ AI bên ngoài và vào nhật ký chatbot, nên KHÔNG trả MST, chỉ trả tên đơn vị cho doanh nghiệp/HTX; hộ kinh doanh và chưa phân loại chỉ ghi loại, xem tên trên trang Danh sách giấy. Tra biển số khớp đúng cả biển (không tra một phần), ghi `audit_logs` `QLVT_XEM_DS` (nguồn chatbot, không ghi biển số) trước khi trả; ghi lỗi thì không trả.
+  - Bằng chứng: `lib/chatbot/qlvt-tools.test.ts` 18/18; `npm test` 546/546; `tools/qlvt/thu-qv08-chatbot-ban-sao.mjs` trên bản sao 31/31 (bản sao trả về như cũ, không sót nhật ký thử); ESLint 0 lỗi; kiểm kiểu tệp đổi 0 lỗi.
+  - Codex 1 vòng (cấp M), đã tự kiểm chứng từng điểm:
+
+    | # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+    |---|---|---|---|---|
+    | 1 | Câu trả lời nối tiếp (không gọi tool) nhắc lại số QLVT/biển số, được LIKE → thành "gợi ý đã học" chèn vào prompt người phòng khác | HIGH | ĐÚNG: `getLearnedKnowledge` chỉ lọc `toolsUsed` rỗng; bộ lọc `MAU_DU_KIEN_DONG` không chặn số đếm, biển số | Đã sửa: thêm mẫu QLVT/biển số vào `MAU_DU_KIEN_DONG`; test |
+    | 2 | Lịch sử 90 phút vẫn chứa câu trả lời QLVT nếu người dùng vừa mất quyền | LOW (Codex xếp HIGH) | ĐÚNG về cơ chế, nhưng chỉ là chính người đó xem lại thứ họ đã được xem trong 90 phút; cơ chế lịch sử có sẵn, áp cho mọi tool | Không sửa; ghi nhận |
+    | 3 | Biển số + số giấy + ngày của xe hộ kinh doanh vẫn đi ra dịch vụ AI và nhật ký chatbot (định danh gián tiếp) | Người dùng quyết | ĐÚNG | Người dùng chốt 08/12: GIỮ như hiện tại (đã ẩn tên hộ KD, MST); không làm phương án bỏ qua AI |
+    | 4 | Tên đơn vị/số giấy/cửa khẩu từ QLVT nối nguyên văn → chèn chỉ thị | MEDIUM | ĐÚNG (chưa thấy dữ liệu độc) | Đã sửa: `chuDuLieu` bỏ xuống dòng, markdown, ký tự ẩn, cắt độ dài; hướng dẫn mô hình coi là dữ liệu; test |
+    | 5 | Loại chỉ có giấy bổ sung tay không ghi "gốc 0" | LOW | ĐÚNG | Đã sửa; test |
+
+  - NOT_RUN: hỏi thật qua giao diện chatbot (cần build + dịch vụ AI); CSDL thật chưa có lần công bố nào nên hiện tool sẽ trả "chưa có lần công bố"; đo thời gian tra biển số trên danh sách thật cỡ 16.000 giấy (chạy `sqlNguon` áp hiệu chỉnh cho 4 loại).
 
 ### QV-09 · Vận hành VT-05
 - Cài tiện ích 1.2.0 trên máy cán bộ (người dùng làm, Claude hướng dẫn); vai trò CSDL riêng cho kênh đồng bộ (chỉ ghi bảng `qlvt_*`); giới hạn kích thước/tần suất tại IIS.

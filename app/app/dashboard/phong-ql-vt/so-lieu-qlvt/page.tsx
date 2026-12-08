@@ -11,6 +11,7 @@ import {
 import { daCai062, docDsHienHanh, demHetHan, type DsHienHanh } from '@/lib/qlvt/danh-sach-may-chu'
 import { LOAI_GIAY, TEN_LOAI_GIAY, ngayVn, type LoaiGiay } from '@/lib/qlvt/danh-sach'
 import { daCai063, demHieuChinh } from '@/lib/qlvt/hieu-chinh-may-chu'
+import { THE_CU, soThe, hetHanTuGoi } from '@/lib/qlvt/tong-quan'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { LayTuQlvt } from '@/components/qlvt/lay-tu-qlvt'
 import { CotNgang, CotThang } from '@/components/qlvt/bieu-do-qlvt'
@@ -26,8 +27,6 @@ const gio = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia
 const GOC = '/dashboard/phong-ql-vt/so-lieu-qlvt'
 const DS = `${GOC}/danh-sach`
 
-/** Thẻ của gói cũ (v2, không có TH_*). */
-const THE_CU = ['DV_HL', 'GPKD_HL', 'PH_XT_HL', 'PH_HD_HL', 'PH_CD_HL', 'PH_TX_HL', 'PH_DL_HL', 'LV_HL', 'TB_HL']
 /** Nhóm chuỗi cấp mới theo tháng. */
 const NHOM_THANG: { ma: string; ten: string; mau: string; gom: (ct: string) => boolean }[] = [
   { ma: 'PH', ten: 'Phù hiệu cấp mới', mau: 'bg-emerald-500', gom: (c) => c.startsWith('PH_') && c !== 'PH_DL' },
@@ -110,9 +109,8 @@ export default async function SoLieuQlvtPage() {
   }))
 
   // Gồm cả biển hiệu xe du lịch (DL) để thẻ khớp đúng tab PH của danh sách khi bấm vào (Codex VT-07 #15).
-  const phuHieu = MA_PHU_HIEU.reduce((a, x) => a + v(`PH_${x}_HL`), 0)
-  const tongQT = LINH_VUC_QT.reduce((a, x) => a + v(`TH_QT_${x}`), 0)
-  const tongLV = LINH_VUC_QT.reduce((a, x) => a + v(`TH_LV_${x}`), 0)
+  // QV-08: cùng hàm với tool chatbot (lib/qlvt/tong-quan.ts) để hai nơi ra một số.
+  const { phuHieu, tongQT, tongLV } = soThe(v)
   // Số còn hạn theo ngày (từ danh sách): QLVT không tự chuyển giấy quá hạn sang hết hiệu lực.
   const conHan = (l: LoaiGiay) => { const r = hetHan?.theoLoai.get(l); return r ? ` · còn hạn theo ngày: ${so(r.con)}${r.khong ? ` (gồm ${so(r.khong)} không ghi hạn)` : ''}` : '' }
 
@@ -290,14 +288,6 @@ export default async function SoLieuQlvtPage() {
       )}
     </KhungTrang>
   )
-}
-
-/** Sắp hết hạn tính tại lúc chụp từ số của gói (khi chưa có danh sách). QT không có số này trong gói. */
-function hetHanTuGoi(l: LoaiGiay, v: (k: string) => number): { qua: number | null; d30: number | null; d60: number | null; d90: number | null } {
-  const coSo = l === 'PH' ? MA_PHU_HIEU.map((x) => `PH_${x}`) : l === 'GPKD' ? ['GPKD'] : l === 'LV' ? ['LV'] : []
-  if (!coSo.length) return { qua: null, d30: null, d60: null, d90: null }
-  const c = (h: string) => coSo.reduce((a, x) => a + v(`${x}_${h}`), 0)
-  return { qua: c('QUA_HAN_CON_HL'), d30: c('HH30'), d60: c('HH60'), d90: c('HH90') }
 }
 
 function The({ ten, so: n, phu, href }: { ten: string; so: number; phu?: string; href?: string }) {

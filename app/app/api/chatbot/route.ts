@@ -16,6 +16,8 @@ import { chuanHoaPhanTramVuotKhung, fmtSo } from '@/lib/luong'
 
 import { aiChat, laLoiHetHanMuc, laLoiDichVuAI, AI_CHAT_MODEL, AI_TEN_NHA_CUNG_CAP } from '@/lib/ai/cau-hinh'
 import { nhanDienYDinh, lamSachChoNguoiDoc, goiYCauHoi, TOOL_KHONG_AI } from '@/lib/chatbot/tra-loi-khong-ai'
+import { TOOLS_QLVT, TEN_TOOL_QLVT, HUONG_DAN_QLVT, chayToolQlvt } from '@/lib/chatbot/qlvt-tools'
+import { nguonQlvt } from '@/lib/chatbot/qlvt-tools-may-chu'
 
 // Model chat — đổi được qua .env (OPENAI_CHAT_MODEL) mà không phải sửa code.
 // Mặc định gpt-4.1: bám sát dữ liệu tool và trích dẫn pháp lý chính xác hơn hẳn
@@ -655,6 +657,8 @@ async function canhBaoSoHieuLa(cauHoi: string, doanTrich: string): Promise<strin
 
 async function executeTool(name: string, args: Record<string, string>, ctx: ToolCtx): Promise<string> {
   try {
+    // QV-08: tool QLVT chỉ đọc — tự kiểm quyền Phòng QLVT/lãnh đạo bên trong, không quyền thì không đọc gì.
+    if (TEN_TOOL_QLVT.has(name)) return await chayToolQlvt(name, args, nguonQlvt(ctx.user))
     if (name === 'tim_can_bo') {
       const tuKhoa = args.tu_khoa || ''
       // Tra theo SĐT: bỏ ký tự không phải số để khớp dù gõ có/không số 0 đầu, có dấu cách
@@ -1856,6 +1860,8 @@ const MAU_DU_KIEN_DONG: RegExp[] = [
   /\d[\d.,]{5,}\s*(đ|đồng|vnđ)/i,                   // số tiền
   /\d{1,2}\/\d{1,2}\/\d{4}/,                        // ngày cụ thể
   /\b(cccd|căn cước|số điện thoại|0\d{9})\b/i,
+  // QV-08 (Codex #1): câu trả lời về số liệu QLVT/biển số chỉ Phòng QLVT được xem — không thành "gợi ý" cho người khác.
+  /qlvt|biển số|phù hiệu|biển hiệu|liên vận|giấy phép (kinh doanh )?vận tải|\b\d{2}[a-z]{1,2}\s*[-.]?\s*\d{3}\.?\d{1,2}\b/i,
 ]
 
 /**
@@ -2167,9 +2173,14 @@ export async function POST(req: NextRequest) {
     ]
 
     // Lọc tools theo quyền
-    const allowedTools = isWardUser
-      ? tools.filter(t => !SO_ONLY_TOOLS.has((t as { function?: { name?: string } }).function?.name ?? ''))
-      : tools
+    // QV-08: tool QLVT chỉ gửi cho mô hình khi người dùng thuộc Phòng QLVT/lãnh đạo Sở/quản trị (kiểm lại khi chạy tool).
+    const duocQlvt = !isWardUser && (await nguonQlvt(user).coQuyen().catch(() => false))
+    const allowedTools = [
+      ...(isWardUser
+        ? tools.filter(t => !SO_ONLY_TOOLS.has((t as { function?: { name?: string } }).function?.name ?? ''))
+        : tools),
+      ...(duocQlvt ? TOOLS_QLVT : []),
+    ]
 
     // Ngữ cảnh thời gian thực — để model hiểu "tháng này", "tháng sau", "quý này", "năm nay"
     const now = new Date()
@@ -2187,7 +2198,8 @@ export async function POST(req: NextRequest) {
     // Thêm chú thích vào system prompt nếu là phường/xã
     const systemPrompt = (isWardUser
       ? SYSTEM_PROMPT + '\n\nLƯU Ý: Người dùng là tài khoản phường/xã. Chỉ hỗ trợ: hướng dẫn nhập dữ liệu, báo cáo, tra cứu mã đơn vị hành chính (tra_cuu_dvhc), và tra cứu lãnh đạo/trưởng phòng kinh tế các xã/phường (tra_cuu_lanh_dao_xa). KHÔNG trả lời câu hỏi về nhân sự nội bộ Sở, lương, sơ đồ tổ chức, sinh nhật cán bộ Sở.'
-      : SYSTEM_PROMPT + '\n\nBạn cũng có thể tra cứu mã đơn vị hành chính (ĐVHC) của 78 phường/xã tỉnh Quảng Trị qua tool tra_cuu_dvhc.') + dateContext
+      : SYSTEM_PROMPT + '\n\nBạn cũng có thể tra cứu mã đơn vị hành chính (ĐVHC) của 78 phường/xã tỉnh Quảng Trị qua tool tra_cuu_dvhc.') +
+      (duocQlvt ? HUONG_DAN_QLVT : '') + dateContext
 
     // Học hỏi từ người dùng: chèn các câu trả lời đã được xác nhận đúng (LIKE) tương tự câu hỏi hiện tại
     const learned = await getLearnedKnowledge(question, isWardUser)
