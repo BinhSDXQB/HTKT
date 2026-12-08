@@ -95,13 +95,81 @@ Chất lượng danh sách (VERIFIED): tên lặp với mã khác nhau (Nam Ba �
 | QĐ 331/QĐ-SXD ngày 05/9/2025, mục 9 | QLVT hướng dẫn, kiểm tra xây dựng và công bố bến xe, điểm đỗ taxi, điểm đón trả khách | Hiệu lực | Hiệu lực | Nguồn thứ cấp: ma trận QLVT_KHAO_SAT_V11.md §3 (V11 ghi đã đọc bản `G:\My Drive\Tailieu_VBPL\QĐ 331.pdf`); QV-10 chưa đọc lại bản gốc |
 | NĐ 158/2024/NĐ-CP | Hoạt động vận tải đường bộ | Hiệu lực (bản gốc, chưa có sửa đổi của NĐ 218) | Hiệu lực, đã sửa bởi NĐ 218 | Có trong kho; QV-10 chưa đối chiếu điều nào về bến xe |
 | NĐ 218/2026/NĐ-CP (ký 19/6/2026) | Sửa NĐ 158; thay "Sở GTVT" bằng "Sở Xây dựng" (Đ38 k3) | **Chưa có hiệu lực** (từ 10/8/2026) | Hiệu lực | Khảo sát V11 §4.3 đọc bản Công báo trong kho |
-| TT 36/2024/TT-BGTVT ngày 15/11/2024 | Hoạt động bến xe…; trình tự, thủ tục đưa bến xe vào khai thác; chế độ báo cáo của bến xe | Hiệu lực (đã sửa bởi TT 72/2025; phần sửa bởi TT 24/2026 tuỳ điều) | Hiệu lực | **Chưa có trong kho → NEED_VERIFICATION** từng điều, khoản, mẫu. Báo cáo tháng của trung tâm dẫn văn bản này (không chứng minh nội dung) |
-| TT 72/2025/TT-BXD ngày 31/12/2025 | Sửa một số điều TT 36/2024 | Hiệu lực | Hiệu lực | Có thật: bản PDF trên moc.gov.vn, vbpl.moj.gov.vn (tìm kiếm 08/12/2026); nội dung chưa đọc |
-| TT 24/2026/TT-BXD ngày 20/5/2026 | Sửa nhiều thông tư để phân cấp, cắt giảm TTHC; hiệu lực 01/6/2026, chương VII–VIII từ 01/7/2026 | Hiệu lực | Hiệu lực | Có thật trên moc.gov.vn. Có sửa TT 36/2024 hay không: **chưa tự xác minh** — Codex dẫn VBHN 29/VBHN-BXD (chú thích tại Điều 15); tìm kiếm 08/12 có thấy tệp `BXD_29-VBHN-BXD_12062026.pdf` trên moc.gov.vn nhưng chưa đọc |
+| TT 36/2024/TT-BGTVT ngày 15/11/2024 | Hoạt động bến xe…; trình tự, thủ tục đưa bến xe vào khai thác; chế độ báo cáo của bến xe | Hiệu lực (đã sửa bởi TT 72/2025; phần sửa bởi TT 24/2026 tuỳ điều) | Hiệu lực | **Đã đọc bản gốc 15/11/2024** (người dùng tải về `G:\My Drive\Tailieu_VBPL\36_2024_TT-BGTVT_633950.docx` 08/12/2026), xem §4.1. Phần sửa đổi của TT 72/2025, TT 24/2026 vẫn NEED_VERIFICATION |
+| TT 72/2025/TT-BXD ngày 31/12/2025 | Sửa một số điều TT 36/2024 | Hiệu lực (từ ngày ký 31/12/2025, Đ23 k1) | Hiệu lực | **Đã đọc** bản trong `G:\My Drive\Tailieu_VBPL\QLVT\72_2025_TT-BXD_690876.docx` (nguồn thứ cấp, chưa đối chiếu Công báo), xem §4.1 |
+| TT 24/2026/TT-BXD ngày 20/5/2026 | Sửa nhiều thông tư để phân cấp, cắt giảm TTHC. **Chương V (Đ14, Đ15) sửa tiếp Đ38 k3b và k6a,b của TT 36** (đã được TT 72 sửa) | Hiệu lực (Chương V từ 01/6/2026; chỉ chương VII–VIII từ 01/7/2026) | Hiệu lực | **Đã đọc** bản `G:\My Drive\Tailieu_VBPL\24_2026_TT-BXD_707066.docx` (nguồn thứ cấp, chưa đối chiếu Công báo), xem §4.1 |
 | QCVN 45:2024/BGTVT (kèm TT 56/2024/TT-BGTVT) | Quy chuẩn bến xe khách, phân loại bến | Hiệu lực (INFERRED) | Hiệu lực (INFERRED) | TT 56/2024 có trong kho; chưa đối chiếu tiêu chí, chưa kiểm sửa đổi |
 | QĐ công bố TTHC lĩnh vực đường bộ của Bộ XD; QĐ công bố của UBND tỉnh | Danh mục TTHC cấp tỉnh về bến xe, thời hạn, thành phần hồ sơ | UNKNOWN | UNKNOWN | Chưa đọc (tìm kiếm có kết quả "QĐ 2503/QĐ-BXD 31/12/2025") |
 
 Không kết luận văn bản nào trong bảng đã hết hiệu lực. Trước khi thiết kế chi tiết (mẫu quyết định, thời hạn, thành phần hồ sơ, chế độ báo cáo) **phải** nạp vào kho và đối chiếu bản gốc: TT 36/2024 + các bản sửa (hoặc VBHN), QĐ công bố TTHC của Bộ và của tỉnh, QĐ 331 (skill `ra-soat-vbpl`). Không ghi thời hạn hay thành phần hồ sơ nào vào mã khi chưa đối chiếu.
+
+### 4.1. Đối chiếu TT 36/2024 bản gốc (08/12/2026)
+
+Nguồn: tệp người dùng tải về, đọc bằng `tools/doc_reader.py`. Tên tệp có số hiệu kiểu trang tra cứu văn bản, tức là **nguồn thứ cấp**: chưa đối chiếu với Công báo. Đây là **bản gốc ban hành 15/11/2024**, hiệu lực 01/01/2025 (Đ47 k1), **chưa gồm** phần sửa của TT 72/2025 và TT 24/2026 (nếu có). Mọi dòng dưới đây là VERIFIED theo bản gốc này, chưa phải văn bản hiện hành.
+
+| Nội dung | Điều khoản | Ảnh hưởng đến thiết kế (PROPOSED) |
+|---|---|---|
+| Sở công bố, công bố lại việc đưa bến xe khách vào khai thác; công bố tạm ngừng, chấm dứt hoạt động. Tạm ngừng/chấm dứt phải công bố trước thời điểm đó **tối thiểu 90 ngày**. Văn bản công bố gửi Cục Đường bộ VN và đăng trên trang thông tin điện tử của Sở | Đ37 k4a | Loại QĐ: công bố, công bố lại, tạm ngừng, chấm dứt. Cảnh báo nếu ngày tạm ngừng/chấm dứt < ngày ký + 90 ngày. Lưu ngày gửi Cục, ngày đăng trang Sở |
+| Hồ sơ công bố lần đầu: 6 thành phần (văn bản đề nghị theo Phụ lục VII; chấp thuận đấu nối; bản vẽ mặt bằng; QĐ cho phép đầu tư + biên bản nghiệm thu; bản đối chiếu QCVN theo Phụ lục VIII; quy chế quản lý khai thác). Nộp trực tiếp, bưu chính hoặc trực tuyến | Đ38 k1–2 | Danh mục thành phần hồ sơ (nếu sau này làm luồng hồ sơ) |
+| Thời hạn lần đầu: **10 ngày** (văn bản không ghi "làm việc") từ khi nhận đủ hồ sơ để kiểm tra, lập biên bản; không đạt thì thông báo trong 02 ngày làm việc; đạt thì ra QĐ trong 05 ngày làm việc theo Phụ lục X | Đ38 k3a–b | Chưa ghi vào mã: thời hạn có thể đã bị TT 24/2026 (cắt giảm TTHC) sửa |
+| QĐ công bố **có hiệu lực từ ngày ký, giá trị không thời hạn** | Đ38 k3c | Không suy ra "hết hạn" cho QĐ công bố |
+| Công bố lại khi (a) cải tạo làm thay đổi tiêu chí phân loại, (b) thay đổi đơn vị kinh doanh dịch vụ bến xe. Hồ sơ theo Phụ lục XI; kiểm tra trong 05 ngày làm việc, ra QĐ trong 03 ngày làm việc | Đ38 k4–6 | Khớp hướng §5 mục 2: lịch sử đơn vị khai thác; mỗi lần đổi đơn vị có một QĐ công bố lại |
+| Mẫu QĐ (Phụ lục X): tên bến, **mã số**, đơn vị kinh doanh dịch vụ bến xe, vị trí, điện thoại, tổng diện tích đất, diện tích bãi đỗ xe chờ đón khách/xếp hàng, diện tích bãi đỗ phương tiện khác, diện tích phòng chờ (bến khách), **loại bến** theo QCVN, căn cứ QCVN và biên bản kiểm tra | Phụ lục X | Các cột của bảng QĐ. Diện tích lưu theo từng QĐ, không ghi đè: khớp vấn đề diện tích lệch giữa các nguồn ở §3.2 |
+| **Mâu thuẫn trong văn bản**: Điều 2 của mẫu Phụ lục X có "hiệu lực từ ngày … đến ngày …", trái với Đ38 k3c "không thời hạn" | Phụ lục X Đ2 và Đ38 k3c | Lưu ngày hết hiệu lực dạng tuỳ chọn; để trống thì là không thời hạn. Nếu QĐ thật có ghi ngày hết hiệu lực thì hỏi phòng |
+| Bến xe hàng: **đơn vị tự công bố** (theo Phụ lục IX, X) rồi gửi văn bản đến Sở trước khi khai thác; Sở tiếp nhận và công bố danh mục bến xe hàng trên trang thông tin điện tử | Đ39 k2, Đ40 | Bến xe hàng không có QĐ của Sở; dùng loại bản ghi "Sở tiếp nhận văn bản tự công bố". Không dùng chung quy tắc suy ra tình trạng với bến xe khách |
+| Báo cáo của bến xe: **hằng tháng**, trước ngày 20 tháng sau, số liệu chốt từ ngày 01 đến cuối tháng; mẫu Phụ lục XIV–XVI. Ngoài ra bến xe khách báo cáo định kỳ ngày 15/12 hằng năm và báo cáo đột xuất | Đ46 k1, Đ37 k1h | Khớp báo cáo tháng 10/2026 ở §3.2. Hạn nộp = ngày 20 tháng sau, dùng để cảnh báo nộp muộn |
+| Sở báo cáo Cục Đường bộ VN hằng năm trước 20/12, số liệu chốt từ 01/12 năm trước đến 30/11; mẫu Phụ lục XVII | Đ46 k2 | Bảng tổng hợp năm có thể sinh từ báo cáo tháng (làm sau) |
+| Bến xe khách phải dùng phần mềm quản lý bến xe khách và cấp tài khoản cho cơ quan quản lý khi được yêu cầu; Sở khai thác dữ liệu phần mềm này | Đ37 k1e, Đ45 k5 | Có thể là nguồn dữ liệu xe xuất bến; ngoài phạm vi đợt đầu |
+
+Văn bản gốc dùng tên "Sở Giao thông vận tải". Việc chuyển thành Sở Xây dựng trong TT 36: UNKNOWN (NĐ 218 chỉ sửa NĐ 158; TT 72/2025 chưa đọc).
+
+**Phần TT 72/2025 và TT 24/2026 sửa (đã đọc 08/12/2026: TT 72 Đ1–Đ2, Đ23, Đ25; TT 24 Chương V Đ14–Đ15, hiệu lực, chuyển tiếp). Cột cuối là quy định đang áp dụng tại mốc 01/07/2026 và hiện nay:**
+
+| Nội dung | Bản gốc TT 36 | Sau TT 72/2025 (từ 31/12/2025) | **Sau TT 24/2026 (từ 01/6/2026) = hiện hành** |
+|---|---|---|---|
+| Cơ quan | Sở Giao thông vận tải | **Sở Xây dựng** (Đ2 k3 thay cụm từ tại Đ37 k1h,i và k4; Đ38; Đ39; Đ40; Đ45; Đ46) | Sở Xây dựng |
+| Công bố lần đầu: kiểm tra, lập biên bản | 10 ngày | **05 ngày làm việc** | 05 ngày làm việc (không sửa) |
+| Không đạt: thông báo | 02 ngày làm việc | 02 ngày làm việc (giữ) | 02 ngày làm việc; nay so với "tiêu chí phân loại **theo hồ sơ đề nghị**" |
+| Đạt: ra QĐ | 05 ngày làm việc | **03 ngày làm việc** | 03 ngày làm việc (Đ14 viết lại câu, giữ số ngày) |
+| Công bố lại: kiểm tra / ra QĐ | 05 / 03 ngày làm việc | **03 / 03 ngày làm việc** | **02 / 02 ngày làm việc** (Đ15); không đạt vẫn thông báo trong 02 ngày làm việc |
+| Trả kết quả | — | **Bản giấy và bản điện tử hợp lệ, tích hợp trên VNeID** (Đ38 k3d, k6c mới) | Giữ (TT 24 không sửa k3d, k6c) |
+| QĐ cho phép đầu tư trong hồ sơ | Không nói loại bản | Bản chính, bản sao chứng thực, bản sao điện tử từ sổ gốc/chứng thực, hoặc bản sao kèm bản chính | Giữ |
+| Mẫu đơn đề nghị | Phụ lục VII, XI | **Mẫu số 01, 02 Phụ lục I TT 72/2025** | Giữ |
+| QĐ công bố | Không thời hạn | Không thời hạn (giữ nguyên câu) | Không thời hạn |
+| Chuyển tiếp | — | Hồ sơ nộp trước 31/12/2025 chưa giải quyết thì giải quyết theo TT 36 bản gốc (Đ25 k1) | Hồ sơ đã tiếp nhận trước 01/6/2026 giải quyết theo quy định có hiệu lực lúc tiếp nhận |
+
+Các thời hạn trong bảng §4.1 phía trên là **bản gốc, đã bị thay**; dùng cột cuối bảng này. Hồ sơ phải tính thời hạn theo **ngày tiếp nhận** (quy định chuyển tiếp của cả hai thông tư), nên khi làm luồng hồ sơ cần lưu ngày tiếp nhận và bộ thời hạn áp dụng.
+
+Còn phải đối chiếu trước khi ghi thời hạn hoặc thành phần hồ sơ vào mã: Công báo hoặc VBHN chính thức của chuỗi TT 36 → TT 72 → TT 24 (ba tệp đang dùng là nguồn thứ cấp); văn bản nào sửa TT 36 sau 20/5/2026 (chưa tìm); TT 09/2025/TT-BXD (TT 72 bãi bỏ Đ27, Đ28 của văn bản này; chưa rõ có liên quan bến xe); QĐ công bố TTHC của Bộ và của tỉnh.
+
+### 4.2. Hồ sơ mẫu trong `G:\My Drive\Tailieu_VBPL\QLVT` (đọc 08/12/2026)
+
+Hai tệp là **của Sở Xây dựng Thanh Hóa** (tham khảo cách làm, không phải hồ sơ Quảng Trị), cùng một vụ công bố lại bến xe khách cấp huyện tháng 12/2026:
+
+- `Mau bien ban va quyet dinh cong bo ben xe.pdf`: bản scan 4 trang, đọc bằng cách vẽ trang thành ảnh. Là **biên bản kiểm tra**, không có QĐ.
+- `quyet_dinh_cong_bo_lai_ben_xe_khach__04122026074115_signed.pdf`: **QĐ công bố lại** đã ký số. Ô số và ngày để trống trong lớp văn bản (có thể nằm ở lớp chữ ký).
+
+Trình tự thực tế thấy được: đơn vị khai thác gửi công văn đề nghị → Sở ra QĐ thành lập đoàn kiểm tra → đoàn kiểm tra tại bến và lập biên bản → QĐ công bố lại do Phó Giám đốc ký, "xét đề nghị của Trưởng phòng Quản lý vận tải". Trên giấy tờ, từ công văn đề nghị đến biên bản mất 5 ngày lịch.
+
+Biên bản kiểm tra:
+- **17 tiêu chí phân loại theo QCVN 45:2024/BGTVT.** Mỗi tiêu chí có 3 cột: mức quy chuẩn (theo loại bến), hiện trạng thực tế, đánh giá (Đạt / Không quy định). Ví dụ: diện tích mặt bằng, bãi đỗ chờ đón khách, phòng chờ, số vị trí đón trả, số chỗ ngồi, đường ra vào, hệ thống kiểm soát xe ra vào (phần mềm quản lý bến), trạm sạc xe điện.
+- **Kết luận** đạt loại bến nào.
+- **Kiến nghị có hạn**: lắp trạm sạc xe điện trước 01/01/2027, theo QCVN 45.
+- Thành phần: đoàn kiểm tra của phòng và đại diện đơn vị khai thác.
+
+QĐ công bố lại có đủ các trường của Phụ lục X: mã số bến, đơn vị khai thác, vị trí, tổng diện tích, ba loại diện tích, loại bến.
+- **Điều 2 ghi "hiệu lực từ ngày ký đến ngày 29/3/2057"**, dù luật nói không thời hạn. INFERRED: ngày này gắn với thời hạn thuê đất 50 năm từ QĐ thu hồi, giao đất 29/3/2007 được dẫn trong phần căn cứ.
+- **Nơi nhận** gồm Cục Đường bộ VN và Văn phòng Sở để đăng website. Khớp Đ37 k4a.
+
+Ảnh hưởng đến thiết kế (PROPOSED):
+1. **QĐ**: ngày hết hiệu lực để không bắt buộc, có thêm ô "căn cứ thời hạn" (ví dụ thời hạn thuê đất). Không tự suy ra "hết hạn" nếu không có ngày.
+2. **Biên bản kiểm tra là bản ghi riêng**, gắn với hồ sơ hoặc QĐ:
+   - biên bản: ngày kiểm tra, QĐ thành lập đoàn, kết luận loại bến;
+   - bảng con tiêu chí: mã tiêu chí theo QCVN, mức quy chuẩn, hiện trạng, đánh giá.
+   Danh mục 17 tiêu chí lấy từ QCVN 45 (TT 56/2024), **phải đối chiếu bản gốc**, không chép từ biên bản Thanh Hóa.
+3. **Kiến nghị có hạn** (như trạm sạc trước 01/01/2027) là danh sách việc phải theo dõi, cảnh báo khi gần hạn.
+4. **Dữ liệu cá nhân**: biên bản và QĐ có tên, chức vụ người ký, chữ ký, con dấu, số điện thoại. Chỉ lưu tệp gốc có kiểm soát quyền; không chép họ tên vào cột tìm kiếm hay vào log.
+
 
 ## 5. Hướng thiết kế dữ liệu cho mảng bến xe (PROPOSED, chưa tạo, chỉ là khung — chi tiết sau khi đối chiếu §4)
 
@@ -125,7 +193,7 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 4. **Phạm vi đợt đầu**: chỉ danh mục + QĐ (đề xuất), hay thêm báo cáo tháng, hồ sơ đề nghị.
 5. Ranh giới bến xe giữa QLVT (công bố, kiểm tra) và QLKCHT (trang `phong-qlkcht/ben-xe-cang-ben`).
 6. Ai xác nhận danh tính từng bến (bến hay điểm đón trả, mã, diện tích, đơn vị khai thác, lịch sử) trong 62 dòng.
-7. Cung cấp (hoặc cho phép tải từ moc.gov.vn) VBHN TT 36/2024 và QĐ công bố TTHC đường bộ của tỉnh để nạp kho, đối chiếu.
+7. ~~TT 36/2024, TT 72/2025, TT 24/2026~~ đã đọc (§4.1). Còn cần: QCVN 45:2024 bản gốc (danh mục tiêu chí), QĐ công bố TTHC đường bộ của Bộ và của tỉnh; và **một bộ hồ sơ công bố bến xe của chính Quảng Trị** (hai tệp mẫu hiện có là của Thanh Hóa).
 8. Hai trung tâm có tự nộp báo cáo (cần tài khoản, phân quyền theo trung tâm) hay phòng nhập lại từ PDF; báo cáo sửa đổi xử lý thế nào.
 
 ## 7. Phản biện Codex (1 vòng, 08/12/2026) — đã tự kiểm chứng
@@ -146,7 +214,11 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 
 ## 8. Chưa làm (NOT_RUN)
 
-- Chưa đọc nội dung TT 36/2024, TT 72/2025, TT 24/2026, VBHN 29/VBHN-BXD, QĐ TTHC của Bộ và tỉnh (chưa có trong kho; tìm kiếm chỉ xác nhận văn bản tồn tại).
+- TT 36/2024: đã đọc bản gốc Đ37–40, 45–47 và Phụ lục X (08/12/2026); chưa đọc các Phụ lục VII, VIII, IX, XI, XIV–XVII; chưa đối chiếu với Công báo.
+- TT 72/2025: đã đọc Đ1, Đ2, Đ23, Đ25 (phần TT 36); chưa đọc Mẫu số 01, 02 chi tiết.
+- TT 24/2026: đã đọc Chương V, điều hiệu lực, chuyển tiếp; chưa đọc các chương khác (đăng kiểm, đường sắt, quy hoạch).
+- Chưa đọc VBHN 29/VBHN-BXD, TT 09/2025, QCVN 45:2024 bản gốc, QĐ TTHC của Bộ và tỉnh.
+- Chưa đọc lớp chữ ký của QĐ Thanh Hóa (số, ngày ký).
 - Chưa đọc lại bản gốc QĐ 331 trong QV-10.
 - Chưa đọc tệp `.xlsm` 2023; chưa khảo sát Cổng DVC tỉnh.
 - Không có số hồ sơ cho cả 5 mảng.
