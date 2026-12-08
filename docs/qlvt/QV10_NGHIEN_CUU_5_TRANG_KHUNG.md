@@ -285,6 +285,20 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 
 ## 6. Cần người dùng quyết
 
+**Người dùng trả lời 09/12/2026:**
+
+| Câu | Trả lời | Hệ quả (PROPOSED) |
+|---|---|---|
+| 1 | Bến xe | (DECISIONS 08/12) |
+| 3 | Thủ tục xử lý **cả trên Cổng DVC tỉnh và giấy** | Không làm luồng hồ sơ thay Cổng DVC. Mỗi QĐ ghi kênh tiếp nhận (Cổng DVC hay giấy) và mã hồ sơ DVC nếu có |
+| 4 | Đợt đầu gồm danh mục, QĐ **và báo cáo tháng** | Đợt đầu: danh mục bến, QĐ, biên bản và tiêu chí, cam kết có hạn, báo cáo tháng (§5 mục 6). Luồng hồ sơ để sau |
+| 5 | **QLVT giữ bến xe** | Bảng bến xe do QLVT sở hữu. Trang `phong-qlkcht/ben-xe-cang-ben` chỉ xem hoặc dẫn sang, không sửa |
+| 6 | **Cán bộ Phòng QLVT xác nhận** danh sách 62 dòng | Bước làm sạch (§5 "Bước đầu") do phòng làm, đối chiếu với QĐ công bố từng bến (như Hoàn Lão: QĐ 1214 chốt mã 14, diện tích 10.839,7 m²). Nhập bằng skill `nhap-excel` sau khi phòng xác nhận |
+| 7 | Đã cung cấp văn bản (§4.1–4.4) | Còn QĐ công bố TTHC của Bộ và tỉnh |
+| 8 | **Phòng nhập báo cáo tháng từ PDF** | Không cấp tài khoản cho trung tâm ở đợt đầu. Báo cáo lưu kèm tệp PDF gốc; nộp lại thì thành phiên bản mới |
+
+Còn chờ: câu 2 (số hồ sơ thật). Câu này không chặn thiết kế, vì đã chọn không làm luồng hồ sơ ở đợt đầu.
+
 1. **Chọn mảng làm trước**: (a) bến xe — thí điểm theo độ sẵn sàng (đề xuất), (b) HTX, (c) mảng khác. Được chọn theo ưu tiên nghiệp vụ; ghi lý do vào DECISIONS.md.
 2. **Số hồ sơ thật 01/01–30/11/2026** của từng mảng (nếu phòng có sổ theo dõi/Cổng DVC): đề nghị công bố bến xe, cấp phép đào tạo lái xe, đăng ký phương tiện thủy…
 3. **Thủ tục bến xe đang xử lý ở đâu** (Cổng DVC tỉnh, phần mềm khác, giấy) và có quyền lấy dữ liệu không — quyết định làm luồng hồ sơ hay chỉ danh mục.
