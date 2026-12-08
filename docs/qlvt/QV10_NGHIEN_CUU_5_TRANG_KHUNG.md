@@ -241,6 +241,24 @@ Tệp người dùng cung cấp trong `G:\My Drive\Tailieu_VBPL\QLVT`:
 3. Căn cứ của QĐ 1214 dẫn TT 72/2025 nhưng không dẫn TT 24/2026 (sửa Đ38 k3b từ 01/6/2026). Chỉ ghi nhận.
 4. Dòng 8 (4,5 m²/người) và dòng 10 (≥ 5% diện tích sàn) không tự kiểm được: biên bản không ghi số người và diện tích sàn.
 
+**Văn bản cam kết 197/CV-TTBX ngày 08/10/2026** (tệp `Văn bến xe Hoàn Lão-trạm xạc.pdf`, bản chụp 2 trang, đọc 09/12/2026):
+- Trung tâm phía Bắc gửi Sở, cam kết **hoàn thành lắp trạm sạc điện tại Bến xe Hoàn Lão trong tháng 12/2026**. Hạn này sớm hơn hạn 01/01/2027 của QCVN 45.
+- Lý do chưa xong: đang thương thảo, chọn đối tác. Văn bản dẫn "Thông tư 61/2026/TT-BCT ngày 29/9/2026 của Bộ Công Thương ban hành quy chuẩn về trụ sạc, trạm sạc xe điện". Văn bản này **chưa kiểm chứng** (UNKNOWN, không có trong kho).
+- Tính từ 09/12/2026, **còn 22 ngày** đến 31/12/2026. Đây đúng là loại việc mà cảnh báo "cam kết có hạn" (mục 4 bên dưới) cần theo dõi.
+
+**Bằng chứng về lịch sử bến (trả lời một phần điểm 2):**
+- `Quản lý bến xe QT.xlsx` (§3.2) có dòng **mã 14 – Hoàn Lão**, đơn vị khai thác ghi "Trung tâm Dịch vụ và Quản lý bến xe khách **Quảng Bình**" (tên cũ), diện tích 10.919 m².
+- Biểu 09 thanh tra 2027 ghi bến loại IV thuộc Trung tâm phía Bắc, diện tích 10.839,7 m².
+- INFERRED: bến đã tồn tại với **cùng mã 14** từ trước, dưới tên trung tâm cũ.
+- Văn bản 197 nói Trung tâm "đang triển khai các thủ tục cần thiết để thực hiện công bố đưa Bến xe Hoàn Lão vào hoạt động khai thác". Câu này không cho biết bến từng có QĐ công bố hay chưa.
+- UNKNOWN (cần phòng QLVT xác nhận): (a) Bến từng có QĐ công bố trước 01/01/2025 không. (b) Việc đổi từ "Trung tâm … Quảng Bình" sang "Trung tâm … phía Bắc" là đổi tên cùng một đơn vị, hay là đơn vị mới. Nếu là đơn vị mới thì thuộc trường hợp công bố lại theo Đ38 k4b.
+- **Người dùng xác nhận 09/12/2026: (b) là đổi tên, cùng một đơn vị.** Vậy việc đổi tên trung tâm **không** phải trường hợp "thay đổi đơn vị kinh doanh dịch vụ bến xe" ở Đ38 k4b. Câu hỏi còn lại chỉ là (a):
+  - Nếu bến **đã có QĐ công bố trước 01/01/2025**: bến thuộc diện chuyển tiếp của QCVN 45 mục 3.1.2, hạn trạm sạc 01/01/2027 áp dụng được, khớp với cách đoàn kiểm tra chấp nhận cam kết 197.
+  - Nếu bến **chưa từng có QĐ**: QĐ 1214 là công bố lần đầu. Khi đó, trên câu chữ, mục 3.1.2 không áp dụng, và trạm sạc (hạng mục tối thiểu mục 2.2.12) phải có ngay khi công bố. Cần phòng xem lại.
+  - **Người dùng xác nhận 09/12/2026: (a) bến ĐÃ có QĐ công bố trước 01/01/2025** (số, ngày QĐ cũ chưa có trong thư mục). Vậy Hoàn Lão thuộc diện chuyển tiếp QCVN 45 mục 3.1.2. Hạn trạm sạc 01/01/2027 áp dụng được; cách đoàn kiểm tra chấp nhận cam kết 197 là khớp quy chuẩn. **Điểm 2 khép lại.** Cam kết riêng của Trung tâm là xong trong tháng 12/2026.
+  - Ghi chú dữ liệu: một bến có thể có nhiều QĐ "công bố đưa vào khai thác" qua các thời kỳ (QĐ cũ trước 2025 và QĐ 1214/2026). Tình trạng suy ra từ QĐ mới nhất đã có hiệu lực. Khi nhập cần lưu cả QĐ cũ để biết bến có thuộc diện chuyển tiếp hay không.
+  - Dữ liệu: tên đơn vị khai thác lưu theo FK đến danh mục đơn vị, có lịch sử tên. Không tạo đơn vị mới khi đổi tên (đúng nguyên tắc tên suy ra động từ khoá ngoại).
+
 **Ảnh hưởng đến thiết kế (PROPOSED, bổ sung §4.2–4.3):**
 1. Bảng con tiêu chí của biên bản:
    - cột "đánh giá" để **không bắt buộc**, vì mẫu Quảng Trị không có;
@@ -300,7 +318,7 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 - QCVN 45:2024: đã đọc phần bến xe khách (mục 1–3); QCVN 114 chỉ đọc bảng phân loại và chuyển tiếp; chưa tìm văn bản sửa QCVN 45.
 - Chưa đọc VBHN 29/VBHN-BXD, TT 09/2025, QĐ TTHC của Bộ và tỉnh.
 - Chưa đọc lớp chữ ký của QĐ Thanh Hóa (số, ngày ký).
-- Hoàn Lão: chưa xem giấy đề nghị 192/GĐN-TTBX, QĐ 1186, văn bản cam kết 197/CV-TTBX (không có trong thư mục); chưa kiểm chữ ký số có hợp lệ không (chỉ thấy 5 vùng ký).
+- Hoàn Lão: đã đọc văn bản cam kết 197/CV-TTBX; chưa xem giấy đề nghị 192/GĐN-TTBX, QĐ 1186, QĐ công bố cũ (nếu có); chưa kiểm TT 61/2026/TT-BCT; chưa kiểm chữ ký số có hợp lệ không (chỉ thấy 5 vùng ký).
 - Chưa đọc lại bản gốc QĐ 331 trong QV-10.
 - Chưa đọc tệp `.xlsm` 2023; chưa khảo sát Cổng DVC tỉnh.
 - Không có số hồ sơ cho cả 5 mảng.
