@@ -1,13 +1,13 @@
 -- ============================================================================
--- Migration 060 (NHÁP v7) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
--- Trạng thái: NHÁP 01/12/2026, v5: đính chính thông tin học viên + cấp lại GCN (người dùng duyệt 01/12/2026), đã sửa theo Codex vòng 3 và vòng xác nhận (v6). v7: đối chiếu Khoá 01-2026 thực tế (người dùng duyệt 01/12/2026, thiết kế §14). Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
+-- Migration 060 (NHÁP v9) — Tập huấn nghiệp vụ vận tải cho lái xe kinh doanh vận tải (QLVT, VT-02).
+-- Trạng thái: NHÁP 01/12/2026, v5: đính chính thông tin học viên + cấp lại GCN (người dùng duyệt 01/12/2026), đã sửa theo Codex vòng 3 và vòng xác nhận (v6). v7: đối chiếu Khoá 01-2026 thực tế (người dùng duyệt 01/12/2026, thiết kế §14). v8: ép định dạng số GCN NNNN/YYYY/GCNTH-SXD, YYYY = năm của ngày cấp (người dùng duyệt 08/12/2026). v9: trigger kết quả chỉ cho gắn QĐ công nhận vào lần kiểm tra cuối (Codex QV-02 vòng 2, đua ghi). Chưa áp vào CSDL thật. Áp vào CSDL thật: HIGH, hỏi riêng.
 -- Thiết kế: docs/qlvt/QLVT_BUOC1_TAP_HUAN_THIET_KE.md. Hàm tính: app/lib/qlvt/tap-huan.ts.
 -- Căn cứ: NĐ 158/2024 Đ12 k1–k4; NĐ 218/2026 Đ4 (thay Đ12 k5–k7), hiệu lực 10/8/2026; mẫu GCN Phụ lục VI NĐ 158.
 -- Hoàn tác: 060_tap_huan_lai_xe_rollback.NHAP.sql.
 -- TIỀN ĐIỀU KIỆN: chỉ cài MỚI (chưa có bảng tap_huan_*). Chạy lại tệp này trên CSDL đã có bản nháp cũ KHÔNG nâng cấp
 -- bảng (CREATE TABLE IF NOT EXISTS bỏ qua bảng đã có, không thêm cột v7): phải hoàn tác bản cũ rồi cài lại (Codex v7 #6).
 --
--- Chỉ THÊM 9 bảng + 9 hàm (7 hàm trigger, hàm phụ tap_huan_dot_da_chot, hàm tap_huan_dinh_chinh_hoc_vien); không sửa bảng cũ, không đổi dữ liệu hiện có → tương thích ngược.
+-- Chỉ THÊM 9 bảng + 10 hàm (7 hàm trigger, hàm phụ tap_huan_dot_da_chot, hàm tap_huan_dinh_chinh_hoc_vien, hàm tap_huan_060_phien_ban); không sửa bảng cũ, không đổi dữ liệu hiện có → tương thích ngược.
 --
 -- Quyết định thiết kế:
 --   - Trạng thái đợt/lớp KHÔNG lưu cờ; suy ra từ dữ liệu (có QĐ tổ chức, có kết quả, có QĐ công nhận…).
@@ -26,8 +26,8 @@
 --   - Hồ sơ đợt (lưu 05 năm từ ngày kết thúc): khi đợt đã có QĐ công nhận HOẶC đã có biên bản tổng kết thì không xoá
 --     kết quả (kể cả người trượt), không sửa/xoá lớp; ngày biên bản đã ghi không đổi; không xoá cứng đợt có QĐ trong hạn.
 --     Bản giấy (bài kiểm tra, biên bản) ghi nơi lưu ở "noiLuuHoSo".
---   - GCN gắn với MỘT kết quả đạt đã được công nhận; số GCN duy nhất. Định dạng số GCN chờ người dùng duyệt nên CSDL không
---     ép. Ngày cấp không sớm hơn 10/8/2026 và không sớm hơn ngày QĐ. Giá trị đến = ngày cấp + 05 năm − 01 ngày, CHECK
+--   - GCN gắn với MỘT kết quả đạt đã được công nhận; số GCN duy nhất, dạng NNNN/YYYY/GCNTH-SXD (0001 trở lên, đếm lại
+--     mỗi năm; YYYY = năm của ngày cấp; người dùng duyệt 08/12/2026, v8). Số tiếp theo do ứng dụng cấp. Ngày cấp không sớm hơn 10/8/2026 và không sớm hơn ngày QĐ. Giá trị đến = ngày cấp + 05 năm − 01 ngày, CHECK
 --     chính xác (cấp 29/02 → 28/02 năm thứ 5, khớp app/lib/qlvt/tap-huan.ts).
 --   - Ghi đồng thời: trigger khoá dòng học viên (FOR UPDATE) trước mọi thay đổi kết quả, khoá QĐ/đợt (FOR SHARE) khi đọc
 --     để kiểm; kiểm tra chạy sau khi đã có khoá (READ COMMITTED đọc lại bản mới nhất).
@@ -267,6 +267,12 @@ CREATE TABLE IF NOT EXISTS public.tap_huan_gcn (
   "createdAt"         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT tap_huan_gcn_caplai_chk CHECK (("capLaiTuId" IS NULL) = ("dinhChinhId" IS NULL)),
   CONSTRAINT tap_huan_gcn_ngaycap_chk CHECK ("ngayCap" >= DATE '2026-08-10'),
+  -- v8: định dạng số GCN (thiết kế §8.2, TH-11): NNNN/YYYY/GCNTH-SXD, NNNN >= 0001, YYYY = năm ngày cấp.
+  -- CASE: PostgreSQL không bảo đảm thứ tự AND, ép kiểu ::int chỉ chạy khi chuỗi đã đúng dạng (tránh lỗi ép kiểu thay vì lỗi CHECK).
+  CONSTRAINT tap_huan_gcn_so_chk CHECK (CASE
+    WHEN "soGcn" !~ '^[0-9]{4}/[0-9]{4}/GCNTH-SXD$' THEN false
+    WHEN substr("soGcn", 1, 4) = '0000' THEN false
+    ELSE substr("soGcn", 6, 4)::int = extract(year FROM "ngayCap")::int END),
   -- Ngày cấp + 05 năm − 01 ngày. PostgreSQL cộng 5 năm vào 29/02 ra 28/02 (năm thứ 5 không bao giờ nhuận),
   -- mã ứng dụng ra 01/03 − 1 = 28/02: nên 29/02 lấy thẳng mốc, ngày khác lấy mốc − 1.
   -- GCN cấp lại: giữ "giá trị đến" của GCN gốc (trigger kiểm), không theo ngày cấp mới.
@@ -420,6 +426,12 @@ BEGIN
     IF qd."id" IS NULL THEN RETURN NEW; END IF; -- để khoá ngoại báo lỗi
     IF qd."dotId" <> hv."dotId" THEN
       RAISE EXCEPTION 'Quyết định công nhận không cùng đợt với học viên';
+    END IF;
+    -- v9: chỉ gắn QĐ cho lần kiểm tra cuối. Câu lệnh mới sau khi đã khoá học viên → thấy lần sau vừa commit
+    -- (Codex QV-02 vòng 2: đua giữa nhập lần sau và công nhận lần trước).
+    IF (TG_OP = 'INSERT' OR OLD."qdCongNhanId" IS NULL)
+       AND EXISTS (SELECT 1 FROM public.tap_huan_ket_qua WHERE "hocVienId" = NEW."hocVienId" AND "lan" > NEW."lan") THEN
+      RAISE EXCEPTION 'Chỉ công nhận lần kiểm tra cuối của học viên (đã có lần % sau)', NEW."lan";
     END IF;
     IF qd."ngayQd" < NEW."ngayKiemTra" THEN
       RAISE EXCEPTION 'Quyết định công nhận (%) trước ngày kiểm tra (%)', qd."ngayQd", NEW."ngayKiemTra";
@@ -768,5 +780,8 @@ BEGIN
   -- Trigger học viên đã đánh dấu bản đính chính và thu hồi GCN đang hiệu lực.
   PERFORM set_config('tap_huan.dinh_chinh', '', true);
 END $$;
+
+-- v8: phiên bản đã cài, để ứng dụng biết CSDL có đúng bản 060 nó cần (như qlvt_061_phien_ban).
+CREATE OR REPLACE FUNCTION public.tap_huan_060_phien_ban() RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT '060_v9'::text $$;
 
 COMMIT;

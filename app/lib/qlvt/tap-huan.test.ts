@@ -5,7 +5,7 @@ import {
   TONG_GIO_HOC, TONG_GIO_TOI_THIEU, KHUNG_CHUONG_TRINH,
   kiemTraThongBaoKeHoach, kiemTraNhanDanhSach, duDieuKienKiemTra, diemHopLe, datYeuCau,
   ngaySomNhatKiemTraLai, duocKiemTraLai, giaTriDen, hanLuuTru, conTrongHanLuuTru, tinhTrangGcn,
-  taoSoGcn, phanTichSoGcn, cheSoDinhDanh, lapNoiDungDinhChinh, giaTriDenCapLai, type NhanThan,
+  taoSoGcn, phanTichSoGcn, soGcnTiepTheo, cheSoDinhDanh, lapNoiDungDinhChinh, giaTriDenCapLai, type NhanThan,
 } from './tap-huan'
 
 const LICH_TRONG: LichNghi = { ngayNghi: [], namDaKhai: [2026, 2027] }
@@ -139,4 +139,13 @@ test('đính chính: chỉ 4 trường nhân thân, chuẩn hoá, chỉ gửi tr
 test('GCN cấp lại giữ giá trị đến của GCN gốc', () => {
   assert.equal(giaTriDenCapLai({ giaTriDen: '2031-12-07' }), '2031-12-07')
   assert.equal(giaTriDenCapLai({ giaTriDen: 'sai' }), null)
+})
+
+test('số GCN tiếp theo: lớn nhất cùng năm + 1, đếm lại mỗi năm, không dùng lại số', () => {
+  assert.equal(soGcnTiepTheo([], 2026), '0001/2026/GCNTH-SXD')
+  assert.equal(soGcnTiepTheo(['0001/2026/GCNTH-SXD', '0007/2026/GCNTH-SXD', '0003/2026/GCNTH-SXD'], 2026), '0008/2026/GCNTH-SXD')
+  assert.equal(soGcnTiepTheo(['0042/2026/GCNTH-SXD'], 2027), '0001/2027/GCNTH-SXD')
+  assert.equal(soGcnTiepTheo(['rác', '0000/2026/GCNTH-SXD', '0002/2026/GCN-SXD'], 2026), '0001/2026/GCNTH-SXD')
+  assert.equal(soGcnTiepTheo(['9999/2026/GCNTH-SXD'], 2026), null)
+  assert.equal(soGcnTiepTheo([], 2025), null)
 })

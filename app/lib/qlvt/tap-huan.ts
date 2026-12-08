@@ -157,8 +157,9 @@ export function tinhTrangGcn(giaTriDenNgay: NgayISO, homNay: NgayISO, soNgayNhac
   return hn >= moc ? 'sap_het' : 'con_gia_tri'
 }
 
-// Số GCN — ĐỀ XUẤT, CHỜ NGƯỜI DÙNG DUYỆT (Phụ lục VI không quy định cách đánh số):
-//   <số thứ tự 4 chữ số>/<năm cấp>/GCNTH-SXD, đếm lại từ 0001 mỗi năm, duy nhất toàn Sở.
+// Số GCN — NGƯỜI DÙNG DUYỆT 08/12/2026 (Phụ lục VI không quy định cách đánh số):
+//   <số thứ tự 4 chữ số>/<năm cấp>/GCNTH-SXD, đếm lại từ 0001 mỗi năm, duy nhất toàn Sở; năm = năm của ngày cấp.
+//   Khoá 01-2026 chưa cấp GCN tay nên bắt đầu từ 0001. CSDL ép cùng quy tắc (CHECK tap_huan_gcn_so_chk, mig 060 v8).
 export const HAU_TO_SO_GCN = 'GCNTH-SXD'
 const RE_SO_GCN = /^(\d{4})\/(\d{4})\/GCNTH-SXD$/
 
@@ -179,6 +180,17 @@ export function phanTichSoGcn(so: string): { soThuTu: number; namCap: number } |
   const soThuTu = Number(m[1])
   const namCap = Number(m[2])
   return soGcnHopLe(soThuTu, namCap) ? { soThuTu, namCap } : null
+}
+
+/** Số GCN tiếp theo của năm cấp: lớn nhất trong các số đã cấp cùng năm + 1 (kể cả GCN đã thu hồi: số không dùng lại).
+ *  Số sai dạng hoặc khác năm bị bỏ qua. Hết 9999 → null. Tầng API gọi trong giao dịch đã khoá để không cấp trùng. */
+export function soGcnTiepTheo(soDaCap: readonly string[], namCap: number): string | null {
+  let lonNhat = 0
+  for (const so of soDaCap) {
+    const t = phanTichSoGcn(so)
+    if (t && t.namCap === namCap && t.soThuTu > lonNhat) lonNhat = t.soThuTu
+  }
+  return taoSoGcn(lonNhat + 1, namCap)
 }
 
 /**

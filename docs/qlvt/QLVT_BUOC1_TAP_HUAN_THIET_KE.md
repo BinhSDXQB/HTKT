@@ -137,9 +137,14 @@ Không dùng LLM cho bất kỳ quy tắc nào ở trên.
 ## 12. Việc còn mở
 
 1. **Đính chính sau công nhận:** người dùng duyệt làm (01/12/2026), xem §13.
-2. Định dạng số GCN `<4 số>/<năm>/GCNTH-SXD`: chờ người dùng duyệt (§8.2).
+2. ~~Định dạng số GCN~~: **người dùng duyệt 08/12/2026** `NNNN/YYYY/GCNTH-SXD`, bắt đầu 0001 (Khoá 01 chưa cấp tay). Migration nháp v8 thêm CHECK `tap_huan_gcn_so_chk` (dạng, khác 0000, năm = năm ngày cấp); hàm `soGcnTiepTheo`. Bộ thử bản sao khôi phục vào `tools/qlvt/thu-060-ban-sao.mjs`: **194/194 PASS**; bỏ CHECK thì 7 ca v8 đỏ.
 3. Áp migration 060 vào CSDL thật: HIGH, hỏi riêng, ngoài giờ, sao lưu trước.
-4. API, giao diện, in GCN 90 × 60 mm, mẫu QĐ tổ chức và QĐ công nhận: chưa làm.
+4. ~~API, giao diện, in GCN~~ **đã viết 08/12/2026 (QV-02), CHƯA triển khai, CHƯA xem trên trình duyệt**:
+   - Lớp máy chủ `app/lib/qlvt/tap-huan-may-chu.ts` (quyền, che CCCD, cấp số GCN trong khoá tư vấn `tap_huan_so_gcn`, thử lại khi 40P01), kiểm dữ liệu vào `app/lib/qlvt/tap-huan-vao.ts`.
+   - API `app/api/qlvt/tap-huan` (GET/POST), `[id]` (GET/PUT/POST theo `thaoTac`), `phu-trach`.
+   - Trang `/dashboard/phong-ql-vt/tap-huan` (danh sách, tạo đợt), `[id]` (lớp, đơn vị, học viên, nhập điểm, QĐ công nhận, cấp/thu hồi GCN), `[id]/in-gcn` (khổ 90 × 60 mm theo nguyên văn Phụ lục VI, mặt sau "Những điều cần lưu ý"), `phu-trach`. Menu: `sidebar-new.tsx`.
+   - Bằng chứng: bản sao `tools/qlvt/thu-tap-huan-may-chu.mjs` 48/48 (đột biến 5 chỗ đều đỏ); `npm test` 505/505; ESLint sạch; kiểm kiểu tệp mới 0 lỗi.
+   - Chưa làm: đính chính nhân thân, huỷ kết quả, đình chỉ học viên (CSDL đã có, chưa có giao diện); nhập Excel danh sách; mẫu QĐ tổ chức / QĐ công nhận; in hai mặt cần đảo cột mặt sau khi in máy hai mặt.
 
 ## 13. Đính chính thông tin học viên và cấp lại GCN (người dùng duyệt 01/12/2026)
 
@@ -224,3 +229,40 @@ Phản biện Codex cho v7 (01/12/2026), tôi kiểm chứng từng điểm:
 
 Còn lại: deadlock vẫn có thể xảy ra với giao dịch nhiều câu lệnh lấy khoá theo thứ tự khác; tầng API phải bắt mã lỗi `40P01` và thử lại có giới hạn.
 - Chưa làm: gian lận phát hiện **sau** khi đã công nhận (phải thu hồi QĐ, GCN: chưa có căn cứ quy trình); đình chỉ một buổi (chỉ ghi biên bản, không cần trạng thái).
+
+## 15. API, giao diện, in GCN (QV-02, 08/12/2026) và phản biện Codex
+
+- Tầng máy chủ `app/lib/qlvt/tap-huan-may-chu.ts`; kiểm dữ liệu vào `app/lib/qlvt/tap-huan-vao.ts`; API `app/app/api/qlvt/tap-huan/**`; trang `app/app/dashboard/phong-ql-vt/tap-huan/**` (danh sách, chi tiết, in GCN, giao phụ trách); menu trong `sidebar-new.tsx`.
+- Quyền: xem = Phòng QLVT, lãnh đạo Sở, quản trị; ghi = Phòng QLVT, quản trị (không tài khoản xã); công nhận = lãnh đạo Phòng QLVT hoặc quản trị, **không công nhận kết quả mình đã nhập hoặc sửa** (đối chiếu `nhapBoiId` và nhật ký ghi trong cùng giao dịch); đủ số định danh, cấp, in, thu hồi GCN = người phụ trách đang giao hoặc quản trị. Người khác chỉ thấy 4 số cuối.
+- Số GCN cấp trong khoá tư vấn `pg_advisory_xact_lock`, số kế = lớn nhất cùng năm + 1.
+- Kiểm tra lại (lần 2+): khi hệ thống chưa có lịch nghỉ lễ, Tết, nghỉ bù đầy đủ của năm (hiện luôn thiếu), máy chủ trả 409 `CAN_XAC_NHAN_LICH_NGHI`; giao diện hỏi người nhập, chỉ lưu khi họ xác nhận đã đối chiếu, và nội dung xác nhận được ghi vào nhật ký.
+- In: 8 thẻ một tờ A4, mỗi tờ mặt trước rồi mặt sau, mặt sau đảo trái–phải từng hàng (lật cạnh dài); khung ảnh 30 × 40 mm; cảnh báo trên màn hình khi họ tên/địa chỉ dài.
+- Bằng chứng (sau khi sửa): bộ thử tầng máy chủ trên bản sao `tools/qlvt/thu-tap-huan-may-chu.mjs` **57/57 PASS**; bộ thử migration `tools/qlvt/thu-060-ban-sao.mjs` **194/194 PASS**; `npm test` 505/505; kiểm kiểu 15 tệp 0 lỗi; ESLint sạch.
+- NOT_RUN: xem giao diện trên trình duyệt (cần đăng nhập), in thử thật trên giấy (khớp mặt trước/sau, tỷ lệ 100%), áp 060 vào CSDL thật.
+
+Phản biện Codex vòng 1 (08/12/2026), tôi kiểm chứng từng điểm:
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Sửa kết quả đổi `nhapBoiId` → người nhập nhờ người khác lưu lại rồi tự công nhận | HIGH | Đúng (đọc mã) | Giữ `nhapBoiId` gốc; sửa ghi nhật ký trong giao dịch; công nhận từ chối nếu đã nhập hoặc sửa; sửa không thay đổi → 422. Test |
+| 2 | Sửa ngày lần 2 bỏ qua mốc 05 ngày làm việc | HIGH | Đúng | Kiểm mốc khi sửa và khi công nhận. Test lùi 24/12 → 23/12 bị 409 |
+| 3 | Thiếu lịch nghỉ vẫn cho ghi | HIGH | Đúng (`namDaKhai` rỗng) | Không chặn cứng (chưa có lịch chính thức), buộc người nhập xác nhận, có vết. Test 409 `CAN_XAC_NHAN_LICH_NGHI`. Cần nạp lịch nghỉ theo năm |
+| 4 | Che CCCD ngược quy tắc | HIGH | **Sai**: quy tắc là chỉ hiện 4 số cuối; câu chữ trong prompt của tôi gây hiểu lầm | Không sửa |
+| 5 | In hai mặt sai khi nhiều trang | HIGH | Đúng (suy luận bố cục) | Chia tờ 8 thẻ, trước–sau xen kẽ, đảo cột mặt sau. Chưa in thử |
+| 6 | Khung ảnh 20 × 26 mm nhỏ hơn ảnh 3 × 4 | HIGH | Đúng | Khung 30 × 40 mm, chữ ký chuyển sang cột phải |
+| 7 | Hạ giờ dự, đổi lớp sau khi đã có kết quả | MEDIUM | Đúng | Khoá học viên `FOR UPDATE`, từ chối đổi lớp, hạ dưới tổng giờ. Test |
+| 8 | Thông điệp lỗi CSDL (có họ tên) lọt vào nhật ký kỹ thuật | MEDIUM | Đúng một phần | API và tầng máy chủ chỉ ghi tên/mã lỗi. Thông điệp trigger vẫn hiện cho người dùng nghiệp vụ |
+| 9 | Chữ dài tràn thẻ | MEDIUM | Đúng (suy luận) | `overflow: hidden` + cảnh báo trên màn hình. Chưa in thử |
+
+Phản biện Codex vòng 2 (08/12/2026, vòng cuối cho cấp L), tôi kiểm chứng từng điểm:
+
+| # | Phát hiện | Mức | Kiểm chứng | Xử lý |
+|---|---|---|---|---|
+| 1 | Đua: nhập lần sau (chưa commit) trong lúc công nhận lần trước → lần trước vẫn được công nhận | HIGH | **Đúng, tái hiện bằng hai kết nối** (công nhận "chạy được" sau khi bên kia commit) | Công nhận khoá học viên bằng câu riêng (theo thứ tự id, trước khoá đợt) rồi mới đọc "lần cuối". Trigger 060 **v9** chặn gắn QĐ vào lần không phải lần cuối. Test đua + 2 ca SQL |
+| 2 | Đua: sửa học viên chờ khoá, `EXISTS` trong cùng câu `FOR UPDATE` đọc ảnh chụp cũ → hạ giờ dự lọt | HIGH | **Đúng, tái hiện bằng hai kết nối** | Khoá bằng câu riêng (`khoaHocVien`) rồi đọc; áp cả cho nhập kết quả (`max(lan)`). Test đua |
+| 3 | Lưới thẻ 186 mm đặt lệch trong vùng in 190 mm → mặt sau lệch ~4 mm khi lật | HIGH | Đúng (tính hình học), chưa in thử | Lề trang 10 × 12 mm (vùng in 186 mm) + căn giữa lưới. Lề của khung trang bảng điều khiển khi in: UNKNOWN, phải in thử |
+| 4 | Cảnh báo theo số ký tự không bắt được chữ bị cắt | MEDIUM | Đúng | Đo sau khi dàn trang (`scrollHeight`/`scrollWidth` > khung), viền đỏ + liệt kê số GCN. Chưa xem trình duyệt |
+| 5 | Thiếu thử đua, thiếu thử vòng xác nhận qua API/client | MEDIUM | Đúng một phần | Đã thêm 2 ca đua. Thử API/client cần đăng nhập: NOT_RUN |
+| 6 | Client có thể hỏi, gửi lại không giới hạn | LOW | Đúng | Chỉ gửi lại một lần khi body chưa có cờ xác nhận |
+
+Bằng chứng sau vòng 2: bộ thử tầng máy chủ **61/61 PASS**; migration v9 **196/196 PASS**; `npm test` 505/505; kiểm kiểu 0 lỗi; ESLint sạch.

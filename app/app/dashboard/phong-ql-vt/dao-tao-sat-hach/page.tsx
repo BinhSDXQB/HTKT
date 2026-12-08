@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { GraduationCap } from 'lucide-react'
 import { DeptSection } from '@/components/phong/dept-section'
 
@@ -15,6 +16,10 @@ export default function Page() {
         'Tổ chức tập huấn nghiệp vụ vận tải, cấp Giấy chứng nhận tập huấn cho lái xe kinh doanh vận tải (Điều 12 NĐ 158/2024, sửa bởi NĐ 218/2026, từ 10/8/2026).',
         'Quản lý chứng chỉ thuyền viên, người lái phương tiện thủy nội địa theo thẩm quyền được giao, phân cấp; tham mưu cấp, cấp lại, thu hồi giấy chứng nhận cơ sở đào tạo thuyền viên (QĐ 331/QĐ-SXD mục 9).',
       ]}
-    />
+    >
+      <Link href="/dashboard/phong-ql-vt/tap-huan" className="inline-block rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
+        Mở phân hệ Tập huấn lái xe KDVT: đợt, lớp, học viên, kết quả, QĐ công nhận, cấp và in GCN →
+      </Link>
+    </DeptSection>
   )
 }

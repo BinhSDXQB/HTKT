@@ -84,6 +84,7 @@ DROP FUNCTION IF EXISTS public.tap_huan_lop_kiem();
 DROP FUNCTION IF EXISTS public.tap_huan_dot_da_chot(text);
 DROP FUNCTION IF EXISTS public.tap_huan_dinh_chinh_khoa();
 DROP FUNCTION IF EXISTS public.tap_huan_dinh_chinh_hoc_vien(text, text, jsonb, text, text, date, text);
+DROP FUNCTION IF EXISTS public.tap_huan_060_phien_ban();
 -- Tên hàm của bản nháp v1 (nếu bản sao từng áp v1)
 DROP FUNCTION IF EXISTS public.tap_huan_qd_khoa();
 DROP FUNCTION IF EXISTS public.tap_huan_lop_cap_nhat();
