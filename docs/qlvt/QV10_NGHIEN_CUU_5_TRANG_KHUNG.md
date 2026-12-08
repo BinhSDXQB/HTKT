@@ -196,6 +196,61 @@ Nguồn: TT 56/2024/TT-BGTVT (ban hành QCVN 45, QCVN 114 và các quy chuẩn k
    Chỉ là cảnh báo "chưa có dữ liệu", không kết luận bến vi phạm.
 4. Hạn chuyển tiếp ghi trong bảng tham chiếu kèm điều khoản, không viết cứng trong mã.
 
+### 4.4. Hồ sơ thật của Quảng Trị: công bố Bến xe Hoàn Lão (đọc 09/12/2026)
+
+Tệp người dùng cung cấp trong `G:\My Drive\Tailieu_VBPL\QLVT`:
+- `QD công bố bến xe Hoàn Lão 1.pdf`: QĐ ký số. Số và ngày nằm ở lớp chữ ký, chỉ đọc được khi vẽ trang có bật lớp biểu mẫu.
+- `Biên bản kiểm tra BX hoàn Lão-công bố.pdf`: bản scan 5 trang.
+
+**Trình tự và thời hạn thực tế (VERIFIED từ hai tệp):**
+
+| Bước | Văn bản | Ngày | Đối chiếu thời hạn hiện hành (§4.1) |
+|---|---|---|---|
+| Đơn vị khai thác nộp đề nghị | Giấy đề nghị 192/GĐN-TTBX của Trung tâm DV&QL bến xe khách phía Bắc | 02/10/2026 (thứ Sáu) | — |
+| Sở thành lập đoàn kiểm tra | QĐ 1186/QĐ-SXD | 06/10/2026 | — |
+| Đơn vị cam kết lắp trạm sạc | Văn bản 197/CV-TTBX | 08/10/2026 | — |
+| Kiểm tra tại bến, lập biên bản | Biên bản của đoàn (Trưởng phòng QLVT làm trưởng đoàn) | 09/10/2026 | Ngày làm việc thứ 5 sau ngày nộp: **đúng hạn 05 ngày làm việc** (nếu hồ sơ đủ ngay từ 02/10) |
+| QĐ công bố | **QĐ 1214/QĐ-SXD**, Phó Giám đốc ký | 12/10/2026 (thứ Hai) | 1 ngày làm việc sau kiểm tra: **trong hạn 03 ngày làm việc** |
+
+**Nội dung QĐ 1214:**
+- Theo mẫu Phụ lục X: mã số bến **14**; đơn vị khai thác là Trung tâm DV&QL bến xe khách phía Bắc; vị trí tại xã Hoàn Lão.
+- Diện tích: tổng **10.839,7 m²**; bãi đỗ xe chờ đón khách 4.200 m²; bãi đỗ phương tiện khác 1.552 m²; phòng chờ 127,8 m².
+- Đạt **bến xe khách loại IV**.
+- **Điều 2 "hiệu lực kể từ ngày ký", không có ngày hết hiệu lực**: khớp Đ38 k3c. Khác mẫu Thanh Hóa (§4.2).
+- Có thêm câu: đơn vị khai thác không duy trì điều kiện thì Sở xem xét tạm ngừng, chấm dứt.
+- Nơi nhận gồm Cục Đường bộ VN và Trang thông tin điện tử Sở. Khớp Đ37 k4a.
+- Diện tích 10.839,7 m² khớp một trong hai số lệch nhau ở §3.2 (10.919 và 10.839,7). **QĐ là nguồn chuẩn để chốt số.**
+
+**Kiểm thử quy tắc gợi ý loại bến (§4.3 mục 2) trên số liệu thật:**
+- Tổng diện tích, bãi chờ, bãi phương tiện khác đều đạt mức loại 2.
+- Phòng chờ 127,8 m² (< 150 của loại 3), 20 vị trí đón trả (< 30) và 20 chỗ ngồi (< 30) chỉ đạt loại 4.
+- Gợi ý ra **loại 4, khớp kết luận của đoàn và QĐ**.
+
+**Mẫu biên bản Quảng Trị khác Thanh Hóa:**
+- Bảng 17 tiêu chí chỉ có 2 cột: "Quy định của bến loại 4" và "Theo thực tế". **Không có cột đánh giá từng dòng**; các dòng 9 và 13–16 để trống cột quy định.
+- Phần 2 kiểm 9 nhóm hạng mục (bán vé, đón trả khách, bãi đỗ, phòng chờ, vệ sinh, thông tin, cấp thoát nước, PCCC, môi trường), mỗi nhóm một dòng "Nhận xét: Đạt yêu cầu".
+- Phần 3: đề nghị (hoàn thiện trạm sạc theo văn bản cam kết) và kết luận loại bến kèm tên bến, mã số, địa chỉ, đơn vị khai thác.
+- Thành phần: 3 người của đoàn (phòng QLVT) và 2 người của Trung tâm.
+
+**Điểm cần phòng QLVT xem lại.** Đây là quan sát từ văn bản, KHÔNG phải kết luận vi phạm; không đề xuất sửa văn bản đã ký:
+1. Dòng 9 "Diện tích văn phòng dành cho Y tế" ghi thực tế **8,7 m²**. QCVN 45 bảng 2.3.1 ghi "Tối thiểu 10 m²", đọc là áp chung mọi loại; biên bản Thanh Hóa loại 4 cũng ghi mức 10 m². Biên bản Hoàn Lão để trống cột quy định và không nhận xét dòng này.
+2. Dòng 17 trạm sạc "đang triển khai". Kết luận đạt loại IV dựa trên cam kết 197/CV-TTBX.
+   - Hạn 01/01/2027 ở QCVN 45 mục 3.1.2 dành cho bến **đã công bố trước** khi quy chuẩn có hiệu lực.
+   - QĐ 1214 là "công bố đưa vào khai thác", không phải "công bố lại".
+   - Nếu Hoàn Lão là bến cũ, chỉ đổi đơn vị khai thác sang Trung tâm phía Bắc, thì theo Đ38 k4b đó là trường hợp công bố lại. UNKNOWN: cần phòng cho biết lịch sử bến.
+3. Căn cứ của QĐ 1214 dẫn TT 72/2025 nhưng không dẫn TT 24/2026 (sửa Đ38 k3b từ 01/6/2026). Chỉ ghi nhận.
+4. Dòng 8 (4,5 m²/người) và dòng 10 (≥ 5% diện tích sàn) không tự kiểm được: biên bản không ghi số người và diện tích sàn.
+
+**Ảnh hưởng đến thiết kế (PROPOSED, bổ sung §4.2–4.3):**
+1. Bảng con tiêu chí của biên bản:
+   - cột "đánh giá" để **không bắt buộc**, vì mẫu Quảng Trị không có;
+   - hệ thống tự so số đo 1–6 với mức của loại được đề nghị;
+   - tiêu chí 7–17 để cán bộ ghi.
+2. Thêm bảng "nhóm hạng mục" của biên bản (9 nhóm, nhận xét từng nhóm).
+3. Lưu số và ngày của từng văn bản trong chuỗi: giấy đề nghị, QĐ thành lập đoàn, biên bản, văn bản cam kết, QĐ công bố. Từ đó tự tính số ngày làm việc từng bước để đối chiếu thời hạn.
+4. Cam kết có hạn (trạm sạc) gắn với số văn bản cam kết và hạn 01/01/2027, rồi cảnh báo. Bến Hoàn Lão là trường hợp đầu tiên cần theo dõi.
+5. Họ tên, chức vụ thành viên đoàn và chữ ký chỉ nằm trong tệp gốc có kiểm soát quyền, không đưa vào cột tìm kiếm.
+
 ## 5. Hướng thiết kế dữ liệu cho mảng bến xe (PROPOSED, chưa tạo, chỉ là khung — chi tiết sau khi đối chiếu §4)
 
 Nguyên tắc dự án: trạng thái và tên đơn vị suy ra từ khoá ngoại, không lưu cờ tay; khoá mềm; mọi thay đổi có nhật ký.
@@ -218,7 +273,7 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 4. **Phạm vi đợt đầu**: chỉ danh mục + QĐ (đề xuất), hay thêm báo cáo tháng, hồ sơ đề nghị.
 5. Ranh giới bến xe giữa QLVT (công bố, kiểm tra) và QLKCHT (trang `phong-qlkcht/ben-xe-cang-ben`).
 6. Ai xác nhận danh tính từng bến (bến hay điểm đón trả, mã, diện tích, đơn vị khai thác, lịch sử) trong 62 dòng.
-7. ~~TT 36/2024, TT 72/2025, TT 24/2026~~ đã đọc (§4.1). ~~QCVN 45:2024~~ đã đọc (§4.3). Còn cần: QĐ công bố TTHC đường bộ của Bộ và của tỉnh; và **một bộ hồ sơ công bố bến xe của chính Quảng Trị** (hai tệp mẫu hiện có là của Thanh Hóa).
+7. ~~TT 36/2024, TT 72/2025, TT 24/2026~~ đã đọc (§4.1). ~~QCVN 45:2024~~ đã đọc (§4.3). Còn cần: QĐ công bố TTHC đường bộ của Bộ và của tỉnh; ~~một bộ hồ sơ công bố bến xe của Quảng Trị~~ đã có (Hoàn Lão, §4.4); cần thêm **lịch sử Bến xe Hoàn Lão** (QĐ công bố trước đây, đơn vị khai thác trước khi giao Trung tâm phía Bắc) để trả lời điểm 2 của §4.4.
 8. Hai trung tâm có tự nộp báo cáo (cần tài khoản, phân quyền theo trung tâm) hay phòng nhập lại từ PDF; báo cáo sửa đổi xử lý thế nào.
 
 ## 7. Phản biện Codex (1 vòng, 08/12/2026) — đã tự kiểm chứng
@@ -245,6 +300,7 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 - QCVN 45:2024: đã đọc phần bến xe khách (mục 1–3); QCVN 114 chỉ đọc bảng phân loại và chuyển tiếp; chưa tìm văn bản sửa QCVN 45.
 - Chưa đọc VBHN 29/VBHN-BXD, TT 09/2025, QĐ TTHC của Bộ và tỉnh.
 - Chưa đọc lớp chữ ký của QĐ Thanh Hóa (số, ngày ký).
+- Hoàn Lão: chưa xem giấy đề nghị 192/GĐN-TTBX, QĐ 1186, văn bản cam kết 197/CV-TTBX (không có trong thư mục); chưa kiểm chữ ký số có hợp lệ không (chỉ thấy 5 vùng ký).
 - Chưa đọc lại bản gốc QĐ 331 trong QV-10.
 - Chưa đọc tệp `.xlsm` 2023; chưa khảo sát Cổng DVC tỉnh.
 - Không có số hồ sơ cho cả 5 mảng.
