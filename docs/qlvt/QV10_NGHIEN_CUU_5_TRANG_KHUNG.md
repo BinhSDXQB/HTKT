@@ -98,7 +98,7 @@ Chất lượng danh sách (VERIFIED): tên lặp với mã khác nhau (Nam Ba �
 | TT 36/2024/TT-BGTVT ngày 15/11/2024 | Hoạt động bến xe…; trình tự, thủ tục đưa bến xe vào khai thác; chế độ báo cáo của bến xe | Hiệu lực (đã sửa bởi TT 72/2025; phần sửa bởi TT 24/2026 tuỳ điều) | Hiệu lực | **Đã đọc bản gốc 15/11/2024** (người dùng tải về `G:\My Drive\Tailieu_VBPL\36_2024_TT-BGTVT_633950.docx` 08/12/2026), xem §4.1. Phần sửa đổi của TT 72/2025, TT 24/2026 vẫn NEED_VERIFICATION |
 | TT 72/2025/TT-BXD ngày 31/12/2025 | Sửa một số điều TT 36/2024 | Hiệu lực (từ ngày ký 31/12/2025, Đ23 k1) | Hiệu lực | **Đã đọc** bản trong `G:\My Drive\Tailieu_VBPL\QLVT\72_2025_TT-BXD_690876.docx` (nguồn thứ cấp, chưa đối chiếu Công báo), xem §4.1 |
 | TT 24/2026/TT-BXD ngày 20/5/2026 | Sửa nhiều thông tư để phân cấp, cắt giảm TTHC. **Chương V (Đ14, Đ15) sửa tiếp Đ38 k3b và k6a,b của TT 36** (đã được TT 72 sửa) | Hiệu lực (Chương V từ 01/6/2026; chỉ chương VII–VIII từ 01/7/2026) | Hiệu lực | **Đã đọc** bản `G:\My Drive\Tailieu_VBPL\24_2026_TT-BXD_707066.docx` (nguồn thứ cấp, chưa đối chiếu Công báo), xem §4.1 |
-| QCVN 45:2024/BGTVT (kèm TT 56/2024/TT-BGTVT) | Quy chuẩn bến xe khách, phân loại bến | Hiệu lực (INFERRED) | Hiệu lực (INFERRED) | TT 56/2024 có trong kho; chưa đối chiếu tiêu chí, chưa kiểm sửa đổi |
+| QCVN 45:2024/BGTVT (kèm TT 56/2024/TT-BGTVT, hiệu lực 01/01/2025) | Quy chuẩn bến xe khách: 6 loại bến, 17 tiêu chí; kèm QCVN 114:2024 bến xe hàng | Hiệu lực | Hiệu lực | **Đã đọc** bản `G:\My Drive\Tailieu_VBPL\56_2024_TT-BGTVT_636942.docx` (nguồn thứ cấp), xem §4.3. Có văn bản sửa QCVN 45 sau 2024 không: UNKNOWN |
 | QĐ công bố TTHC lĩnh vực đường bộ của Bộ XD; QĐ công bố của UBND tỉnh | Danh mục TTHC cấp tỉnh về bến xe, thời hạn, thành phần hồ sơ | UNKNOWN | UNKNOWN | Chưa đọc (tìm kiếm có kết quả "QĐ 2503/QĐ-BXD 31/12/2025") |
 
 Không kết luận văn bản nào trong bảng đã hết hiệu lực. Trước khi thiết kế chi tiết (mẫu quyết định, thời hạn, thành phần hồ sơ, chế độ báo cáo) **phải** nạp vào kho và đối chiếu bản gốc: TT 36/2024 + các bản sửa (hoặc VBHN), QĐ công bố TTHC của Bộ và của tỉnh, QĐ 331 (skill `ra-soat-vbpl`). Không ghi thời hạn hay thành phần hồ sơ nào vào mã khi chưa đối chiếu.
@@ -166,10 +166,35 @@ QĐ công bố lại có đủ các trường của Phụ lục X: mã số bế
 2. **Biên bản kiểm tra là bản ghi riêng**, gắn với hồ sơ hoặc QĐ:
    - biên bản: ngày kiểm tra, QĐ thành lập đoàn, kết luận loại bến;
    - bảng con tiêu chí: mã tiêu chí theo QCVN, mức quy chuẩn, hiện trạng, đánh giá.
-   Danh mục 17 tiêu chí lấy từ QCVN 45 (TT 56/2024), **phải đối chiếu bản gốc**, không chép từ biên bản Thanh Hóa.
+   Danh mục 17 tiêu chí lấy từ QCVN 45:2024 (đã đọc, §4.3), không chép từ biên bản Thanh Hóa.
 3. **Kiến nghị có hạn** (như trạm sạc trước 01/01/2027) là danh sách việc phải theo dõi, cảnh báo khi gần hạn.
 4. **Dữ liệu cá nhân**: biên bản và QĐ có tên, chức vụ người ký, chữ ký, con dấu, số điện thoại. Chỉ lưu tệp gốc có kiểm soát quyền; không chép họ tên vào cột tìm kiếm hay vào log.
 
+
+### 4.3. QCVN 45:2024/BGTVT về bến xe khách (đọc 08/12/2026)
+
+Nguồn: TT 56/2024/TT-BGTVT (ban hành QCVN 45, QCVN 114 và các quy chuẩn khác), hiệu lực 01/01/2025, thay QCVN 45:2012 và bản sửa 2015 (Đ2). Đây là nguồn thứ cấp, chưa đối chiếu Công báo. Chưa biết QCVN 45:2024 có bị sửa sau này không.
+
+- **Bến xe khách có 6 loại** (loại 1 lớn nhất). Bảng mục 2.3.1 có **17 tiêu chí**:
+  - **tiêu chí 1–6 là số đo có mức tối thiểu theo từng loại**: diện tích mặt bằng (15.000 → 500 m²), bãi đỗ xe chờ đón khách, bãi đỗ phương tiện khác, diện tích phòng chờ, số vị trí đón trả, số chỗ ngồi;
+  - **tiêu chí 7–17 là yêu cầu định tính hoặc theo tỷ lệ**: điều hoà/quạt, văn phòng 4,5 m²/người, phòng y tế ≥ 10 m², khu vệ sinh ≥ 5% sàn và ≥ 10 m², cây xanh ≥ 2% mặt bằng, đường ra vào (riêng biệt với loại 1–3, chung rộng ≥ 7,5 m với loại 4–6), đường dẫn có mái che, mặt đường, hệ thống thông tin, kiểm soát xe ra vào (phần mềm quản lý bến; loại 1 thêm camera), trạm sạc xe điện.
+- **Khớp với biên bản Thanh Hóa (§4.2)**: 17 dòng của biên bản trùng 17 tiêu chí này, các mức "quy chuẩn" loại 4 trùng bảng (2.500 / 500 / 400 / 100 / 20 / 20).
+- **12 hạng mục công trình tối thiểu** (mục 2.2), trong đó có hệ thống sạc điện cho xe điện.
+- **Chuyển tiếp (mục 3.1.2)**: bến xe khách đã công bố theo quy chuẩn cũ phải rà soát, hoàn thiện theo QCVN 45:2024 **trước 01/01/2026**; riêng **trạm sạc điện trước 01/01/2027**. Đây là gốc của kiến nghị "lắp trạm sạc trước 01/01/2027" trong biên bản Thanh Hóa.
+- **Bến xe hàng (QCVN 114:2024)** cũng có 6 loại (diện tích 30.000 → 1.000 m²). Bến đã công bố phải hoàn thiện trước 01/07/2027; trạm sạc trước 01/01/2027.
+
+Ảnh hưởng đến thiết kế (PROPOSED):
+1. **Danh mục tiêu chí** lưu thành bảng tham chiếu có phiên bản quy chuẩn (QCVN 45:2024; sau này có bản sửa thì thêm phiên bản, không ghi đè):
+   - mã tiêu chí, tên, đơn vị;
+   - mức tối thiểu theo từng loại (chỉ tiêu chí 1–6 là số);
+   - tiêu chí 7–17 lưu yêu cầu dạng chữ.
+   Biên bản kiểm tra tham chiếu đúng phiên bản quy chuẩn đã dùng.
+2. **Gợi ý loại bến** từ các số đo 1–6 (loại cao nhất mà mọi số đo đều đạt) chỉ để **tham khảo cho cán bộ**. Kết luận loại bến vẫn theo biên bản và QĐ, vì tiêu chí 7–17 phải kiểm tra tại chỗ.
+3. **Cảnh báo theo hạn chuyển tiếp**:
+   - Bến xe khách có QĐ công bố trước 01/01/2025 mà chưa có biên bản/QĐ theo QCVN 45:2024 → "chưa có dữ liệu rà soát theo quy chuẩn mới". Hạn 01/01/2026 **đã qua**.
+   - Trạm sạc: hạn **01/01/2027**, còn khoảng 3 tuần tính từ 08/12/2026.
+   Chỉ là cảnh báo "chưa có dữ liệu", không kết luận bến vi phạm.
+4. Hạn chuyển tiếp ghi trong bảng tham chiếu kèm điều khoản, không viết cứng trong mã.
 
 ## 5. Hướng thiết kế dữ liệu cho mảng bến xe (PROPOSED, chưa tạo, chỉ là khung — chi tiết sau khi đối chiếu §4)
 
@@ -193,7 +218,7 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 4. **Phạm vi đợt đầu**: chỉ danh mục + QĐ (đề xuất), hay thêm báo cáo tháng, hồ sơ đề nghị.
 5. Ranh giới bến xe giữa QLVT (công bố, kiểm tra) và QLKCHT (trang `phong-qlkcht/ben-xe-cang-ben`).
 6. Ai xác nhận danh tính từng bến (bến hay điểm đón trả, mã, diện tích, đơn vị khai thác, lịch sử) trong 62 dòng.
-7. ~~TT 36/2024, TT 72/2025, TT 24/2026~~ đã đọc (§4.1). Còn cần: QCVN 45:2024 bản gốc (danh mục tiêu chí), QĐ công bố TTHC đường bộ của Bộ và của tỉnh; và **một bộ hồ sơ công bố bến xe của chính Quảng Trị** (hai tệp mẫu hiện có là của Thanh Hóa).
+7. ~~TT 36/2024, TT 72/2025, TT 24/2026~~ đã đọc (§4.1). ~~QCVN 45:2024~~ đã đọc (§4.3). Còn cần: QĐ công bố TTHC đường bộ của Bộ và của tỉnh; và **một bộ hồ sơ công bố bến xe của chính Quảng Trị** (hai tệp mẫu hiện có là của Thanh Hóa).
 8. Hai trung tâm có tự nộp báo cáo (cần tài khoản, phân quyền theo trung tâm) hay phòng nhập lại từ PDF; báo cáo sửa đổi xử lý thế nào.
 
 ## 7. Phản biện Codex (1 vòng, 08/12/2026) — đã tự kiểm chứng
@@ -217,7 +242,8 @@ Bước đầu rẻ nhất (PROPOSED): phòng làm sạch danh sách (trùng tê
 - TT 36/2024: đã đọc bản gốc Đ37–40, 45–47 và Phụ lục X (08/12/2026); chưa đọc các Phụ lục VII, VIII, IX, XI, XIV–XVII; chưa đối chiếu với Công báo.
 - TT 72/2025: đã đọc Đ1, Đ2, Đ23, Đ25 (phần TT 36); chưa đọc Mẫu số 01, 02 chi tiết.
 - TT 24/2026: đã đọc Chương V, điều hiệu lực, chuyển tiếp; chưa đọc các chương khác (đăng kiểm, đường sắt, quy hoạch).
-- Chưa đọc VBHN 29/VBHN-BXD, TT 09/2025, QCVN 45:2024 bản gốc, QĐ TTHC của Bộ và tỉnh.
+- QCVN 45:2024: đã đọc phần bến xe khách (mục 1–3); QCVN 114 chỉ đọc bảng phân loại và chuyển tiếp; chưa tìm văn bản sửa QCVN 45.
+- Chưa đọc VBHN 29/VBHN-BXD, TT 09/2025, QĐ TTHC của Bộ và tỉnh.
 - Chưa đọc lớp chữ ký của QĐ Thanh Hóa (số, ngày ký).
 - Chưa đọc lại bản gốc QĐ 331 trong QV-10.
 - Chưa đọc tệp `.xlsm` 2023; chưa khảo sát Cổng DVC tỉnh.
