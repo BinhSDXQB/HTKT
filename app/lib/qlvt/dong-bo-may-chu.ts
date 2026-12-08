@@ -64,15 +64,8 @@ export function kiemYeuCauGhi(req: NextRequest): Response | null {
   return null
 }
 
-/** Đọc body JSON phải là đối tượng (không null, không mảng); sai → null. */
-export async function docDoiTuong(req: NextRequest): Promise<Record<string, unknown> | null> {
-  try {
-    const b: unknown = await req.json()
-    return typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as Record<string, unknown>) : null
-  } catch {
-    return null
-  }
-}
+/** Đọc body JSON có trần byte: xem `lib/qlvt/doc-doi-tuong.ts` (tách riêng để test không cần next/server). */
+export { docDoiTuong, GIOI_HAN_JSON_BYTES } from '@/lib/qlvt/doc-doi-tuong'
 
 /** Thông điệp lỗi CSDL do trigger 061 sinh (RAISE EXCEPTION, mã P0001) — an toàn để trả người dùng; lỗi khác → null. */
 export function loiTrigger(e: unknown): string | null {

@@ -94,6 +94,15 @@ Ngày 08/12/2026. Người dùng yêu cầu: "từ prompt này hãy ưu tiên QL
 ### QV-09 · Vận hành VT-05
 - Cài tiện ích 1.2.0 trên máy cán bộ (người dùng làm, Claude hướng dẫn); vai trò CSDL riêng cho kênh đồng bộ (chỉ ghi bảng `qlvt_*`); giới hạn kích thước/tần suất tại IIS.
 - **Nghiệm thu:** một lần đồng bộ thật từ máy cán bộ; vai trò CSDL không ghi được bảng khác (thử trên bản sao); IIS trả 413/429 đúng ngưỡng.
+- **Cập nhật 08/12/2026** (`docs/qlvt/QV09_VAN_HANH_KENH_DONG_BO.md`). Người dùng chốt:
+  - **Tiện ích:** ĐẠT theo 12 lần đồng bộ thật qua tiện ích (03–08/12, CSDL thật, đọc chỉ-đọc).
+  - **IIS:** chỉ giới hạn kích thước — `api/qlvt` 3 MB, `api/qlvt/danh-sach` 13 MB. IIS trả 404.13 chứ không phải 413; 429 giữ trong mã theo từng người, không chặn theo IP vì cả Sở dùng chung một IP.
+  - **Vai trò CSDL ít quyền:** chỉ thiết kế PROPOSED cho toàn hệ thống.
+- **Đã chuẩn bị:**
+  - Script `tools/qlvt/iis/gioi-han-iis-qv09.ps1`. Thử trên bản chép: áp rồi hoàn tác trả lại đúng từng byte; hoàn tác từ chối thẻ không đúng mẫu. Mốc trên site thật trước khi áp: 8/8.
+  - Vá mã theo Codex: `docDoiTuong` có trần 3 MiB đếm theo luồng (`lib/qlvt/doc-doi-tuong.ts`); route tập huấn `[id]` xác thực trước khi đọc body. `npm test` 528/528.
+  - Codex 1 vòng: 9 phát hiện, đều đúng, đã xử lý (§4 tài liệu QV-09).
+- **Còn:** áp lên IIS production (HIGH, cần duyệt riêng) rồi chạy `-Thu -KyVong SauAp`.
 
 ### QV-10 · Nghiên cứu 5 trang khung tĩnh
 - Chỉ khảo sát: TTHC thuộc Phòng QLVT theo QĐ 331 mục 9 + bộ TTHC hiện hành; chọn 1 mảng có hồ sơ thật nhiều nhất; đề xuất bảng dữ liệu.

@@ -6,7 +6,7 @@
  *   cap_gcn, thu_hoi_gcn                                    → người phụ trách tập huấn / quản trị
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { xacThucApiQuyen, type CurrentUser } from '@/lib/auth'
+import { xacThucApi, xacThucApiQuyen, type CurrentUser } from '@/lib/auth'
 import { kiemYeuCauGhi, docDoiTuong } from '@/lib/qlvt/dong-bo-may-chu'
 import {
   daCai060, coTheXemTapHuan, coTheGhiTapHuan, coTheCongNhan, laPhuTrach, chiTietDot, suaDot, ngayBatDauDot,
@@ -81,6 +81,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!maHopLe(id)) return NextResponse.json({ error: 'Mã đợt sai' }, { status: 400 })
   const sai = kiemYeuCauGhi(req)
   if (sai) return sai
+  // QV-09 (Codex #3): quyền cụ thể phụ thuộc thaoTac trong body, nhưng phải xác thực đăng nhập TRƯỚC khi đọc body.
+  const dn = await xacThucApi('qlvt/tap-huan/id')
+  if (dn.phanHoi) return dn.phanHoi
   const b = await docDoiTuong(req)
   if (!b) return NextResponse.json({ error: 'Body phải là đối tượng JSON' }, { status: 400 })
   const tt = b.thaoTac
