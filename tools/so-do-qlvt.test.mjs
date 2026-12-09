@@ -26,9 +26,13 @@ test('mọi route /api/qlvt có hàm kiểm quyền và nằm trong sơ đồ to
   assert.ok(r.every((n) => Object.keys(n.quyen).length >= 1))
 })
 
-test('ERD: 16 bảng qlvt_* và khoá ngoại có tệp:dòng migration', () => {
+// Từ 09/12/2026 thư mục migration có thêm 067 bến xe (15 bảng qlvt_bx_*, 32 FK): đếm tách theo tệp để 061–066 vẫn được kiểm chặt.
+const theoTep = (v, re) => v.edges.filter((e) => re.test(e.provenance)).length
+test('ERD: 16 bảng đồng bộ (061–066) + 15 bảng bến xe (067), khoá ngoại có tệp:dòng migration', () => {
   const v = json.views.erd
-  assert.equal(v.nodes.filter((n) => n.type === 'bang').length, 16)
+  const bang = v.nodes.filter((n) => n.type === 'bang')
+  assert.equal(bang.filter((n) => !n.id.startsWith('bang:qlvt_bx_')).length, 16)
+  assert.equal(bang.filter((n) => n.id.startsWith('bang:qlvt_bx_')).length, 15)
   assert.ok(v.edges.every((e) => /migrations_manual\/06\d_qlvt_/.test(e.provenance)))
 })
 
@@ -53,9 +57,11 @@ test('Codex QV-06 #1: route tĩnh thắng route động; URL lạ thì lỗi', (
   assert.ok(e.length && e.every((x) => x.to === 'route:/api/qlvt/tap-huan/phu-trach'))
 })
 
-test('Codex QV-06 #2: ERD mỗi FK một cạnh, đủ 32 FK, nhãn cột nguồn → đích', () => {
+test('Codex QV-06 #2: ERD mỗi FK một cạnh, đủ 32 FK (061–066) + 32 FK (067), nhãn cột nguồn → đích', () => {
   const v = json.views.erd
-  assert.equal(v.edges.length, 32)
+  assert.equal(theoTep(v, /migrations_manual\/06[1-6]_/), 32)
+  assert.equal(theoTep(v, /migrations_manual\/067_qlvt_ben_xe\.sql:/), 32)
+  assert.equal(v.edges.length, 64)
   const tk = v.edges.filter((e) => e.from === 'bang:qlvt_token' && e.to === 'bang:users').map((e) => e.label).sort()
   assert.deepEqual(tk, ['(taoBoiId) → (id)', '(thuHoiBoiId) → (id)', '(userId) → (id)'])
   assert.ok(v.edges.some((e) => e.label === '(lanDongBoId, nhom, chiTieu) → (lanDongBoId, nhom, ma)' && e.rangBuoc === 'qlvt_tkn_phamvi_fk'))

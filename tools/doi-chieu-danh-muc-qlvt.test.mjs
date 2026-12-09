@@ -69,9 +69,13 @@ COMMENT ON TABLE public.qlvt_x IS 'Mô tả ''chính''';
   assert.equal(m.index.qlvt_x_idx.bang, 'qlvt_x')
 })
 
-test('migration thật 061–066: 16 bảng, khối DO giải hết', () => {
+test('migration thật 061–067: 16 bảng đồng bộ + 15 bảng bến xe, khối DO giải hết', () => {
   const m = moHinhTuMigration(docMigration())
-  assert.equal(Object.keys(m.bang).length, 16)
+  const ten = Object.keys(m.bang)
+  assert.equal(ten.filter((t) => !t.startsWith('qlvt_bx_')).length, 16)
+  assert.equal(ten.filter((t) => t.startsWith('qlvt_bx_')).length, 15)
   assert.deepEqual(m.doChuaGiai, [])
-  assert.equal(Object.values(m.trigger).filter((t) => t.tuKhoiDo).length, 20)
+  const trg = Object.entries(m.trigger).filter(([, t]) => t.tuKhoiDo)
+  assert.equal(trg.filter(([k]) => !k.startsWith('qlvt_bx_')).length, 20)
+  assert.equal(trg.length, 61)
 })
