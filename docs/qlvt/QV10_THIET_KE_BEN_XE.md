@@ -115,6 +115,6 @@ Kiểm chứng = đọc đúng dòng mã v1 và lập kịch bản; các điểm
 - Sao lưu trước: `C:\Backup_QLHTKT\pre067-20261209003555..dump` (185,3 MB, 1.508 mục; tên theo giờ UTC).
 - Áp `app/prisma/migrations_manual/067_qlvt_ben_xe.sql` (giống hệt bản nháp v2, cùng mã băm) bằng script riêng: 443 ms.
 - Kiểm sau áp: 15 bảng, `qlvt_067_phien_ban()` = 067_v2, danh mục 17/19/2, 0 bến; `/api/health` 200.
-- Đã ghi `067_qlvt_ben_xe.sql` vào sổ AutoDeploy `C:\Troly\deploypplied_migrations.txt` (bản cũ: `applied_migrations.txt.bak-067`) để lần push sau không áp lại.
+- Đã ghi `067_qlvt_ben_xe.sql` vào sổ AutoDeploy `C:\Troly\deploy\applied_migrations.txt` (bản cũ: `applied_migrations.txt.bak-067`) để lần push sau không áp lại.
 - Web đang chạy CHƯA có giao diện bến xe cho đến khi push `main` (cần duyệt riêng).
 - Hoàn tác: `067_qlvt_ben_xe_rollback.sql` (chỉ khi chưa có dữ liệu) hoặc khôi phục bản sao lưu trên; nhớ xoá dòng 067 khỏi sổ AutoDeploy.
