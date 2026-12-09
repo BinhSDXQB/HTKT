@@ -100,3 +100,12 @@ Kiểm chứng = đọc đúng dòng mã v1 và lập kịch bản; các điểm
 - QĐ công bố TTHC của Bộ và tỉnh: chỉ cần khi làm luồng hồ sơ.
 - Tầng ứng dụng: quyền (Phòng QLVT + lãnh đạo sửa; QLKCHT chỉ xem; tệp gốc qua API kiểm quyền), cảnh báo 90 ngày, cam kết quá hạn, lọc chủ thể là trung tâm bến xe, đặt `qlvt.nguoi_sua` mỗi giao dịch.
 - Áp CSDL thật: HIGH, hỏi riêng, ngoài giờ, pg_dump trước.
+
+## 6. Tầng API + giao diện (09/12/2026, CHƯA commit, CHƯA áp CSDL thật)
+
+- Hàm thuần `app/lib/qlvt/ben-xe.ts` (kiểm dữ liệu vào, cảnh báo 90 ngày, hạn gửi báo cáo, trạng thái cam kết; đọc số kiểu VN, từ chối số mơ hồ "1.234").
+- Máy chủ `app/lib/qlvt/ben-xe-may-chu.ts`: `daCai067()`; quyền xem = QLVT, QLKCHT, lãnh đạo Sở, quản trị (tài khoản xã không xem); quyền ghi = cán bộ QLVT đang hoạt động, quản trị. Mọi ghi trong giao dịch có `set_config('qlvt.nguoi_sua')`, thử lại 40P01/40001; báo cáo giữ khoá tư vấn trước khi tính phiên bản.
+- API `app/app/api/qlvt/ben-xe/**` (503 khi chưa cài 067): danh sách/tạo bến, chi tiết/sửa/thao tác (mã, khai thác, đóng khoảng, QĐ, biên bản, cam kết, hoàn thành, huỷ), chủ thể, báo cáo tháng.
+- Trang `/dashboard/phong-ql-vt/ben-xe` (+ `[id]`, `bao-cao`); menu trong `sidebar-new.tsx`; liên kết từ trang Quản lý vận tải và trang QLKCHT (chỉ xem). Không trả đường dẫn tệp gốc.
+- Đã chạy: `ben-xe.test.ts` 14/14; ESLint 0 lỗi; kiểm kiểu 13 tệp 0 lỗi; `tools/qlvt/thu-ben-xe-may-chu.mjs` 57/57 trên bản sao (bản sao sạch sau thử). CHƯA chạy: giao diện trong trình duyệt, build.
+- Phản biện Codex (1 vòng): 10 phát hiện, Claude tự kiểm, sửa cả 10 — #1 bảng báo cáo giữ số cũ khi đổi đơn vị/kỳ (gắn giá trị theo khoá đơn vị|kỳ|gộp, chỉ gửi ô đang hiện); #2 cảnh báo bị ẩn khi form đóng (hiện cạnh nút); #3 số "1.234" mơ hồ (từ chối, yêu cầu ghi rõ); #4 nộp đồng thời bị từ chối (khoá trước max+1, thử đồng thời 3/4); #5 hạn là hạn GỬI, ngày nhận chỉ để đối chiếu; #6 chuyển tiếp không khẳng định khi thiếu QĐ cũ; #7 tài khoản xã gắn phòng vẫn xem (chặn); #8 ngày không có thật → 400; #9 trang chi tiết chưa cài báo rõ thay vì 404; #10 thêm ca thử.
