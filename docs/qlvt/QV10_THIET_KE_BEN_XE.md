@@ -109,3 +109,12 @@ Kiểm chứng = đọc đúng dòng mã v1 và lập kịch bản; các điểm
 - Trang `/dashboard/phong-ql-vt/ben-xe` (+ `[id]`, `bao-cao`); menu trong `sidebar-new.tsx`; liên kết từ trang Quản lý vận tải và trang QLKCHT (chỉ xem). Không trả đường dẫn tệp gốc.
 - Đã chạy: `ben-xe.test.ts` 14/14; ESLint 0 lỗi; kiểm kiểu 13 tệp 0 lỗi; `tools/qlvt/thu-ben-xe-may-chu.mjs` 57/57 trên bản sao (bản sao sạch sau thử). CHƯA chạy: giao diện trong trình duyệt, build.
 - Phản biện Codex (1 vòng): 10 phát hiện, Claude tự kiểm, sửa cả 10 — #1 bảng báo cáo giữ số cũ khi đổi đơn vị/kỳ (gắn giá trị theo khoá đơn vị|kỳ|gộp, chỉ gửi ô đang hiện); #2 cảnh báo bị ẩn khi form đóng (hiện cạnh nút); #3 số "1.234" mơ hồ (từ chối, yêu cầu ghi rõ); #4 nộp đồng thời bị từ chối (khoá trước max+1, thử đồng thời 3/4); #5 hạn là hạn GỬI, ngày nhận chỉ để đối chiếu; #6 chuyển tiếp không khẳng định khi thiếu QĐ cũ; #7 tài khoản xã gắn phòng vẫn xem (chặn); #8 ngày không có thật → 400; #9 trang chi tiết chưa cài báo rõ thay vì 404; #10 thêm ca thử.
+
+## 7. Đã áp lên CSDL thật (09/12/2026 07:4x, người dùng duyệt "1. Áp tay ngay")
+
+- Sao lưu trước: `C:\Backup_QLHTKT\pre067-20261209003555..dump` (185,3 MB, 1.508 mục; tên theo giờ UTC).
+- Áp `app/prisma/migrations_manual/067_qlvt_ben_xe.sql` (giống hệt bản nháp v2, cùng mã băm) bằng script riêng: 443 ms.
+- Kiểm sau áp: 15 bảng, `qlvt_067_phien_ban()` = 067_v2, danh mục 17/19/2, 0 bến; `/api/health` 200.
+- Đã ghi `067_qlvt_ben_xe.sql` vào sổ AutoDeploy `C:\Troly\deploypplied_migrations.txt` (bản cũ: `applied_migrations.txt.bak-067`) để lần push sau không áp lại.
+- Web đang chạy CHƯA có giao diện bến xe cho đến khi push `main` (cần duyệt riêng).
+- Hoàn tác: `067_qlvt_ben_xe_rollback.sql` (chỉ khi chưa có dữ liệu) hoặc khôi phục bản sao lưu trên; nhớ xoá dòng 067 khỏi sổ AutoDeploy.
